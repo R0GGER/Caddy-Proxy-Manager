@@ -1,0 +1,75 @@
+{{define "actions"}}
+<a href="{{.D.Kind.Path}}/new" class="btn btn-primary">{{icon "plus"}}<span class="ms-1">{{t "sets.add" (t .D.Kind.Singular)}}</span></a>
+{{end}}
+
+{{define "content"}}
+{{with .D}}
+<p class="text-secondary">{{t .Kind.Intro}}</p>
+<div class="row row-cards">
+  {{range .Sets}}
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header">
+        <h3 class="card-title"><code>({{.Name}})</code></h3>
+        <div class="card-actions">
+          {{if .ApplyAll}}<span class="tag tag-snippet">{{t "sets.all_hosts"}}</span>{{else}}<span class="tag tag-meta">{{t "sets.usage" .UsageCount}}</span>{{end}}
+        </div>
+      </div>
+      <div class="card-body">
+        {{if .Description}}<p class="text-secondary">{{.Description}}</p>{{end}}
+        <pre class="mb-0 small" style="max-height: 10rem; overflow: auto">{{.Body}}</pre>
+      </div>
+      <div class="card-footer d-flex">
+        <a href="{{$.D.Kind.Path}}/{{.ID}}" class="btn btn-sm btn-outline-primary">{{icon "pencil"}}<span class="ms-1">{{t "common.edit"}}</span></a>
+        <form method="post" action="{{$.D.Kind.Path}}/{{.ID}}/delete" class="ms-auto">
+          <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+          <button type="submit" class="btn btn-sm btn-ghost-danger" data-confirm="{{t "sets.confirm_delete" .Name}}">{{icon "trash"}}<span class="ms-1">{{t "common.delete"}}</span></button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {{else}}
+  <div class="col-12">
+    <div class="card"><div class="card-body text-center text-secondary py-5">
+      {{t "sets.empty" (t .Kind.Title)}}<br>
+      <a href="{{.Kind.Path}}/new" class="btn btn-primary mt-3">{{icon "plus"}}<span class="ms-1">{{t "sets.add" (t .Kind.Singular)}}</span></a>
+    </div></div>
+  </div>
+  {{end}}
+</div>
+{{if .Templates}}
+<details class="card mt-5 set-collapse">
+  <summary class="card-header"><span class="set-collapse-toggle">{{icon "chevron-down"}}</span><h3 class="card-title">{{icon "list-details"}}<span class="ms-1">{{t "sets.tpl.title"}}</span></h3></summary>
+  <div class="card-body">
+<p class="text-secondary">{{t "sets.tpl.intro"}}</p>
+<div class="row row-cards">
+  {{range .Templates}}
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header">
+        <h3 class="card-title"><code>({{.Name}})</code></h3>
+        <div class="card-actions">
+          {{if .Active}}<span class="tag tag-snippet">{{t "sets.tpl.active"}}</span>{{end}}
+        </div>
+      </div>
+      <div class="card-body">
+        <p class="text-secondary">{{t .Description}}</p>
+        <pre class="mb-0 small" style="max-height: 10rem; overflow: auto">{{.Body}}</pre>
+      </div>
+      {{if not .Active}}
+      <div class="card-footer d-flex">
+        <form method="post" action="{{$.D.Kind.Path}}/templates/{{.Name}}/activate">
+          <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+          <button type="submit" class="btn btn-sm btn-outline-primary">{{icon "plus"}}<span class="ms-1">{{t "sets.tpl.activate"}}</span></button>
+        </form>
+      </div>
+      {{end}}
+    </div>
+  </div>
+  {{end}}
+</div>
+  </div>
+</details>
+{{end}}
+{{end}}
+{{end}}

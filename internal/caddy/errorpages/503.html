@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>503 - {{.Title}}</title>
+<style>
+html, body { height: 100%; margin: 0; }
+body { display: flex; align-items: center; justify-content: center; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f6fa; color: #1d273b; }
+main { max-width: 32rem; padding: 2rem; text-align: center; }
+.code { font-size: 5rem; font-weight: 700; line-height: 1; color: #f59f00; margin: 0; }
+h1 { font-size: 1.5rem; margin: 1rem 0 .5rem; }
+p { color: #667382; margin: 0; }
+@media (prefers-color-scheme: dark) { body { background: #151f2c; color: #f0f2f5; } p { color: #9aa0ac; } }
+</style>
+</head>
+<body>
+<main>
+<p class="code">503</p>
+<h1>{{.Title}}</h1>
+<p>{{.Text}}</p>
+</main>
+</body>
+</html>

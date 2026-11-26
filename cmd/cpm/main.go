@@ -1,0 +1,170 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"cpm/internal/auth"
+	"cpm/internal/caddy"
+	"cpm/internal/config"
+	"cpm/internal/db"
+	"cpm/internal/logs"
+	"cpm/internal/models"
+	"cpm/internal/web"
+)
+
+func main() {
+	os.Exit(run())
+}
+
+func run() int {
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
+
+	dbPath := filepath.Join(cfg.DataDir, "cpm.db")
+	if err := migrateLegacyDB(filepath.Join(cfg.DataDir, "scpm.db"), dbPath); err != nil {
+		log.Fatalf("database: %v", err)
+	}
+	sqlDB, err := db.Open(dbPath)
+	if err != nil {
+		log.Fatalf("database: %v", err)
+	}
+	defer sqlDB.Close()
+
+	store := models.NewStore(sqlDB)
+	for key, value := range map[string]string{
+		models.KeyCaddyAdminURL:  cfg.CaddyAdminURL,
+		models.KeyConfigMode:     cfg.ConfigMode,
+		models.KeyConfigDir:      cfg.ConfigDir,
+		models.KeyCaddyConfigDir: cfg.CaddyConfigDir,
+		models.KeyLogAddress:     cfg.LogAddress,
+	} {
+		if value == "" {
+			continue
+		}
+		if err := store.SetSettingIfEmpty(key, value); err != nil {
+			log.Fatalf("settings: %v", err)
+		}
+	}
+	if cfg.AdminListen != "" {
+		if err := store.SetSettingIfFresh(models.KeyAdminListen, cfg.AdminListen); err != nil {
+			log.Fatalf("settings: %v", err)
+		}
+	}
+
+	logStore, err := logs.Open(filepath.Join(cfg.DataDir, "logs"))
+	if err != nil {
+		log.Fatalf("logs: %v", err)
+	}
+	defer logStore.Close()
+	collector, err := logs.Listen(cfg.LogListen, cfg.LogAllow, logStore)
+	if err != nil {
+		log.Printf("logs: collector niet gestart op %s: %v", cfg.LogListen, err)
+	} else {
+		log.Printf("Log collector listening on %s", cfg.LogListen)
+		go collector.Serve()
+		defer collector.Close()
+	}
+
+	var caddyProc *caddy.Process
+	var caddyDone <-chan struct{}
+	if len(cfg.CaddyRun) > 0 {
+		if path := caddy.ConfigPath(cfg.CaddyRun); path != "" {
+			st, err := store.GetSettings()
+			if err != nil {
+				log.Fatalf("settings: %v", err)
+			}
+			if err := caddy.EnsureBootstrap(path, st.AdminListen); err != nil {
+				log.Fatalf("caddy: %v", err)
+			}
+		}
+		caddyProc, err = caddy.StartProcess(cfg.CaddyRun)
+		if err != nil {
+			log.Fatalf("%v", err)
+		}
+		caddyDone = caddyProc.Done()
+		log.Printf("Caddy gestart: %s", strings.Join(cfg.CaddyRun, " "))
+	}
+
+	applier := caddy.NewApplier(store)
+	go func() {
+		if caddyProc != nil {
+			applier.WaitReachable(10 * time.Second)
+		}
+		applier.StartupApply()
+	}()
+
+	handler, err := web.New(store, auth.NewManager(cfg.Secret, store), applier, logStore)
+	if err != nil {
+		log.Fatalf("web: %v", err)
+	}
+
+	srv := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	srv.RegisterOnShutdown(logStore.Hub.Close)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		log.Printf("Caddy Proxy Manager listening on %s (data: %s)", cfg.Addr, cfg.DataDir)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("http: %v", err)
+		}
+	}()
+
+	exitCode := 0
+	select {
+	case <-ctx.Done():
+	case <-caddyDone:
+		if ctx.Err() == nil {
+			log.Printf("caddy: onverwacht gestopt: %v", caddyProc.Err())
+			exitCode = 1
+		}
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	_ = srv.Shutdown(shutdownCtx)
+	cancel()
+	if caddyProc != nil {
+		if err := caddyProc.Stop(10 * time.Second); err != nil {
+			log.Printf("caddy: gestopt: %v", err)
+		}
+	}
+	return exitCode
+}
+
+// migrateLegacyDB renames the database of the former SCPM name, together with
+// its SQLite -wal and -shm files, when no CPM database exists yet.
+func migrateLegacyDB(oldPath, newPath string) error {
+	if _, err := os.Stat(newPath); err == nil {
+		return nil
+	}
+	if _, err := os.Stat(oldPath); err != nil {
+		return nil
+	}
+	for _, suffix := range []string{"-wal", "-shm"} {
+		if _, err := os.Stat(oldPath + suffix); err == nil {
+			if err := os.Rename(oldPath+suffix, newPath+suffix); err != nil {
+				return err
+			}
+		}
+	}
+	if err := os.Rename(oldPath, newPath); err != nil {
+		return err
+	}
+	log.Printf("Database %s hernoemd naar %s", filepath.Base(oldPath), filepath.Base(newPath))
+	return nil
+}

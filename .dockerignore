@@ -1,0 +1,6 @@
+bin/
+data/
+config/
+caddy/
+*.db
+.git/

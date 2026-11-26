@@ -1,0 +1,22 @@
+{{define "content"}}
+<div class="card card-md">
+  <div class="card-body">
+    <h2 class="h2 text-center mb-4">{{t "login.title"}}</h2>
+    {{template "form-error" .D.Error}}
+    <form method="post" action="/login" autocomplete="on">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <div class="mb-3">
+        <label class="form-label" for="email">{{t "users.email"}}</label>
+        <input type="email" class="form-control" id="email" name="email" value="{{.D.Email}}" required autofocus autocomplete="username">
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="password">{{t "users.password"}}</label>
+        <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password">
+      </div>
+      <div class="form-footer">
+        <button type="submit" class="btn btn-primary w-100">{{icon "lock"}}<span class="ms-1">{{t "login.submit"}}</span></button>
+      </div>
+    </form>
+  </div>
+</div>
+{{end}}

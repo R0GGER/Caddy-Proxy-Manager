@@ -1,0 +1,72 @@
+{{define "actions"}}
+<a href="#" class="btn btn-primary" data-modal-url="/hosts/redirect/new/form">{{icon "plus"}}<span class="ms-1">{{t "redirect.add"}}</span></a>
+{{end}}
+
+{{define "content"}}
+<div class="card" data-host-filter>
+  {{if .D.RedirectHosts}}{{template "host-filter"}}{{end}}
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead>
+        <tr>
+          <th>{{t "hosts.source"}}</th>
+          <th>{{t "hosts.destination"}}</th>
+          <th>{{t "redirect.code"}}</th>
+          <th>{{t "hosts.col_links"}}</th>
+          <th class="text-end">{{t "hosts.status"}}</th>
+          <th class="w-1"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {{range .D.RedirectHosts}}
+        <tr data-filter-row>
+          <td class="domain-list" data-filter-text>
+            {{$id := .ID}}
+            {{range split .Domains}}<div><a href="#" class="text-reset fw-medium" data-modal-url="/hosts/redirect/{{$id}}/form">{{.}}</a></div>{{end}}
+            <div class="small text-secondary">scheme: {{.Scheme}}</div>
+          </td>
+          <td data-filter-text>
+            {{if and (ge .StatusCode 300) (lt .StatusCode 400)}}
+              <code>{{if eq .ForwardScheme "auto"}}{scheme}://{{else if eq .ForwardScheme "http"}}http://{{else}}https://{{end}}{{.Target}}</code>
+              {{if .PreservePath}}<span class="tag tag-meta" title="{{t "redirect.preserve_path_title"}}">+ path</span>{{end}}
+            {{else}}
+              <span class="text-secondary">{{t "redirect.no_redirect"}}</span>
+            {{end}}
+          </td>
+          <td><span class="tag {{if and (ge .StatusCode 300) (lt .StatusCode 400)}}tag-snippet{{else}}tag-warn{{end}}">{{.StatusCode}}</span></td>
+          <td>
+            {{range .HeaderSetIDs}}<span class="tag tag-header" data-tag="header">{{index $.D.HeaderNames .}}</span>{{end}}
+            {{range .SnippetIDs}}<span class="tag tag-snippet" data-tag="snippet">{{index $.D.SnippetNames .}}</span>{{end}}
+            {{range .Plugins}}<span class="tag tag-plugin" data-tag="plugin">{{.}}</span>{{end}}
+          </td>
+          <td class="text-end">{{template "status-badge" .Enabled}}</td>
+          <td>
+            <div class="dropdown">
+              <button type="button" class="btn btn-icon btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{t "common.actions"}}">{{icon "dots-vertical"}}</button>
+              <div class="dropdown-menu dropdown-menu-end">
+                <a href="#" class="dropdown-item" data-modal-url="/hosts/redirect/{{.ID}}/form">{{icon "pencil"}}<span class="ms-2">{{t "common.edit"}}</span></a>
+                <form method="post" action="/hosts/redirect/{{.ID}}/toggle">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  <button type="submit" class="dropdown-item {{if .Enabled}}text-warning{{else}}text-success{{end}}">{{icon "power"}}<span class="ms-2">{{if .Enabled}}{{t "common.disable"}}{{else}}{{t "common.enable"}}{{end}}</span></button>
+                </form>
+                <div class="dropdown-divider"></div>
+                <form method="post" action="/hosts/redirect/{{.ID}}/delete">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  <button type="submit" class="dropdown-item text-danger" data-confirm="{{t "redirect.confirm_delete" .Domains}}">{{icon "trash"}}<span class="ms-2">{{t "common.delete"}}</span></button>
+                </form>
+              </div>
+            </div>
+          </td>
+        </tr>
+      {{else}}
+        <tr><td colspan="6" class="text-center text-secondary py-5">
+          {{t "redirect.empty"}}<br>
+          <a href="#" class="btn btn-primary mt-3" data-modal-url="/hosts/redirect/new/form">{{icon "plus"}}<span class="ms-1">{{t "redirect.add"}}</span></a>
+        </td></tr>
+      {{end}}
+        <tr data-filter-empty hidden><td colspan="6" class="text-center text-secondary py-5">{{t "redirect.none_found"}}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}

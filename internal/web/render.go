@@ -1,0 +1,283 @@
+package web
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"log"
+	"net/http"
+	"path"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"cpm/internal/auth"
+	"cpm/internal/i18n"
+	"cpm/internal/models"
+)
+
+type Flash struct {
+	Type    string // success, warning, danger, info
+	Message string
+}
+
+type PageData struct {
+	Title  string
+	Active string
+	User   *models.User
+	CSRF   string
+	Flash  *Flash
+	Bare   bool
+	// Path is the current request URI, to return to after a language switch.
+	Path string
+	D    any
+}
+
+// OptionsActive reports whether the Options dropdown should be highlighted.
+func (d *PageData) OptionsActive() bool {
+	switch d.Active {
+	case "headers", "snippets", "error-pages", "option-plugins":
+		return true
+	}
+	return false
+}
+
+// renderer holds one parsed template set per language, so the t function
+// is bound to the language and works in every template and sub-template.
+type renderer struct {
+	pages map[string]map[string]*template.Template
+}
+
+var svgSpace = regexp.MustCompile(`>\s+<`)
+
+func newRenderer(fsys fs.FS) (*renderer, error) {
+	icons := map[string]template.HTML{}
+	files, err := fs.Glob(fsys, "static/icons/*.svg")
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range files {
+		b, err := fs.ReadFile(fsys, f)
+		if err != nil {
+			return nil, err
+		}
+		svg := svgSpace.ReplaceAllString(strings.Join(strings.Fields(string(b)), " "), "><")
+		icons[strings.TrimSuffix(path.Base(f), ".svg")] = template.HTML(svg)
+	}
+
+	assetVersion := strconv.FormatInt(time.Now().Unix(), 36)
+	r := &renderer{pages: map[string]map[string]*template.Template{}}
+	for _, l := range i18n.Languages {
+		pages, err := parsePages(fsys, langFuncs(l.Code, icons, assetVersion))
+		if err != nil {
+			return nil, err
+		}
+		r.pages[l.Code] = pages
+	}
+	return r, nil
+}
+
+func langFuncs(lang string, icons map[string]template.HTML, assetVersion string) template.FuncMap {
+	dateFormat := i18n.T(lang, "fmt.datetime")
+	return template.FuncMap{
+		"asset": func(p string) string { return "/static/" + p + "?v=" + assetVersion },
+		"icon": func(name string) template.HTML {
+			if svg, ok := icons[name]; ok {
+				return svg
+			}
+			return template.HTML("")
+		},
+		"t":  func(key string, args ...any) string { return i18n.T(lang, key, args...) },
+		"th": func(key string, args ...any) template.HTML { return i18n.HTML(lang, key, args...) },
+		// tk translates a key built from parts, e.g. tk "plugin." .Key ".description".
+		"tk":        func(parts ...string) string { return i18n.T(lang, strings.Join(parts, "")) },
+		"lang":      func() string { return lang },
+		"languages": func() []i18n.Language { return i18n.Languages },
+		"jsMessages": func() map[string]string {
+			return i18n.Messages(lang, "js.")
+		},
+		"fmtTime": func(ts int64) string {
+			if ts == 0 {
+				return "-"
+			}
+			return time.Unix(ts, 0).Local().Format(dateFormat)
+		},
+		"initials": func(v any) string {
+			var u models.User
+			switch t := v.(type) {
+			case *models.User:
+				if t == nil {
+					return "?"
+				}
+				u = *t
+			case models.User:
+				u = t
+			default:
+				return "?"
+			}
+			src := u.Name
+			if src == "" {
+				src = u.Email
+			}
+			var out []rune
+			for _, w := range strings.Fields(src) {
+				out = append(out, []rune(strings.ToUpper(w))[0])
+				if len(out) == 2 {
+					break
+				}
+			}
+			return string(out)
+		},
+		"split": models.SplitList,
+		"lines": func(s string) int { return strings.Count(s, "\n") + 1 },
+		"option": func(value, label, hint, current string) map[string]string {
+			return map[string]string{"Value": value, "Label": label, "Hint": hint, "Current": current}
+		},
+	}
+}
+
+func parsePages(fsys fs.FS, funcs template.FuncMap) (map[string]*template.Template, error) {
+	base, err := template.New("base").Funcs(funcs).ParseFS(fsys, "templates/layout.html")
+	if err != nil {
+		return nil, err
+	}
+	pageFiles, err := fs.Glob(fsys, "templates/pages/*.html")
+	if err != nil {
+		return nil, err
+	}
+	pages := map[string]*template.Template{}
+	for _, f := range pageFiles {
+		t, err := base.Clone()
+		if err != nil {
+			return nil, err
+		}
+		if _, err := t.ParseFS(fsys, f); err != nil {
+			return nil, fmt.Errorf("%s: %w", f, err)
+		}
+		pages[strings.TrimSuffix(path.Base(f), ".html")] = t
+	}
+	return pages, nil
+}
+
+func (r *renderer) execute(w http.ResponseWriter, status int, lang, page, tmpl string, data *PageData) {
+	t, ok := r.pages[lang][page]
+	if !ok {
+		http.Error(w, "template "+page+" missing", http.StatusInternalServerError)
+		return
+	}
+	var buf bytes.Buffer
+	if err := t.ExecuteTemplate(&buf, tmpl, data); err != nil {
+		log.Printf("render %s/%s: %v", page, tmpl, err)
+		http.Error(w, "render error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Language", lang)
+	w.WriteHeader(status)
+	buf.WriteTo(w)
+}
+
+// ---- server helpers ----
+
+// lang is the UI language of the request.
+func (s *Server) lang(r *http.Request) string {
+	return auth.Language(r)
+}
+
+// T translates key into the language of the request.
+func (s *Server) T(r *http.Request, key string, args ...any) string {
+	return i18n.T(s.lang(r), key, args...)
+}
+
+// errText renders err in the language of the request.
+func (s *Server) errText(r *http.Request, err error) string {
+	return i18n.Localize(s.lang(r), err)
+}
+
+func (s *Server) pageData(w http.ResponseWriter, r *http.Request, title, active string, d any) *PageData {
+	return &PageData{
+		Title:  title,
+		Active: active,
+		User:   auth.UserFrom(r.Context()),
+		CSRF:   auth.CSRFToken(r.Context()),
+		Flash:  popFlash(w, r),
+		Path:   r.URL.RequestURI(),
+		D:      d,
+	}
+}
+
+func (s *Server) page(w http.ResponseWriter, r *http.Request, status int, name, title, active string, d any) {
+	s.r.execute(w, status, s.lang(r), name, "layout", s.pageData(w, r, title, active, d))
+}
+
+func (s *Server) barePage(w http.ResponseWriter, r *http.Request, status int, name, title string, d any) {
+	pd := s.pageData(w, r, title, "", d)
+	pd.Bare = true
+	s.r.execute(w, status, s.lang(r), name, "layout", pd)
+}
+
+// fragment renders the "fragment" template of a page, used for modal content.
+func (s *Server) fragment(w http.ResponseWriter, r *http.Request, status int, name string, d any) {
+	s.r.execute(w, status, s.lang(r), name, "fragment", &PageData{
+		User: auth.UserFrom(r.Context()),
+		CSRF: auth.CSRFToken(r.Context()),
+		D:    d,
+	})
+}
+
+const flashCookie = "cpm_flash"
+
+func setFlash(w http.ResponseWriter, typ, msg string) {
+	b, _ := json.Marshal(Flash{Type: typ, Message: msg})
+	http.SetCookie(w, &http.Cookie{
+		Name: flashCookie, Value: base64.RawURLEncoding.EncodeToString(b),
+		Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func popFlash(w http.ResponseWriter, r *http.Request) *Flash {
+	c, err := r.Cookie(flashCookie)
+	if err != nil {
+		return nil
+	}
+	http.SetCookie(w, &http.Cookie{Name: flashCookie, Value: "", Path: "/", MaxAge: -1})
+	raw, err := base64.RawURLEncoding.DecodeString(c.Value)
+	if err != nil {
+		return nil
+	}
+	var f Flash
+	if json.Unmarshal(raw, &f) != nil || f.Message == "" {
+		return nil
+	}
+	return &f
+}
+
+// flashResult sets a success flash, or a warning when the change was saved
+// but could not be applied to Caddy.
+func (s *Server) flashResult(w http.ResponseWriter, r *http.Request, success string, warning error) {
+	if warning != nil {
+		setFlash(w, "warning", s.errText(r, warning))
+		return
+	}
+	setFlash(w, "success", success)
+}
+
+// ajaxRedirect tells app.js to navigate after a successful modal submit.
+func ajaxRedirect(w http.ResponseWriter, url string) {
+	w.Header().Set("X-Redirect", url)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) serverError(w http.ResponseWriter, r *http.Request, err error) {
+	log.Printf("error: %v", err)
+	http.Error(w, s.T(r, "error.internal", s.errText(r, err)), http.StatusInternalServerError)
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(v)
+}

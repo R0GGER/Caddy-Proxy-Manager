@@ -1,0 +1,10 @@
+# Beheerd door Caddy Proxy Manager - wijzigingen worden overschreven
+{
+	admin 0.0.0.0:2019
+	email me@example.com
+}
+
+import /etc/caddy/cpm/cpm.caddy
+import /etc/caddy/cpm/headers/*.caddy
+import /etc/caddy/cpm/snippets/*.caddy
+import /etc/caddy/cpm/sites/*.caddy

@@ -1,0 +1,43 @@
+{{define "actions"}}
+<a href="#" class="btn btn-primary" data-modal-url="/users/new/form">{{icon "plus"}}<span class="ms-1">{{t "users.add"}}</span></a>
+{{end}}
+
+{{define "content"}}
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead>
+        <tr><th>{{t "users.name"}}</th><th>{{t "users.email"}}</th><th>{{t "users.role"}}</th><th>{{t "users.language"}}</th><th>{{t "users.created"}}</th><th class="w-1"></th></tr>
+      </thead>
+      <tbody>
+      {{range .D}}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center">
+              <span class="avatar avatar-sm me-2">{{initials .}}</span>
+              {{if .Name}}{{.Name}}{{else}}<span class="text-secondary">-</span>{{end}}
+              {{if eq .ID $.User.ID}}<span class="tag tag-snippet ms-2">{{t "users.you"}}</span>{{end}}
+            </div>
+          </td>
+          <td>{{.Email}}</td>
+          <td>{{if .IsAdmin}}<span class="tag tag-header">{{t "role.admin"}}</span>{{else}}<span class="tag tag-meta">{{t "role.user"}}</span>{{end}}</td>
+          <td class="text-secondary">{{$code := .Language}}{{range languages}}{{if eq .Code $code}}{{.Name}}{{end}}{{end}}{{if eq $code ""}}{{t "lang.auto"}}{{end}}</td>
+          <td class="text-secondary">{{fmtTime .CreatedAt}}</td>
+          <td>
+            <div class="btn-list">
+              <a href="#" class="btn btn-icon btn-ghost-primary" title="{{t "common.edit"}}" data-modal-url="/users/{{.ID}}/form">{{icon "pencil"}}</a>
+              {{if ne .ID $.User.ID}}
+              <form method="post" action="/users/{{.ID}}/delete">
+                <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                <button type="submit" class="btn btn-icon btn-ghost-danger" title="{{t "common.delete"}}" data-confirm="{{t "users.confirm_delete" .Email}}">{{icon "trash"}}</button>
+              </form>
+              {{end}}
+            </div>
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}

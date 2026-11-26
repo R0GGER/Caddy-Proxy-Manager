@@ -1,0 +1,6 @@
+app.example.com, www.app.example.com {
+	import logging
+	import sec_headers
+	import compression
+	reverse_proxy 192.168.1.213:3003
+}

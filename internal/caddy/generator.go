@@ -1,0 +1,505 @@
+package caddy
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"cpm/internal/i18n"
+	"cpm/internal/models"
+)
+
+// Input is everything needed to render a Caddyfile.
+type Input struct {
+	Settings      models.Settings
+	HeaderSets    []models.Set
+	Snippets      []models.Set
+	ProxyHosts    []models.ProxyHost
+	RedirectHosts []models.RedirectHost
+	Plugins       map[string]models.Plugin
+}
+
+// LoadInput reads the generator input from the store.
+func LoadInput(s *models.Store) (Input, error) {
+	var in Input
+	var err error
+	if in.Settings, err = s.GetSettings(); err != nil {
+		return in, err
+	}
+	if in.HeaderSets, err = s.ListSets(models.KindHeaderSets); err != nil {
+		return in, err
+	}
+	if in.Snippets, err = s.ListSets(models.KindSnippets); err != nil {
+		return in, err
+	}
+	if in.ProxyHosts, err = s.ListProxyHosts(); err != nil {
+		return in, err
+	}
+	if in.RedirectHosts, err = s.ListRedirectHosts(); err != nil {
+		return in, err
+	}
+	in.Plugins, err = s.ListPlugins()
+	return in, err
+}
+
+// Generate renders the complete Caddyfile.
+func Generate(in Input) (string, error) {
+	r, err := render(in)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	b.WriteString(r.global)
+	for _, p := range r.parts {
+		b.WriteString(p.text)
+	}
+	return b.String(), nil
+}
+
+// Directories below the config dir that hold the import files.
+const (
+	ManagedDir  = "cpm"
+	MainFile    = "Caddyfile"
+	dirHeaders  = "headers"
+	dirSnippets = "snippets"
+	dirSites    = "sites"
+	// reservedFile holds the cpm_ snippets directly in the managed dir.
+	reservedFile = "cpm"
+)
+
+// ManagedMarker is the first line of a main Caddyfile written by CPM.
+const ManagedMarker = "# Beheerd door Caddy Proxy Manager - wijzigingen worden overschreven"
+
+type File = models.ConfigFile
+
+// GenerateFiles renders the main Caddyfile plus one import file per header
+// set, snippet and host. caddyDir is the config dir as Caddy sees it; the
+// import lines use it as absolute path. The main file is always first.
+func GenerateFiles(in Input, caddyDir string) ([]File, error) {
+	r, err := render(in)
+	if err != nil {
+		return nil, err
+	}
+	base := strings.TrimRight(strings.ReplaceAll(strings.TrimSpace(caddyDir), `\`, "/"), "/")
+	var main strings.Builder
+	main.WriteString(ManagedMarker + "\n")
+	main.WriteString(r.global)
+	// A glob that matches nothing is only a warning in Caddy, so the reserved
+	// snippets are imported by name: a wrong path then fails loudly instead of
+	// loading a config without sites.
+	main.WriteString("import " + quoteArg(base+"/"+ManagedDir+"/"+reservedFile+".caddy") + "\n")
+	for _, dir := range []string{dirHeaders, dirSnippets, dirSites} {
+		main.WriteString("import " + quoteArg(base+"/"+ManagedDir+"/"+dir+"/*.caddy") + "\n")
+	}
+	files := []File{{Path: MainFile, Content: main.String()}}
+
+	index := map[string]int{}
+	for _, p := range r.parts {
+		path := ManagedDir + "/" + fileName(p.name) + ".caddy"
+		if p.dir != "" {
+			path = ManagedDir + "/" + p.dir + "/" + fileName(p.name) + ".caddy"
+		}
+		if i, ok := index[path]; ok {
+			files[i].Content += p.text
+			continue
+		}
+		index[path] = len(files)
+		files = append(files, File{Path: path, Content: p.text})
+	}
+	for i := 1; i < len(files); i++ {
+		files[i].Content = strings.TrimRight(files[i].Content, "\n") + "\n"
+	}
+	return files, nil
+}
+
+func quoteArg(s string) string {
+	if strings.ContainsAny(s, " \t\"") {
+		return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"`
+	}
+	return s
+}
+
+var fileNameRe = regexp.MustCompile(`[^a-z0-9._-]+`)
+
+// fileName lowercases so names that differ only in case share a file on
+// case-insensitive filesystems instead of overwriting each other.
+func fileName(name string) string {
+	name = strings.ReplaceAll(strings.ToLower(name), "*", "wildcard")
+	return strings.Trim(fileNameRe.ReplaceAllString(name, "_"), ".")
+}
+
+type part struct {
+	dir, name, text string
+}
+
+type rendered struct {
+	global string
+	parts  []part
+}
+
+func (r *rendered) add(dir, name, header string, entries []string) {
+	var b strings.Builder
+	writeBlock(&b, header, entries)
+	r.parts = append(r.parts, part{dir: dir, name: name, text: b.String()})
+}
+
+func hostFileName(kind string, id int64, domains []string) string {
+	return fmt.Sprintf("%s-%04d-%s", kind, id, domains[0])
+}
+
+func render(in Input) (*rendered, error) {
+	r := &rendered{}
+
+	global, err := globalOptions(in)
+	if err != nil {
+		return nil, err
+	}
+	if len(global) > 0 {
+		var b strings.Builder
+		writeBlock(&b, "", global)
+		r.global = b.String()
+	}
+
+	page404, err := errorPageSnippet(404, in.Settings.ErrorPage404, in.Settings.ErrorPageLang, nil)
+	if err != nil {
+		return nil, err
+	}
+	page503, err := errorPageSnippet(503, in.Settings.ErrorPage503, in.Settings.ErrorPageLang, []string{`header Retry-After "3600"`})
+	if err != nil {
+		return nil, err
+	}
+	r.add("", reservedFile, "("+ErrorSnippet404+")", []string{page404})
+	r.add("", reservedFile, "("+DisabledSnippet+")", []string{page503})
+	defaultSite, err := defaultSiteBody(in.Settings.DefaultSite)
+	if err != nil {
+		return nil, err
+	}
+	if defaultSite != nil {
+		r.add("", reservedFile, "("+DefaultSiteSnippet+")", defaultSite)
+	}
+
+	setNames := map[int64]string{}
+	snippetNames := map[int64]string{}
+	var globalImports []string
+	seen := map[string]bool{ErrorSnippet404: true, DisabledSnippet: true, DefaultSiteSnippet: true}
+	for _, group := range []struct {
+		sets  []models.Set
+		names map[int64]string
+		dir   string
+	}{{in.HeaderSets, setNames, dirHeaders}, {in.Snippets, snippetNames, dirSnippets}} {
+		for _, st := range group.sets {
+			if strings.HasPrefix(st.Name, ReservedPrefix) {
+				return nil, i18n.Errorf("generator.reserved_name", strconv.Quote(st.Name), ReservedPrefix)
+			}
+			if seen[st.Name] {
+				return nil, i18n.Errorf("generator.name_conflict", strconv.Quote(st.Name))
+			}
+			seen[st.Name] = true
+			group.names[st.ID] = st.Name
+			if st.ApplyAll {
+				globalImports = append(globalImports, st.Name)
+			}
+			r.add(group.dir, st.Name, "("+st.Name+")", []string{unwrapBareBlock(strings.TrimSpace(st.Body))})
+		}
+	}
+
+	imports := func(links models.HostLinks) []string {
+		out := []string{}
+		added := map[string]bool{}
+		add := func(name string) {
+			if name != "" && !added[name] {
+				added[name] = true
+				out = append(out, "import "+name)
+			}
+		}
+		for _, n := range globalImports {
+			add(n)
+		}
+		for _, id := range links.HeaderSetIDs {
+			add(setNames[id])
+		}
+		for _, id := range links.SnippetIDs {
+			add(snippetNames[id])
+		}
+		return out
+	}
+
+	sitePlugins := func(links models.HostLinks, siteKey string, domains []string) []string {
+		var out []string
+		for _, def := range Plugins {
+			p, ok := in.Plugins[def.Key]
+			if !ok || !p.Enabled || def.Site == nil || !(p.ApplyAll || links.HasPlugin(def.Key)) {
+				continue
+			}
+			out = append(out, def.Site(def, p, siteKey, domains)...)
+		}
+		return out
+	}
+
+	taken := map[string]bool{}
+	for _, h := range in.ProxyHosts {
+		if h.Enabled {
+			for _, d := range h.DomainList() {
+				taken[strings.ToLower(d)] = true
+			}
+		}
+	}
+	for _, h := range in.RedirectHosts {
+		if h.Enabled {
+			for _, d := range h.DomainList() {
+				taken[strings.ToLower(d)] = true
+			}
+		}
+	}
+	// A disabled host whose domain is already served by another site block would
+	// make the site definition ambiguous, so it is left out.
+	disabledBlock := func(kind string, id int64, domains []string, scheme string) error {
+		for _, d := range domains {
+			if taken[strings.ToLower(d)] {
+				return nil
+			}
+		}
+		addr, err := siteAddress(domains, scheme)
+		if err != nil {
+			return err
+		}
+		r.add(dirSites, hostFileName(kind, id, domains), addr, []string{"import " + DisabledSnippet})
+		for _, d := range domains {
+			taken[strings.ToLower(d)] = true
+		}
+		return nil
+	}
+
+	for _, h := range in.ProxyHosts {
+		if !h.Enabled {
+			if err := disabledBlock("proxy", h.ID, h.DomainList(), h.Scheme); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		addr, err := siteAddress(h.DomainList(), h.Scheme)
+		if err != nil {
+			return nil, err
+		}
+		body := siteLog(in.Settings, ProxyLogger(h.ID))
+		body = append(body, imports(h.HostLinks)...)
+		body = append(body, sitePlugins(h.HostLinks, fmt.Sprintf("proxy_%d", h.ID), h.DomainList())...)
+		body = append(body, reverseProxy(h))
+		if extra := strings.TrimSpace(h.ExtraConfig); extra != "" {
+			body = append(body, extra)
+		}
+		r.add(dirSites, hostFileName("proxy", h.ID, h.DomainList()), addr, body)
+	}
+
+	for _, h := range in.RedirectHosts {
+		if !h.Enabled {
+			if err := disabledBlock("redirect", h.ID, h.DomainList(), h.Scheme); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		addr, err := siteAddress(h.DomainList(), h.Scheme)
+		if err != nil {
+			return nil, err
+		}
+		body := siteLog(in.Settings, RedirectLogger(h.ID))
+		body = append(body, imports(h.HostLinks)...)
+		body = append(body, sitePlugins(h.HostLinks, fmt.Sprintf("redirect_%d", h.ID), h.DomainList())...)
+		body = append(body, redirect(h))
+		r.add(dirSites, hostFileName("redirect", h.ID, h.DomainList()), addr, body)
+	}
+
+	if defaultSite != nil {
+		r.add(dirSites, "zz-default", "http://", []string{"import " + DefaultSiteSnippet})
+		if in.Settings.DefaultSite.HTTPS {
+			// Unknown SNI names have no certificate; Caddy signs one with its
+			// local CA on demand, so browsers show a certificate warning.
+			r.add(dirSites, "zz-default", "https://", []string{"tls internal {\n\ton_demand\n}", "import " + DefaultSiteSnippet})
+		}
+	}
+
+	return r, nil
+}
+
+func globalOptions(in Input) ([]string, error) {
+	s := in.Settings
+	var lines []string
+	if v := strings.TrimSpace(s.AdminListen); v != "" {
+		lines = append(lines, "admin "+v)
+	}
+	if v := strings.TrimSpace(s.ACMEEmail); v != "" {
+		lines = append(lines, "email "+v)
+	}
+	lines = append(lines, systemLog(s)...)
+	var dnsPlugin string
+	for _, def := range Plugins {
+		p, ok := in.Plugins[def.Key]
+		if !ok || !p.Enabled {
+			continue
+		}
+		if def.DNS != nil {
+			if dnsPlugin != "" {
+				return nil, i18n.Errorf("generator.two_dns", dnsPlugin, def.Name)
+			}
+			dnsPlugin = def.Name
+			args, err := def.DNS(def, p, s)
+			if err != nil {
+				return nil, i18n.Errorf("generator.plugin_error", def.Name, err)
+			}
+			lines = append(lines, "acme_dns "+args)
+		}
+		if def.Global != nil {
+			pl, err := def.Global(def, p, in)
+			if err != nil {
+				return nil, err
+			}
+			lines = append(lines, pl...)
+		}
+	}
+	if v := strings.TrimSpace(s.GlobalExtra); v != "" {
+		lines = append(lines, v)
+	}
+	return lines, nil
+}
+
+func siteAddress(domains []string, scheme string) (string, error) {
+	if len(domains) == 0 {
+		return "", i18n.Errorf("generator.no_domain")
+	}
+	out := make([]string, len(domains))
+	for i, d := range domains {
+		switch scheme {
+		case "http":
+			out[i] = "http://" + d
+		case "https":
+			out[i] = "https://" + d
+		default:
+			out[i] = d
+		}
+	}
+	return strings.Join(out, ", "), nil
+}
+
+func reverseProxy(h models.ProxyHost) string {
+	dest := strings.TrimSpace(h.Destination)
+	switch h.UpstreamScheme {
+	case "https":
+		return "reverse_proxy https://" + dest
+	case "https_insecure":
+		return "reverse_proxy https://" + dest + " {\n\ttransport http {\n\t\ttls_insecure_skip_verify\n\t}\n}"
+	default:
+		return "reverse_proxy " + dest
+	}
+}
+
+func redirect(h models.RedirectHost) string {
+	code := h.StatusCode
+	if code == 0 {
+		code = 301
+	}
+	if code < 300 || code > 399 {
+		return "respond " + strconv.Itoa(code)
+	}
+	target := strings.TrimRight(strings.TrimSpace(h.Target), "/")
+	if !strings.Contains(target, "://") {
+		switch h.ForwardScheme {
+		case "http":
+			target = "http://" + target
+		case "https":
+			target = "https://" + target
+		default:
+			target = "{scheme}://" + target
+		}
+	}
+	if h.PreservePath {
+		target += "{uri}"
+	}
+	return "redir " + target + " " + strconv.Itoa(code)
+}
+
+// writeBlock writes `header {` + indented entries + `}`; with an empty header
+// it writes the global options block.
+func writeBlock(b *strings.Builder, header string, entries []string) {
+	if header == "" {
+		b.WriteString("{\n")
+	} else {
+		b.WriteString(header + " {\n")
+	}
+	for _, e := range entries {
+		b.WriteString(indent(e))
+	}
+	b.WriteString("}\n\n")
+}
+
+func indent(text string) string {
+	var b strings.Builder
+	for _, line := range strings.Split(strings.ReplaceAll(strings.TrimRight(text, "\r\n \t"), "\r\n", "\n"), "\n") {
+		line = strings.TrimRight(line, " \t\r")
+		if line == "" {
+			b.WriteString("\n")
+			continue
+		}
+		b.WriteString("\t" + line + "\n")
+	}
+	return b.String()
+}
+
+var wrapperRe = regexp.MustCompile(`(?s)^\(([A-Za-z0-9_-]+)\)\s*\{\s*\n(.*)\n\s*\}$`)
+
+// NormalizeSetBody accepts either the inner body of a snippet or a complete
+// `(name) { ... }` definition, optionally preceded by `# description` lines.
+// It returns the dedented body plus the name and description found around a
+// wrapper (both empty when there was none).
+func NormalizeSetBody(body string) (string, string, string) {
+	t := strings.TrimSpace(strings.ReplaceAll(body, "\r\n", "\n"))
+	lines := strings.Split(t, "\n")
+	n := 0
+	for n < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[n]), "#") {
+		n++
+	}
+	name, desc := "", ""
+	if m := wrapperRe.FindStringSubmatch(strings.Join(lines[n:], "\n")); m != nil {
+		name, desc = m[1], commentText(lines[:n])
+		t = dedent(m[2])
+	}
+	return unwrapBareBlock(strings.TrimSpace(t)), name, desc
+}
+
+// unwrapBareBlock strips braces around the whole body: imported into a site,
+// a bare `{ ... }` closes the site block and Caddy rejects the config.
+func unwrapBareBlock(t string) string {
+	for strings.HasPrefix(t, "{") && strings.HasSuffix(t, "}") {
+		inner, next, _, err := readBraceBody(t, 0)
+		if err != nil || next != len(t) {
+			break
+		}
+		t = strings.TrimSpace(dedent(strings.Trim(inner, "\n")))
+	}
+	return t
+}
+
+func dedent(s string) string {
+	lines := strings.Split(s, "\n")
+	minIndent := -1
+	for _, l := range lines {
+		if strings.TrimSpace(l) == "" {
+			continue
+		}
+		n := len(l) - len(strings.TrimLeft(l, " \t"))
+		if minIndent == -1 || n < minIndent {
+			minIndent = n
+		}
+	}
+	if minIndent <= 0 {
+		return s
+	}
+	for i, l := range lines {
+		if len(l) >= minIndent {
+			lines[i] = l[minIndent:]
+		} else {
+			lines[i] = strings.TrimLeft(l, " \t")
+		}
+	}
+	return strings.Join(lines, "\n")
+}

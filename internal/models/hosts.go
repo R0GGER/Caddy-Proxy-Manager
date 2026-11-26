@@ -1,0 +1,282 @@
+package models
+
+import "slices"
+
+const (
+	HostProxy    = "proxy"
+	HostRedirect = "redirect"
+)
+
+// HostLinks holds the header sets, snippets and per-host plugins enabled for a host.
+type HostLinks struct {
+	HeaderSetIDs []int64
+	SnippetIDs   []int64
+	Plugins      []string
+}
+
+func (l HostLinks) HasHeaderSet(id int64) bool { return slices.Contains(l.HeaderSetIDs, id) }
+func (l HostLinks) HasSnippet(id int64) bool   { return slices.Contains(l.SnippetIDs, id) }
+func (l HostLinks) HasPlugin(key string) bool  { return slices.Contains(l.Plugins, key) }
+
+type ProxyHost struct {
+	ID             int64
+	Domains        string
+	Scheme         string // auto, http, https
+	UpstreamScheme string // http, https, https_insecure
+	Destination    string
+	Enabled        bool
+	ExtraConfig    string
+	CreatedAt      int64
+	UpdatedAt      int64
+	HostLinks
+}
+
+func (h ProxyHost) DomainList() []string { return SplitList(h.Domains) }
+
+type RedirectHost struct {
+	ID            int64
+	Domains       string
+	Scheme        string // auto, http, https
+	ForwardScheme string // auto, http, https
+	Target        string
+	StatusCode    int
+	PreservePath  bool
+	Enabled       bool
+	CreatedAt     int64
+	UpdatedAt     int64
+	HostLinks
+}
+
+func (h RedirectHost) DomainList() []string { return SplitList(h.Domains) }
+
+// ---- proxy hosts ----
+
+const proxyCols = `id, domains, scheme, upstream_scheme, destination, enabled, extra_config, created_at, updated_at`
+
+func scanProxy(row interface{ Scan(...any) error }) (ProxyHost, error) {
+	var h ProxyHost
+	err := row.Scan(&h.ID, &h.Domains, &h.Scheme, &h.UpstreamScheme, &h.Destination, &h.Enabled, &h.ExtraConfig, &h.CreatedAt, &h.UpdatedAt)
+	return h, err
+}
+
+func (s *Store) ListProxyHosts() ([]ProxyHost, error) {
+	rows, err := s.q.Query(`SELECT ` + proxyCols + ` FROM proxy_hosts ORDER BY domains`)
+	if err != nil {
+		return nil, err
+	}
+	var out []ProxyHost
+	for rows.Next() {
+		h, err := scanProxy(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if out[i].HostLinks, err = s.loadLinks(HostProxy, out[i].ID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) GetProxyHost(id int64) (ProxyHost, error) {
+	h, err := scanProxy(s.q.QueryRow(`SELECT `+proxyCols+` FROM proxy_hosts WHERE id = ?`, id))
+	if err != nil {
+		return h, notFound(err)
+	}
+	h.HostLinks, err = s.loadLinks(HostProxy, id)
+	return h, err
+}
+
+func (s *Store) SaveProxyHost(h *ProxyHost) error {
+	h.UpdatedAt = now()
+	if h.ID == 0 {
+		h.CreatedAt = h.UpdatedAt
+		res, err := s.q.Exec(`INSERT INTO proxy_hosts (domains, scheme, upstream_scheme, destination, enabled, extra_config, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			h.Domains, h.Scheme, h.UpstreamScheme, h.Destination, boolInt(h.Enabled), h.ExtraConfig, h.CreatedAt, h.UpdatedAt)
+		if err != nil {
+			return err
+		}
+		if h.ID, err = res.LastInsertId(); err != nil {
+			return err
+		}
+	} else {
+		if _, err := s.q.Exec(`UPDATE proxy_hosts SET domains = ?, scheme = ?, upstream_scheme = ?, destination = ?, enabled = ?, extra_config = ?, updated_at = ? WHERE id = ?`,
+			h.Domains, h.Scheme, h.UpstreamScheme, h.Destination, boolInt(h.Enabled), h.ExtraConfig, h.UpdatedAt, h.ID); err != nil {
+			return err
+		}
+	}
+	return s.saveLinks(HostProxy, h.ID, h.HostLinks)
+}
+
+func (s *Store) SetProxyHostEnabled(id int64, enabled bool) error {
+	_, err := s.q.Exec(`UPDATE proxy_hosts SET enabled = ?, updated_at = ? WHERE id = ?`, boolInt(enabled), now(), id)
+	return err
+}
+
+func (s *Store) DeleteProxyHost(id int64) error {
+	if _, err := s.q.Exec(`DELETE FROM proxy_hosts WHERE id = ?`, id); err != nil {
+		return err
+	}
+	return s.deleteLinks(HostProxy, id)
+}
+
+// ---- redirect hosts ----
+
+const redirectCols = `id, domains, scheme, forward_scheme, target, status_code, preserve_path, enabled, created_at, updated_at`
+
+func scanRedirect(row interface{ Scan(...any) error }) (RedirectHost, error) {
+	var h RedirectHost
+	err := row.Scan(&h.ID, &h.Domains, &h.Scheme, &h.ForwardScheme, &h.Target, &h.StatusCode, &h.PreservePath, &h.Enabled, &h.CreatedAt, &h.UpdatedAt)
+	return h, err
+}
+
+func (s *Store) ListRedirectHosts() ([]RedirectHost, error) {
+	rows, err := s.q.Query(`SELECT ` + redirectCols + ` FROM redirect_hosts ORDER BY domains`)
+	if err != nil {
+		return nil, err
+	}
+	var out []RedirectHost
+	for rows.Next() {
+		h, err := scanRedirect(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if out[i].HostLinks, err = s.loadLinks(HostRedirect, out[i].ID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) GetRedirectHost(id int64) (RedirectHost, error) {
+	h, err := scanRedirect(s.q.QueryRow(`SELECT `+redirectCols+` FROM redirect_hosts WHERE id = ?`, id))
+	if err != nil {
+		return h, notFound(err)
+	}
+	h.HostLinks, err = s.loadLinks(HostRedirect, id)
+	return h, err
+}
+
+func (s *Store) SaveRedirectHost(h *RedirectHost) error {
+	h.UpdatedAt = now()
+	if h.ID == 0 {
+		h.CreatedAt = h.UpdatedAt
+		res, err := s.q.Exec(`INSERT INTO redirect_hosts (domains, scheme, forward_scheme, target, status_code, preserve_path, enabled, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			h.Domains, h.Scheme, h.ForwardScheme, h.Target, h.StatusCode, boolInt(h.PreservePath), boolInt(h.Enabled), h.CreatedAt, h.UpdatedAt)
+		if err != nil {
+			return err
+		}
+		if h.ID, err = res.LastInsertId(); err != nil {
+			return err
+		}
+	} else {
+		if _, err := s.q.Exec(`UPDATE redirect_hosts SET domains = ?, scheme = ?, forward_scheme = ?, target = ?, status_code = ?, preserve_path = ?, enabled = ?, updated_at = ? WHERE id = ?`,
+			h.Domains, h.Scheme, h.ForwardScheme, h.Target, h.StatusCode, boolInt(h.PreservePath), boolInt(h.Enabled), h.UpdatedAt, h.ID); err != nil {
+			return err
+		}
+	}
+	return s.saveLinks(HostRedirect, h.ID, h.HostLinks)
+}
+
+func (s *Store) SetRedirectHostEnabled(id int64, enabled bool) error {
+	_, err := s.q.Exec(`UPDATE redirect_hosts SET enabled = ?, updated_at = ? WHERE id = ?`, boolInt(enabled), now(), id)
+	return err
+}
+
+func (s *Store) DeleteRedirectHost(id int64) error {
+	if _, err := s.q.Exec(`DELETE FROM redirect_hosts WHERE id = ?`, id); err != nil {
+		return err
+	}
+	return s.deleteLinks(HostRedirect, id)
+}
+
+// ---- links ----
+
+func (s *Store) loadLinks(hostType string, id int64) (HostLinks, error) {
+	var l HostLinks
+	var err error
+	if l.HeaderSetIDs, err = s.queryIDs(`SELECT set_id FROM host_header_sets WHERE host_type = ? AND host_id = ?`, hostType, id); err != nil {
+		return l, err
+	}
+	if l.SnippetIDs, err = s.queryIDs(`SELECT set_id FROM host_snippets WHERE host_type = ? AND host_id = ?`, hostType, id); err != nil {
+		return l, err
+	}
+	rows, err := s.q.Query(`SELECT plugin_key FROM host_plugins WHERE host_type = ? AND host_id = ? ORDER BY plugin_key`, hostType, id)
+	if err != nil {
+		return l, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return l, err
+		}
+		l.Plugins = append(l.Plugins, k)
+	}
+	return l, rows.Err()
+}
+
+func (s *Store) queryIDs(query string, args ...any) ([]int64, error) {
+	rows, err := s.q.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+func (s *Store) saveLinks(hostType string, id int64, l HostLinks) error {
+	if err := s.deleteLinks(hostType, id); err != nil {
+		return err
+	}
+	for _, sid := range l.HeaderSetIDs {
+		if _, err := s.q.Exec(`INSERT OR IGNORE INTO host_header_sets (host_type, host_id, set_id) VALUES (?, ?, ?)`, hostType, id, sid); err != nil {
+			return err
+		}
+	}
+	for _, sid := range l.SnippetIDs {
+		if _, err := s.q.Exec(`INSERT OR IGNORE INTO host_snippets (host_type, host_id, set_id) VALUES (?, ?, ?)`, hostType, id, sid); err != nil {
+			return err
+		}
+	}
+	for _, k := range l.Plugins {
+		if _, err := s.q.Exec(`INSERT OR IGNORE INTO host_plugins (host_type, host_id, plugin_key) VALUES (?, ?, ?)`, hostType, id, k); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) deleteLinks(hostType string, id int64) error {
+	for _, table := range []string{"host_header_sets", "host_snippets", "host_plugins"} {
+		if _, err := s.q.Exec(`DELETE FROM `+table+` WHERE host_type = ? AND host_id = ?`, hostType, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}

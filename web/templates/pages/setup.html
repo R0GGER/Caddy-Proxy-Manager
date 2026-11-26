@@ -1,0 +1,36 @@
+{{define "content"}}
+<div class="card card-md">
+  <div class="card-body">
+    <h2 class="h2 text-center mb-2">{{t "setup.welcome"}}</h2>
+    <p class="text-secondary text-center mb-4">{{t "setup.intro"}}</p>
+    {{template "form-error" .D.Error}}
+    <form method="post" action="/setup">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <div class="mb-3">
+        <label class="form-label" for="name">{{t "users.name"}}</label>
+        <input type="text" class="form-control" id="name" name="name" value="{{.D.Name}}" autofocus>
+      </div>
+      <div class="mb-3">
+        <label class="form-label required" for="email">{{t "users.email"}}</label>
+        <input type="email" class="form-control" id="email" name="email" value="{{.D.Email}}" required autocomplete="username">
+      </div>
+      <div class="mb-3">
+        <label class="form-label required" for="password">{{t "users.password"}}</label>
+        <input type="password" class="form-control" id="password" name="password" minlength="8" required autocomplete="new-password">
+        <small class="form-hint">{{t "setup.password_hint" 8}}</small>
+      </div>
+      <div class="mb-3">
+        <label class="form-label required" for="password_confirm">{{t "users.password_confirm"}}</label>
+        <input type="password" class="form-control" id="password_confirm" name="password_confirm" minlength="8" required autocomplete="new-password">
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="language">{{t "users.language"}}</label>
+        {{template "language-select" .D.Language}}
+      </div>
+      <div class="form-footer">
+        <button type="submit" class="btn btn-primary w-100">{{t "setup.submit"}}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{{end}}

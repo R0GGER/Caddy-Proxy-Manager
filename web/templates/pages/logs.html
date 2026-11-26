@@ -1,0 +1,44 @@
+{{define "content"}}
+{{with .D}}
+{{if not .Enabled}}
+<div class="alert alert-info" role="alert">
+  <div class="d-flex">
+    <div class="me-2">{{icon "alert-triangle"}}</div>
+    <div>{{th "logs.not_enabled"}}</div>
+  </div>
+</div>
+{{end}}
+<div class="card logs-card" id="logs" data-logs>
+  <div class="card-header flex-wrap gap-2">
+    <h3 class="card-title me-1">{{t "nav.logs"}} <span class="logs-size" data-logs-size></span></h3>
+    <select class="form-select logs-source" data-logs-filter="source" aria-label="{{t "logs.source"}}">
+      <option value="{{.System.Value}}" {{if eq $.D.Source .System.Value}}selected{{end}}>{{.System.Label}}</option>
+      {{if .Proxies}}
+      <optgroup label="{{t "nav.proxy_hosts"}}">
+        {{range .Proxies}}<option value="{{.Value}}" {{if eq $.D.Source .Value}}selected{{end}}>{{.Label}}</option>{{end}}
+      </optgroup>
+      {{end}}
+      {{if .Redirects}}
+      <optgroup label="{{t "nav.redirect_hosts"}}">
+        {{range .Redirects}}<option value="{{.Value}}" {{if eq $.D.Source .Value}}selected{{end}}>{{.Label}}</option>{{end}}
+      </optgroup>
+      {{end}}
+    </select>
+    <select class="form-select logs-level" data-logs-filter="level" aria-label="{{t "logs.level"}}">
+      <option value="">{{t "logs.all_levels"}}</option>
+      {{range .Levels}}<option value="{{.}}">{{.}}</option>{{end}}
+    </select>
+    <input type="search" class="form-control logs-search" data-logs-filter="q" placeholder="{{t "logs.search_placeholder"}}" aria-label="{{t "filter.search"}}">
+    <select class="form-select logs-limit" data-logs-filter="limit" aria-label="{{t "logs.limit"}}">
+      {{range .Limits}}<option value="{{.}}" {{if eq . 200}}selected{{end}}>{{.}}</option>{{end}}
+    </select>
+    <div class="ms-auto btn-list">
+      <button type="button" class="btn btn-success" data-logs-live aria-pressed="true">{{t "js.logs.live"}}</button>
+      <button type="button" class="btn" data-logs-refresh>{{icon "refresh"}}<span class="ms-1">{{t "logs.refresh"}}</span></button>
+      <a class="btn" href="/logs/download" data-logs-download>{{icon "device-floppy"}}<span class="ms-1">{{t "logs.download"}}</span></a>
+    </div>
+  </div>
+  <pre class="logs-console" data-logs-console aria-live="polite"></pre>
+</div>
+{{end}}
+{{end}}

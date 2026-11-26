@@ -1,0 +1,168 @@
+package web
+
+import (
+	"io/fs"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"cpm/internal/auth"
+	"cpm/internal/caddy"
+	"cpm/internal/logs"
+	"cpm/internal/models"
+	assets "cpm/web"
+)
+
+type Server struct {
+	store   *models.Store
+	auth    *auth.Manager
+	applier *caddy.Applier
+	logs    *logs.Store
+	r       *renderer
+}
+
+func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore *logs.Store) (http.Handler, error) {
+	r, err := newRenderer(assets.FS)
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{store: store, auth: am, applier: applier, logs: logStore, r: r}
+
+	staticFS, err := fs.Sub(assets.FS, "static")
+	if err != nil {
+		return nil, err
+	}
+
+	mux := http.NewServeMux()
+	mux.Handle("GET /static/", http.StripPrefix("/static/", cacheControl(http.FileServerFS(staticFS))))
+
+	mux.HandleFunc("GET /setup", s.setupForm)
+	mux.HandleFunc("POST /setup", s.setup)
+	mux.HandleFunc("GET /login", s.loginForm)
+	mux.HandleFunc("POST /login", s.login)
+	mux.HandleFunc("POST /logout", s.logout)
+
+	user := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, am.RequireUser(h)) }
+	admin := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, am.RequireAdmin(h)) }
+
+	user("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/hosts/proxy", http.StatusSeeOther)
+	})
+	user("POST /apply", s.reapply)
+	user("POST /profile/language", s.profileLanguage)
+
+	user("GET /hosts", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/hosts/proxy", http.StatusSeeOther)
+	})
+	user("GET /hosts/proxy", s.proxyList)
+	user("GET /hosts/proxy/{id}/form", s.proxyForm)
+	user("POST /hosts/proxy/{id}", s.proxySave)
+	user("POST /hosts/proxy/{id}/toggle", s.proxyToggle)
+	user("POST /hosts/proxy/{id}/delete", s.proxyDelete)
+
+	user("GET /hosts/redirect", s.redirectList)
+	user("GET /hosts/redirect/{id}/form", s.redirectForm)
+	user("POST /hosts/redirect/{id}", s.redirectSave)
+	user("POST /hosts/redirect/{id}/toggle", s.redirectToggle)
+	user("POST /hosts/redirect/{id}/delete", s.redirectDelete)
+
+	for _, k := range []setKind{headerKind, snippetKind} {
+		user("GET "+k.Path, s.setList(k))
+		user("GET "+k.Path+"/{id}", s.setEdit(k))
+		user("POST "+k.Path+"/{id}", s.setSave(k))
+		user("POST "+k.Path+"/{id}/delete", s.setDelete(k))
+		user("POST "+k.Path+"/templates/{name}/activate", s.setActivate(k))
+	}
+
+	user("GET /global", s.globalPage)
+	user("POST /global", s.globalSave)
+	user("POST /global/import", s.globalImport)
+	user("POST /global/test", s.globalTest)
+	user("POST /global/storage", s.globalStorageSave)
+	user("POST /global/storage/test", s.globalStorageTest)
+
+	user("GET /error-pages", s.errorPagesPage)
+	user("POST /error-pages", s.errorPagesSave)
+	user("POST /error-pages/default-site", s.defaultSiteSave)
+	user("GET /error-pages/{code}", s.errorPagePreview)
+	user("GET /global/history/{id}", s.historyView)
+	user("POST /global/history/{id}/rollback", s.historyRollback)
+
+	user("GET /plugins", s.pluginsPage)
+	user("POST /plugins/{key}", s.pluginSave)
+	user("GET /options/plugins", s.pluginOptionsPage)
+	user("POST /options/plugins", s.pluginOptionsSave)
+
+	user("GET /logs", s.logsPage)
+	user("GET /logs/entries", s.logsEntries)
+	user("GET /logs/stream", s.logsStream)
+	user("GET /logs/download", s.logsDownload)
+
+	admin("GET /users", s.usersList)
+	admin("GET /users/{id}/form", s.userForm)
+	admin("POST /users/{id}", s.userSave)
+	admin("POST /users/{id}/delete", s.userDelete)
+
+	return am.CSRF(securityHeaders(mux)), nil
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "same-origin")
+		next.ServeHTTP(w, r)
+	})
+}
+
+func cacheControl(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// idParam parses the {id} path value; "new" yields 0.
+func idParam(r *http.Request) (int64, bool) {
+	v := r.PathValue("id")
+	if v == "new" {
+		return 0, true
+	}
+	id, err := strconv.ParseInt(v, 10, 64)
+	return id, err == nil && id > 0
+}
+
+func formIDs(r *http.Request, key string) []int64 {
+	var ids []int64
+	for _, v := range r.PostForm[key] {
+		if id, err := strconv.ParseInt(v, 10, 64); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+func oneOf(v, def string, allowed ...string) string {
+	for _, a := range allowed {
+		if v == a {
+			return v
+		}
+	}
+	return def
+}
+
+func currentUserID(r *http.Request) int64 {
+	if u := auth.UserFrom(r.Context()); u != nil {
+		return u.ID
+	}
+	return 0
+}
+
+// localPath only allows redirects to paths on this site.
+func localPath(p, def string) string {
+	if strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "//") && !strings.HasPrefix(p, "/\\") {
+		return p
+	}
+	return def
+}

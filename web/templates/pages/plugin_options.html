@@ -1,0 +1,43 @@
+{{define "actions"}}
+<a href="/plugins" class="btn btn-outline-secondary">{{icon "plug"}}<span class="ms-1">{{t "plugin_options.manage"}}</span></a>
+{{end}}
+
+{{define "content"}}
+{{with .D}}
+<p class="text-secondary">{{th "plugin_options.intro"}}</p>
+{{if .Plugins}}
+<form method="post" action="/options/plugins">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <div class="row row-cards">
+    {{range .Plugins}}
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-header">
+          <h3 class="card-title">{{.Def.Name}}</h3>
+          <div class="card-actions">
+            {{if .ApplyAll}}<span class="tag tag-snippet">{{t "sets.all_hosts"}}</span>{{end}}
+          </div>
+        </div>
+        <div class="card-body">
+          <p class="text-secondary">{{tk "plugin." .Def.Key ".description"}}</p>
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="apply_all_{{.Def.Key}}" {{if .ApplyAll}}checked{{end}}>
+            <span class="form-check-label">{{t "sets.apply_all"}}</span>
+            <span class="form-check-description">{{t "sets.apply_all_hint"}}</span>
+          </label>
+        </div>
+      </div>
+    </div>
+    {{end}}
+  </div>
+  <div class="mt-3 text-end">
+    <button type="submit" class="btn btn-primary">{{icon "device-floppy"}}<span class="ms-1">{{t "common.save"}}</span></button>
+  </div>
+</form>
+{{else}}
+<div class="card"><div class="card-body text-center text-secondary py-5">
+  {{th "plugin_options.empty"}}
+</div></div>
+{{end}}
+{{end}}
+{{end}}

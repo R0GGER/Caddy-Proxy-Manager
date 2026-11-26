@@ -1,0 +1,51 @@
+{{define "actions"}}
+<a href="{{.D.Kind.Path}}" class="btn btn-outline-secondary">{{icon "arrow-back-up"}}<span class="ms-1">{{t "common.back"}}</span></a>
+{{end}}
+
+{{define "content"}}
+{{with .D}}
+<form method="post" action="{{.Kind.Path}}/{{if .IsNew}}new{{else}}{{.Set.ID}}{{end}}">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  {{template "form-error" .Error}}
+  <div class="row row-cards">
+    <div class="col-lg-4">
+      <div class="card">
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="form-label required" for="name">{{t "sets.name"}}</label>
+            <div class="input-group">
+              <span class="input-group-text">import</span>
+              <input type="text" class="form-control" id="name" name="name" value="{{.Set.Name}}" pattern="[A-Za-z0-9_\-]+" placeholder="sec_headers" {{if not .IsNew}}required{{end}}>
+            </div>
+            <small class="form-hint">{{th "sets.name_hint"}}</small>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="description">{{t "sets.description"}}</label>
+            <input type="text" class="form-control" id="description" name="description" value="{{.Set.Description}}">
+          </div>
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="apply_all" {{if .Set.ApplyAll}}checked{{end}}>
+            <span class="form-check-label">{{t "sets.apply_all"}}</span>
+            <span class="form-check-description">{{t "sets.apply_all_hint"}}</span>
+          </label>
+        </div>
+        <div class="card-footer text-end">
+          <button type="submit" class="btn btn-primary">{{icon "device-floppy"}}<span class="ms-1">{{t "common.save"}}</span></button>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-8">
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">{{t "sets.body"}}</h3>
+        </div>
+        <div class="card-body">
+          <textarea name="body" data-editor rows="16" placeholder="{{.Kind.PasteExample}}">{{.Set.Body}}</textarea>
+          <small class="form-hint mt-2">{{th "sets.body_hint" (or .Set.Name (t "sets.name_placeholder"))}}</small>
+          <p class="form-hint mt-2 mb-0 set-paste-help">{{th "sets.paste.text" (t "sets.body") (t "sets.apply_all")}}</p>        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{{end}}
+{{end}}

@@ -1,0 +1,57 @@
+{{define "fragment"}}{{with .D}}
+<form method="post" action="/hosts/proxy/{{if .IsNew}}new{{else}}{{.Proxy.ID}}{{end}}" data-ajax autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <div class="modal-header">
+    <h5 class="modal-title">{{if .IsNew}}{{t "proxy.add"}}{{else}}{{t "proxy.edit"}}{{end}}</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t "common.close"}}"></button>
+  </div>
+  <div class="modal-body">
+    {{template "form-error" .Error}}
+    <ul class="nav nav-tabs mb-3" role="tablist">
+      <li class="nav-item" role="presentation"><a href="#tab-proxy" class="nav-link active" data-bs-toggle="tab" role="tab">{{t "proxy.tab_proxy"}}</a></li>
+      {{template "host-tabs-nav" .}}
+      <li class="nav-item" role="presentation"><a href="#tab-advanced" class="nav-link" data-bs-toggle="tab" role="tab">{{t "proxy.tab_advanced"}}</a></li>
+    </ul>
+    <div class="tab-content">
+      <div class="tab-pane active show" id="tab-proxy" role="tabpanel">
+        <div class="mb-3">
+          <label class="form-label required" for="domains">{{t "hosts.source_label"}}</label>
+          <input type="text" class="form-control" id="domains" name="domains" value="{{.Proxy.Domains}}" placeholder="app.example.com, www.app.example.com" required>
+          <small class="form-hint">{{th "proxy.domains_hint"}}</small>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="scheme">{{t "hosts.scheme"}}</label>
+          <select class="form-select" id="scheme" name="scheme">
+            <option value="auto" {{if eq .Proxy.Scheme "auto"}}selected{{end}}>{{t "hosts.scheme_auto"}}</option>
+            <option value="https" {{if eq .Proxy.Scheme "https"}}selected{{end}}>{{t "hosts.scheme_https"}}</option>
+            <option value="http" {{if eq .Proxy.Scheme "http"}}selected{{end}}>{{t "hosts.scheme_http"}}</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label required" for="destination">{{t "hosts.destination"}}</label>
+          <div class="input-group">
+            <select class="form-select flex-grow-0 w-auto" name="upstream_scheme" aria-label="{{t "proxy.upstream_scheme"}}">
+              <option value="http" {{if eq .Proxy.UpstreamScheme "http"}}selected{{end}}>http://</option>
+              <option value="https" {{if eq .Proxy.UpstreamScheme "https"}}selected{{end}}>https://</option>
+              <option value="https_insecure" {{if eq .Proxy.UpstreamScheme "https_insecure"}}selected{{end}}>https:// (self-signed)</option>
+            </select>
+            <input type="text" class="form-control" id="destination" name="destination" value="{{.Proxy.Destination}}" placeholder="192.168.1.213:3003" required>
+          </div>
+          <small class="form-hint">{{th "proxy.destination_hint"}}</small>
+        </div>
+        <label class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="enabled" {{if .Proxy.Enabled}}checked{{end}}>
+          <span class="form-check-label">{{t "status.enabled"}}</span>
+        </label>
+      </div>
+      {{template "host-tabs-panes" .}}
+      <div class="tab-pane" id="tab-advanced" role="tabpanel">
+        <label class="form-label" for="extra_config">{{t "proxy.extra_config"}}</label>
+        <textarea id="extra_config" name="extra_config" data-editor rows="8">{{.Proxy.ExtraConfig}}</textarea>
+        <small class="form-hint">{{th "proxy.extra_config_hint"}}</small>
+      </div>
+    </div>
+  </div>
+  {{template "modal-footer" .}}
+</form>
+{{end}}{{end}}

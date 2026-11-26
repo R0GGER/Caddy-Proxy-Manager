@@ -1,0 +1,4 @@
+*.wild.example.com {
+	import logging
+	reverse_proxy 10.0.0.8:80
+}

@@ -1,0 +1,68 @@
+{{define "fragment"}}{{with .D}}
+<form method="post" action="/hosts/redirect/{{if .IsNew}}new{{else}}{{.Redirect.ID}}{{end}}" data-ajax autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <div class="modal-header">
+    <h5 class="modal-title">{{if .IsNew}}{{t "redirect.add"}}{{else}}{{t "redirect.edit"}}{{end}}</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t "common.close"}}"></button>
+  </div>
+  <div class="modal-body">
+    {{template "form-error" .Error}}
+    <ul class="nav nav-tabs mb-3" role="tablist">
+      <li class="nav-item" role="presentation"><a href="#tab-redirect" class="nav-link active" data-bs-toggle="tab" role="tab">{{t "redirect.tab_redirect"}}</a></li>
+      {{template "host-tabs-nav" .}}
+    </ul>
+    <div class="tab-content">
+      <div class="tab-pane active show" id="tab-redirect" role="tabpanel">
+        <div class="mb-3">
+          <label class="form-label required" for="domains">{{t "hosts.source_label"}}</label>
+          <input type="text" class="form-control" id="domains" name="domains" value="{{.Redirect.Domains}}" placeholder="old.example.com, www.old.example.com" required>
+          <small class="form-hint">{{t "redirect.domains_hint"}}</small>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="scheme">{{t "hosts.scheme"}}</label>
+          <select class="form-select" id="scheme" name="scheme">
+            <option value="auto" {{if eq .Redirect.Scheme "auto"}}selected{{end}}>{{t "hosts.scheme_auto"}}</option>
+            <option value="https" {{if eq .Redirect.Scheme "https"}}selected{{end}}>{{t "hosts.scheme_https"}}</option>
+            <option value="http" {{if eq .Redirect.Scheme "http"}}selected{{end}}>{{t "hosts.scheme_http"}}</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="target">{{t "hosts.destination"}}</label>
+          <div class="input-group">
+            <select class="form-select flex-grow-0 w-auto" name="forward_scheme" aria-label="{{t "redirect.forward_scheme"}}">
+              <option value="auto" {{if eq .Redirect.ForwardScheme "auto"}}selected{{end}}>auto</option>
+              <option value="https" {{if eq .Redirect.ForwardScheme "https"}}selected{{end}}>https://</option>
+              <option value="http" {{if eq .Redirect.ForwardScheme "http"}}selected{{end}}>http://</option>
+            </select>
+            <input type="text" class="form-control" id="target" name="target" value="{{.Redirect.Target}}" placeholder="new.example.com">
+          </div>
+          <small class="form-hint">{{t "redirect.target_hint"}}</small>
+        </div>
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            <label class="form-label" for="status_code">{{t "redirect.status_code"}}</label>
+            <select class="form-select" id="status_code" name="status_code">
+              {{$code := .Redirect.StatusCode}}
+              {{range .RedirectCodes}}
+              <option value="{{.}}" {{if eq . $code}}selected{{end}}>{{.}}{{if eq . 301}} - Moved Permanently{{else if eq . 302}} - Found{{else if eq . 303}} - See Other{{else if eq . 307}} - Temporary Redirect{{else if eq . 308}} - Permanent Redirect{{else if eq . 403}} - Forbidden{{else if eq . 404}} - Not Found{{else if eq . 410}} - Gone{{else if eq . 503}} - Service Unavailable{{end}}</option>
+              {{end}}
+            </select>
+          </div>
+          <div class="col-md-6 mb-3 d-flex align-items-end">
+            <label class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" name="preserve_path" {{if .Redirect.PreservePath}}checked{{end}}>
+              <span class="form-check-label">{{th "redirect.preserve_path"}}</span>
+            </label>
+          </div>
+        </div>
+        <label class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="enabled" {{if .Redirect.Enabled}}checked{{end}}>
+          <span class="form-check-label">{{t "status.enabled"}}</span>
+        </label>
+      </div>
+      {{template "host-tabs-panes" .}}
+    </div>
+  </div>
+  {{template "modal-footer" .}}
+</form>
+{{end}}{{end}}

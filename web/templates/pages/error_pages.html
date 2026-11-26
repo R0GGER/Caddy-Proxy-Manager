@@ -1,0 +1,98 @@
+{{define "default-site-option"}}
+<label class="form-selectgroup-item flex-fill">
+  <input type="radio" name="mode" value="{{.Value}}" class="form-selectgroup-input" {{if eq .Value .Current}}checked{{end}}>
+  <div class="form-selectgroup-label d-flex align-items-center p-3">
+    <div class="me-3"><span class="form-selectgroup-check"></span></div>
+    <div class="text-start">
+      <div>{{.Label}}</div>
+      <div class="small text-secondary">{{.Hint}}</div>
+    </div>
+  </div>
+</label>
+{{end}}
+
+{{define "content"}}
+{{with .D}}
+<form method="post" action="/error-pages/default-site" class="card mb-3">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <div class="card-header">
+    <h3 class="card-title">{{icon "world"}}<span class="ms-2">{{t "errorpages.unknown_hosts"}}</span></h3>
+  </div>
+  <div class="card-body">
+    {{template "form-error" .DefaultError}}
+    <label class="form-label">{{t "errorpages.unknown_question"}}</label>
+    <div class="form-selectgroup form-selectgroup-boxes d-flex flex-column mb-3">
+      {{template "default-site-option" (option "" (t "errorpages.mode_caddy") (t "errorpages.mode_caddy_hint") .Default.Mode)}}
+      {{template "default-site-option" (option "404" (t "errorpages.mode_404") (t "errorpages.mode_404_hint") .Default.Mode)}}
+      {{template "default-site-option" (option "abort" (t "errorpages.mode_abort") (t "errorpages.mode_abort_hint") .Default.Mode)}}
+      {{template "default-site-option" (option "redirect" (t "errorpages.mode_redirect") (t "errorpages.mode_redirect_hint") .Default.Mode)}}
+      {{template "default-site-option" (option "html" (t "errorpages.mode_html") (t "errorpages.mode_html_hint") .Default.Mode)}}
+    </div>
+    <div class="mb-3" data-show-when="mode=redirect">
+      <label class="form-label" for="default_redirect">{{t "errorpages.mode_redirect"}}</label>
+      <input type="url" class="form-control" id="default_redirect" name="redirect" value="{{.Default.Redirect}}" placeholder="https://example.com/404">
+    </div>
+    <div class="mb-3" data-show-when="mode=html">
+      <label class="form-label" for="default_html">{{t "errorpages.mode_html"}}</label>
+      <textarea id="default_html" name="html" data-editor rows="14" placeholder="{{t "errorpages.html_placeholder"}}">{{.Default.HTML}}</textarea>
+    </div>
+    <div data-show-when="mode=404|abort|redirect|html">
+      <label class="form-check mb-1">
+        <input class="form-check-input" type="checkbox" name="https" {{if .Default.HTTPS}}checked{{end}}>
+        <span class="form-check-label">{{t "errorpages.https"}}</span>
+      </label>
+      <small class="form-hint">{{t "errorpages.https_hint"}}</small>
+    </div>
+  </div>
+  <div class="card-footer text-end">
+    <button type="submit" class="btn btn-primary">{{icon "device-floppy"}}<span class="ms-1">{{t "common.save_apply"}}</span></button>
+  </div>
+</form>
+
+<form method="post" action="/error-pages" class="card">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <div class="card-header">
+    <h3 class="card-title">{{icon "alert-triangle"}}<span class="ms-2">{{t "nav.error_pages"}}</span></h3>
+  </div>
+  <div class="card-body">
+    {{template "form-error" .Error}}
+    <p class="text-secondary small">{{th "errorpages.intro"}}</p>
+    <div class="mb-3">
+      <label class="form-label" for="error_page_lang">{{t "errorpages.language"}}</label>
+      {{$cur := .Lang}}
+      <select class="form-select w-auto" id="error_page_lang" name="error_page_lang">
+        {{range languages}}<option value="{{.Code}}" lang="{{.Code}}" {{if eq $cur .Code}}selected{{end}}>{{.Name}}</option>{{end}}
+      </select>
+      <small class="form-hint">{{t "errorpages.language_hint"}}</small>
+    </div>
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <div class="d-flex align-items-center mb-2">
+          <label class="form-label mb-0" for="error_page_404">{{t "errorpages.page_404"}}</label>
+          <a href="/error-pages/404" target="_blank" rel="noopener" class="ms-auto small">{{icon "eye"}}<span class="ms-1">{{t "errorpages.preview"}}</span></a>
+        </div>
+        <textarea id="error_page_404" name="error_page_404" data-editor rows="16">{{.Page404}}</textarea>
+        <label class="form-check mt-2">
+          <input class="form-check-input" type="checkbox" name="error_page_404_reset">
+          <span class="form-check-label">{{t "errorpages.reset"}}</span>
+        </label>
+      </div>
+      <div class="col-lg-6">
+        <div class="d-flex align-items-center mb-2">
+          <label class="form-label mb-0" for="error_page_503">{{t "errorpages.page_503"}}</label>
+          <a href="/error-pages/503" target="_blank" rel="noopener" class="ms-auto small">{{icon "eye"}}<span class="ms-1">{{t "errorpages.preview"}}</span></a>
+        </div>
+        <textarea id="error_page_503" name="error_page_503" data-editor rows="16">{{.Page503}}</textarea>
+        <label class="form-check mt-2">
+          <input class="form-check-input" type="checkbox" name="error_page_503_reset">
+          <span class="form-check-label">{{t "errorpages.reset"}}</span>
+        </label>
+      </div>
+    </div>
+  </div>
+  <div class="card-footer text-end">
+    <button type="submit" class="btn btn-primary">{{icon "device-floppy"}}<span class="ms-1">{{t "common.save_apply"}}</span></button>
+  </div>
+</form>
+{{end}}
+{{end}}

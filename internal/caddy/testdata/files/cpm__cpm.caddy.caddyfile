@@ -1,0 +1,24 @@
+(cpm_error_404) {
+	header Content-Type "text/html; charset=utf-8"
+	header Cache-Control "no-store"
+	respond <<CPM_HTML
+		<h1>Niet gevonden</h1>
+		CPM_HTML 404
+}
+
+(cpm_disabled) {
+	header Retry-After "3600"
+	header Content-Type "text/html; charset=utf-8"
+	header Cache-Control "no-store"
+	respond <<CPM_HTML
+		<style>
+			p { margin: 0 }
+		</style>
+
+		<p>{host} is uit</p>
+		CPM_HTML 503
+}
+
+(cpm_default_site) {
+	import cpm_error_404
+}

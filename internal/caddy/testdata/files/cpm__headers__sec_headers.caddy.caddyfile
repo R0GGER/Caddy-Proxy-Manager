@@ -1,0 +1,6 @@
+(sec_headers) {
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+}

@@ -1,0 +1,41 @@
+{{define "fragment"}}{{with .D}}
+<form method="post" action="/users/{{if .IsNew}}new{{else}}{{.User.ID}}{{end}}" data-ajax autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <div class="modal-header">
+    <h5 class="modal-title">{{if .IsNew}}{{t "users.add"}}{{else}}{{t "users.edit"}}{{end}}</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t "common.close"}}"></button>
+  </div>
+  <div class="modal-body">
+    {{template "form-error" .Error}}
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <label class="form-label" for="name">{{t "users.name"}}</label>
+        <input type="text" class="form-control" id="name" name="name" value="{{.User.Name}}">
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label required" for="email">{{t "users.email"}}</label>
+        <input type="email" class="form-control" id="email" name="email" value="{{.User.Email}}" required>
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label {{if .IsNew}}required{{end}}" for="password">{{t "users.password"}}</label>
+        <input type="password" class="form-control" id="password" name="password" minlength="8" autocomplete="new-password" {{if .IsNew}}required{{end}}
+               {{if not .IsNew}}placeholder="{{t "users.password_keep"}}"{{end}}>
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label {{if .IsNew}}required{{end}}" for="password_confirm">{{t "users.password_confirm"}}</label>
+        <input type="password" class="form-control" id="password_confirm" name="password_confirm" minlength="8" autocomplete="new-password" {{if .IsNew}}required{{end}}>
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label" for="language">{{t "users.language"}}</label>
+        {{template "language-select" .User.Language}}
+      </div>
+    </div>
+    <label class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" name="is_admin" {{if .User.IsAdmin}}checked{{end}}>
+      <span class="form-check-label">{{t "role.admin"}}</span>
+      <span class="form-check-description">{{t "users.admin_hint"}}</span>
+    </label>
+  </div>
+  {{template "modal-footer" .}}
+</form>
+{{end}}{{end}}

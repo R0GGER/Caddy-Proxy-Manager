@@ -1,0 +1,32 @@
+{{define "actions"}}
+<a href="/global" class="btn btn-outline-secondary">{{icon "arrow-back-up"}}<span class="ms-1">{{t "common.back"}}</span></a>
+<form method="post" action="/global/history/{{.D.ID}}/rollback" class="d-inline">
+  <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+  <button type="submit" class="btn btn-primary" data-confirm="{{t "history.confirm_load" .D.ID}}">{{icon "refresh"}}<span class="ms-1">{{t "history.load"}}</span></button>
+</form>
+{{end}}
+
+{{define "content"}}
+{{with .D}}
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3 class="card-title">{{if .Note}}{{.Note}}{{else}}Config #{{.ID}}{{end}}</h3>
+      <div class="text-secondary small">{{fmtTime .CreatedAt}}{{if .UserEmail}} &middot; {{.UserEmail}}{{end}}</div>
+    </div>
+  </div>
+  <div class="card-body cm-tall">
+    <textarea data-editor="readonly" rows="30">{{.Caddyfile}}</textarea>
+  </div>
+</div>
+{{if .Files}}
+<div class="card mt-3">
+  <div class="card-header">
+    <h3 class="card-title">{{icon "file-text"}}<span class="ms-2">{{t "global.files_title"}}</span></h3>
+    <div class="card-actions text-secondary small">{{t "history.files_count" (len .Files)}}</div>
+  </div>
+  {{template "config-files" .Files}}
+</div>
+{{end}}
+{{end}}
+{{end}}

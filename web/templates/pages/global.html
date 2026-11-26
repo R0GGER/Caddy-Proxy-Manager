@@ -1,0 +1,222 @@
+{{define "actions"}}
+<form method="post" action="/apply" class="d-inline">
+  <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+  <input type="hidden" name="back" value="/global">
+  <button type="submit" class="btn btn-outline-primary">{{icon "refresh"}}<span class="ms-1">{{t "common.reapply"}}</span></button>
+</form>
+{{end}}
+
+{{define "content"}}
+{{with .D}}
+{{template "form-error" .Error}}
+<div class="row row-cards">
+  <div class="col-lg-5">
+    <form method="post" action="/global" class="card h-100">
+      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+      <div class="card-header">
+        <h3 class="card-title">{{t "global.settings"}}</h3>
+        <div class="card-actions">
+          {{if .Status.Reachable}}<span class="status status-on">{{t "global.caddy_online"}}</span>{{else}}<span class="status status-off">{{t "global.caddy_offline"}}</span>{{end}}
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label" for="caddy_admin_url">{{t "global.admin_url"}}</label>
+          <div class="input-group">
+            <input type="url" class="form-control" id="caddy_admin_url" name="caddy_admin_url" value="{{.Settings.CaddyAdminURL}}" placeholder="http://192.168.1.10:2019">
+            <button type="button" class="btn" data-test-connection="#caddy_admin_url" data-test-result="#test-result">{{icon "plug-connected"}}<span class="ms-1">{{t "common.test"}}</span></button>
+          </div>
+          <small class="form-hint" id="test-result">{{t "global.admin_url_hint"}}</small>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="admin_listen">{{t "global.admin_listen"}}</label>
+          <input type="text" class="form-control" id="admin_listen" name="admin_listen" value="{{.Settings.AdminListen}}" placeholder="0.0.0.0:2019">
+          <small class="form-hint">{{th "global.admin_listen_hint"}}</small>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="acme_email">{{t "global.acme_email"}}</label>
+          <input type="email" class="form-control" id="acme_email" name="acme_email" value="{{.Settings.ACMEEmail}}" placeholder="me@example.com">
+          <small class="form-hint">{{t "global.acme_email_hint"}}</small>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="cloudflare_api_token">{{t "global.cloudflare_token"}}</label>
+          <input type="password" class="form-control" id="cloudflare_api_token" name="cloudflare_api_token" autocomplete="new-password"
+                 placeholder="{{if .HasToken}}{{t "common.secret_set"}}{{else}}{{t "common.not_set"}}{{end}}">
+          {{if .HasToken}}
+          <label class="form-check mt-2">
+            <input class="form-check-input" type="checkbox" name="clear_cloudflare_token">
+            <span class="form-check-label">{{t "global.cloudflare_token_clear"}}</span>
+          </label>
+          {{end}}
+          <small class="form-hint">{{t "global.cloudflare_token_hint"}}</small>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="log_address">{{t "global.log_address"}}</label>
+          <div class="row g-2">
+            <div class="col">
+              <input type="text" class="form-control" id="log_address" name="log_address" value="{{.Settings.LogAddress}}" placeholder="192.168.1.20:9514">
+            </div>
+            <div class="col-auto">
+              <select class="form-select" name="log_level" aria-label="{{t "global.log_level"}}">
+                {{$lvl := .Settings.LogLevel}}
+                <option value="DEBUG" {{if eq $lvl "DEBUG"}}selected{{end}}>DEBUG</option>
+                <option value="INFO" {{if or (eq $lvl "INFO") (eq $lvl "")}}selected{{end}}>INFO</option>
+                <option value="WARN" {{if eq $lvl "WARN"}}selected{{end}}>WARN</option>
+                <option value="ERROR" {{if eq $lvl "ERROR"}}selected{{end}}>ERROR</option>
+              </select>
+            </div>
+          </div>
+          <small class="form-hint">{{th "global.log_address_hint"}}</small>
+        </div>
+        <div class="mb-1">
+          <label class="form-label" for="global_extra">{{t "global.extra"}}</label>
+          <textarea id="global_extra" name="global_extra" data-editor rows="8">{{.Settings.GlobalExtra}}</textarea>
+          <small class="form-hint">{{th "global.extra_hint"}}</small>
+        </div>
+      </div>
+      <div class="card-footer text-end">
+        <button type="submit" class="btn btn-primary">{{icon "device-floppy"}}<span class="ms-1">{{t "common.save_apply"}}</span></button>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">
+        <h3 class="card-title">{{icon "eye"}}<span class="ms-2">{{t "global.preview"}}</span></h3>
+        <div class="card-actions text-secondary small">{{t "global.preview_hint"}}</div>
+      </div>
+      <div class="card-body d-flex flex-column">
+        {{if .PreviewErr}}
+        {{template "form-error" .PreviewErr}}
+        {{else}}
+        <div class="cm-fill">
+          <textarea data-editor="readonly">{{.Preview}}</textarea>
+        </div>
+        {{end}}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">
+        <h3 class="card-title">{{icon "history"}}<span class="ms-2">{{t "global.history"}}</span></h3>
+      </div>
+      <div class="list-group list-group-flush">
+        {{range $i, $e := .History}}
+        {{if eq $i $.D.HistoryShow}}<div class="collapse" id="history-older">{{end}}
+        {{with $e}}
+        <div class="list-group-item">
+          <div class="row align-items-center">
+            <div class="col text-truncate">
+              <a href="/global/history/{{.ID}}" class="text-reset d-block text-truncate">#{{.ID}} {{.Note}}</a>
+              <div class="small text-secondary">{{fmtTime .CreatedAt}}{{if .UserEmail}} &middot; {{.UserEmail}}{{end}}</div>
+            </div>
+            <div class="col-auto">
+              <form method="post" action="/global/history/{{.ID}}/rollback">
+                <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                <button type="submit" class="btn btn-sm btn-ghost-secondary" title="{{t "history.load_title"}}" data-confirm="{{t "history.confirm_load" .ID}}">{{icon "arrow-back-up"}}</button>
+              </form>
+            </div>
+          </div>
+        </div>
+        {{end}}
+        {{else}}
+        <div class="list-group-item text-secondary">{{t "global.history_empty"}}</div>
+        {{end}}
+        {{if .HistoryMore}}</div>
+        <a href="#history-older" class="list-group-item list-group-item-action text-center small text-secondary" data-bs-toggle="collapse" role="button" aria-expanded="false" aria-controls="history-older">{{t "global.history_more" .HistoryMore}}</a>
+        {{end}}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <form method="post" action="/global/import" class="card h-100" id="caddyfile-import-form" data-confirm-replace="{{t "global.import_replace_confirm"}}">
+      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+      <div class="card-header">
+        <h3 class="card-title">{{icon "code"}}<span class="ms-2">{{t "global.import"}}</span></h3>
+      </div>
+      <div class="card-body">
+        {{template "form-error" .ImportError}}
+        <p class="text-secondary small">{{th "global.import_intro"}}</p>
+        <div class="mb-3">
+          <textarea id="import_caddyfile" name="caddyfile" data-editor rows="16" placeholder="(sec_headers) {&#10;&#9;header { ... }&#10;}&#10;&#10;app.example.com {&#10;&#9;import sec_headers&#10;&#9;reverse_proxy 192.168.1.10:3000&#10;}">{{.ImportText}}</textarea>
+        </div>
+        <div class="mb-0">
+          <label class="form-label">{{t "global.import_mode"}}</label>
+          <label class="form-check">
+            <input class="form-check-input" type="radio" name="mode" value="merge" {{if ne .ImportMode "replace"}}checked{{end}}>
+            <span class="form-check-label">{{th "global.import_merge"}}</span>
+          </label>
+          <label class="form-check">
+            <input class="form-check-input" type="radio" name="mode" value="replace" {{if eq .ImportMode "replace"}}checked{{end}}>
+            <span class="form-check-label">{{th "global.import_replace"}}</span>
+          </label>
+        </div>
+      </div>
+      <div class="card-footer text-end">
+        <button type="submit" class="btn btn-primary">{{icon "device-floppy"}}<span class="ms-1">{{t "global.import_submit"}}</span></button>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-lg-5">
+    <form method="post" action="/global/storage" class="card h-100" id="storage-form">
+      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+      <div class="card-header">
+        <h3 class="card-title">{{icon "server"}}<span class="ms-2">{{t "global.storage"}}</span></h3>
+      </div>
+      <div class="card-body">
+        {{template "form-error" .StorageError}}
+        <div class="mb-3">
+          <label class="form-check">
+            <input class="form-check-input" type="radio" name="config_mode" value="memory" {{if not .Settings.FileMode}}checked{{end}}>
+            <span class="form-check-label">{{th "global.storage_memory"}}</span>
+          </label>
+          <label class="form-check">
+            <input class="form-check-input" type="radio" name="config_mode" value="file" {{if .Settings.FileMode}}checked{{end}}>
+            <span class="form-check-label">{{th "global.storage_file"}}</span>
+          </label>
+        </div>
+        <div data-show-when="config_mode=file">
+          <div class="mb-3">
+            <label class="form-label" for="config_dir">{{t "global.config_dir"}}</label>
+            <input type="text" class="form-control" id="config_dir" name="config_dir" value="{{.Settings.ConfigDir}}" placeholder="/etc/caddy">
+            <small class="form-hint">{{th "global.config_dir_hint"}}</small>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="caddy_config_dir">{{t "global.caddy_config_dir"}}</label>
+            <input type="text" class="form-control" id="caddy_config_dir" name="caddy_config_dir" value="{{.Settings.CaddyConfigDir}}" placeholder="{{t "global.caddy_config_dir_placeholder"}}">
+            <small class="form-hint">{{th "global.caddy_config_dir_hint"}}</small>
+          </div>
+          <div class="mb-0">
+            <button type="button" class="btn" data-test-storage="#storage-form" data-test-result="#storage-result">{{icon "plug-connected"}}<span class="ms-1">{{t "common.test"}}</span></button>
+            <small class="form-hint" id="storage-result">{{t "global.storage_test_hint"}}</small>
+          </div>
+        </div>
+        <small class="form-hint mt-3" data-show-when="config_mode=memory">{{t "global.storage_memory_back_hint"}}</small>
+      </div>
+      <div class="card-footer text-end">
+        <button type="submit" class="btn btn-primary">{{icon "device-floppy"}}<span class="ms-1">{{t "common.save_apply"}}</span></button>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">
+        <h3 class="card-title">{{icon "file-text"}}<span class="ms-2">{{t "global.files_title"}}</span></h3>
+        {{if .Files}}<div class="card-actions text-secondary small">{{t "global.files_count" (len .Files) .Settings.ConfigDir}}</div>{{end}}
+      </div>
+      {{if .Files}}
+      {{template "config-files" .Files}}
+      {{else}}
+      <div class="card-body text-secondary">{{t "global.files_memory"}}</div>
+      {{end}}
+    </div>
+  </div>
+</div>
+{{end}}
+{{end}}

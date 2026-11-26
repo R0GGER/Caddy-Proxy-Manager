@@ -1,0 +1,101 @@
+{
+	admin 0.0.0.0:2019
+	email me@example.com
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+(cpm_error_404) {
+	header Content-Type "text/html; charset=utf-8"
+	header Cache-Control "no-store"
+	respond <<CPM_HTML
+		<h1>Niet gevonden</h1>
+		CPM_HTML 404
+}
+
+(cpm_disabled) {
+	header Retry-After "3600"
+	header Content-Type "text/html; charset=utf-8"
+	header Cache-Control "no-store"
+	respond <<CPM_HTML
+		<style>
+			p { margin: 0 }
+		</style>
+
+		<p>{host} is uit</p>
+		CPM_HTML 503
+}
+
+(sec_headers) {
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+}
+
+(cors) {
+	header Access-Control-Allow-Origin *
+}
+
+(compression) {
+	encode zstd gzip
+}
+
+(logging) {
+	log
+}
+
+app.example.com, www.app.example.com {
+	import logging
+	import sec_headers
+	import compression
+	reverse_proxy 192.168.1.213:3003
+}
+
+https://secure.example.com {
+	import logging
+	reverse_proxy https://10.0.0.5:8443 {
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
+	basic_auth {
+		admin $2a$14$hash
+	}
+}
+
+http://plain.lan {
+	import logging
+	reverse_proxy https://10.0.0.6:443
+}
+
+disabled.example.com {
+	import cpm_disabled
+}
+
+old.example.com {
+	import logging
+	redir https://new.example.com{uri} 301
+}
+
+temp.example.com {
+	import logging
+	import cors
+	redir {scheme}://other.example.com 302
+}
+
+down.example.com {
+	import logging
+	respond 503
+}
+
+https://full.example.com {
+	import logging
+	redir http://legacy.lan:8080 308
+}
+
+https://paused.example.com {
+	import cpm_disabled
+}
+

@@ -1,0 +1,377 @@
+package web
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+
+	"cpm/internal/auth"
+	"cpm/internal/caddy"
+	"cpm/internal/db"
+	"cpm/internal/logs"
+	"cpm/internal/models"
+)
+
+type fakeCaddy struct {
+	mu     sync.Mutex
+	loaded string
+	// reject makes /adapt fail for bodies that contain it.
+	reject string
+}
+
+func (f *fakeCaddy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	body, _ := io.ReadAll(r.Body)
+	switch r.URL.Path {
+	case "/config/":
+		w.Write([]byte(`{}`))
+	case "/adapt":
+		if f.reject != "" && strings.Contains(string(body), f.reject) {
+			w.WriteHeader(http.StatusBadRequest)
+			w.Write([]byte(`{"error":"File to import not found"}`))
+			return
+		}
+		w.Write([]byte(`{"result":{}}`))
+	case "/load":
+		f.loaded = string(body)
+	}
+}
+
+var csrfRe = regexp.MustCompile(`name="csrf-token" content="([0-9a-f]+)"`)
+
+type client struct {
+	t    *testing.T
+	base string
+	http *http.Client
+	csrf string
+	// lang is sent as Accept-Language on GET requests when set.
+	lang string
+}
+
+func (c *client) get(path string, wantStatus int) string {
+	c.t.Helper()
+	req, _ := http.NewRequest(http.MethodGet, c.base+path, nil)
+	req.Header.Set("X-Requested-With", "fetch")
+	if c.lang != "" {
+		req.Header.Set("Accept-Language", c.lang)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != wantStatus {
+		c.t.Fatalf("GET %s: status %d, want %d\n%s", path, resp.StatusCode, wantStatus, b)
+	}
+	if m := csrfRe.FindSubmatch(b); m != nil {
+		c.csrf = string(m[1])
+	}
+	return string(b)
+}
+
+func (c *client) post(path string, form url.Values, wantStatus int) *http.Response {
+	c.t.Helper()
+	form.Set("csrf_token", c.csrf)
+	resp, err := c.http.PostForm(c.base+path, form)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != wantStatus {
+		c.t.Fatalf("POST %s: status %d, want %d", path, resp.StatusCode, wantStatus)
+	}
+	return resp
+}
+
+func TestEndToEnd(t *testing.T) {
+	fc := &fakeCaddy{}
+	caddySrv := httptest.NewServer(fc)
+	defer caddySrv.Close()
+
+	sqlDB, err := db.Open(filepath.Join(t.TempDir(), "cpm.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	store := models.NewStore(sqlDB)
+	store.SetSetting(models.KeyCaddyAdminURL, caddySrv.URL)
+
+	logStore, err := logs.Open(filepath.Join(t.TempDir(), "logs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer logStore.Close()
+	h, err := New(store, auth.NewManager([]byte("test-secret-test-secret-test-secret"), store), caddy.NewApplier(store), logStore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+
+	jar, _ := cookiejar.New(nil)
+	c := &client{t: t, base: srv.URL, http: &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}}
+
+	// No users yet: everything redirects to setup.
+	c.get("/", http.StatusSeeOther)
+	c.get("/setup", http.StatusOK)
+
+	// CSRF is enforced.
+	if resp, _ := c.http.PostForm(srv.URL+"/setup", url.Values{"email": {"a@b.nl"}}); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected CSRF rejection, got %d", resp.StatusCode)
+	}
+
+	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme123"}, "password_confirm": {"changeme123"}}, http.StatusSeeOther)
+
+	c.get("/", http.StatusSeeOther)
+	for _, p := range []string{"/hosts/proxy", "/hosts/redirect", "/headers", "/headers/new", "/snippets", "/snippets/1",
+		"/global", "/plugins", "/logs", "/users", "/hosts/proxy/new/form", "/hosts/redirect/new/form", "/users/new/form", "/users/1/form"} {
+		c.get(p, http.StatusOK)
+	}
+
+	// Options → Plugins lists enabled PerHost plugins for apply-to-all.
+	if body := c.get("/options/plugins", http.StatusOK); strings.Contains(body, `name="apply_all_crowdsec"`) {
+		t.Fatalf("empty options plugins page should not list crowdsec: %s", body)
+	}
+	c.post("/plugins/crowdsec", url.Values{"enabled": {"on"}, "api_key": {"secret"}}, http.StatusSeeOther)
+	if body := c.get("/options/plugins", http.StatusOK); !strings.Contains(body, `name="apply_all_crowdsec"`) || !strings.Contains(body, "CrowdSec") {
+		t.Fatalf("options plugins page missing crowdsec: %s", body)
+	}
+	c.post("/options/plugins", url.Values{"apply_all_crowdsec": {"on"}}, http.StatusSeeOther)
+	plugins, _ := store.ListPlugins()
+	if !plugins["crowdsec"].ApplyAll {
+		t.Fatalf("apply_all not saved: %+v", plugins["crowdsec"])
+	}
+	if body := c.get("/hosts/proxy/new/form", http.StatusOK); !regexp.MustCompile(`name="plugins" value="crowdsec"[^>]*disabled`).MatchString(body) {
+		t.Fatalf("host form should show ApplyAll plugin disabled: %s", body)
+	}
+
+	logStore.Add([]byte(`{"level":"warn","ts":1795562122.5,"logger":"tls","msg":"renewal failed"}`))
+	if body := c.get("/logs/entries?source=system&level=WARN", http.StatusOK); !strings.Contains(body, "renewal failed") {
+		t.Fatalf("log entry missing: %s", body)
+	}
+	if body := c.get("/logs/entries?source=system&level=ERROR", http.StatusOK); strings.Contains(body, "renewal failed") {
+		t.Fatalf("level filter ignored: %s", body)
+	}
+	if body := c.get("/logs/download?source=system", http.StatusOK); !strings.Contains(body, "[tls] renewal failed") {
+		t.Fatalf("download: %s", body)
+	}
+	c.get("/logs/entries?source=../secret", http.StatusBadRequest)
+
+	// Validation error re-renders the modal fragment.
+	resp := c.post("/hosts/redirect/new", url.Values{"domains": {"bad domain!"}, "status_code": {"301"}}, http.StatusUnprocessableEntity)
+	_ = resp
+
+	resp = c.post("/hosts/redirect/new", url.Values{
+		"domains": {"old.example.com"}, "scheme": {"auto"}, "forward_scheme": {"https"}, "target": {"new.example.com"},
+		"status_code": {"308"}, "preserve_path": {"on"}, "enabled": {"on"}, "header_sets": {"1"},
+	}, http.StatusNoContent)
+	if resp.Header.Get("X-Redirect") != "/hosts/redirect" {
+		t.Fatalf("missing X-Redirect")
+	}
+	if !strings.Contains(fc.loaded, "redir https://new.example.com{uri} 308") || !strings.Contains(fc.loaded, "import sec_headers") {
+		t.Fatalf("unexpected caddyfile:\n%s", fc.loaded)
+	}
+
+	list := c.get("/hosts/redirect", http.StatusOK)
+	if !strings.Contains(list, "old.example.com") || !strings.Contains(list, "sec_headers") {
+		t.Fatal("redirect not listed")
+	}
+	c.get("/hosts/redirect/1/form", http.StatusOK)
+	c.get("/global/history/1", http.StatusOK)
+
+	c.post("/hosts/redirect/1/toggle", url.Values{}, http.StatusSeeOther)
+	if strings.Contains(fc.loaded, "new.example.com") || !strings.Contains(fc.loaded, "old.example.com {\n\timport cpm_disabled\n}") {
+		t.Fatalf("disabled host not rendered as 503 page:\n%s", fc.loaded)
+	}
+
+	// Error pages: custom HTML is loaded, invalid HTML is rejected, reset restores the default.
+	c.get("/error-pages", http.StatusOK)
+	c.post("/error-pages", url.Values{"error_page_404": {caddy.DefaultErrorPage(404, "en")}, "error_page_503": {"<p>Onderhoud</p>"}, "error_page_lang": {"de"}}, http.StatusSeeOther)
+	if st, _ := store.GetSettings(); st.ErrorPage404 != "" || st.ErrorPage503 != "<p>Onderhoud</p>" || st.ErrorPageLang != "de" {
+		t.Fatalf("error pages not saved: %+v", st)
+	}
+	if !strings.Contains(fc.loaded, "<p>Onderhoud</p>") || !strings.Contains(fc.loaded, "Seite nicht gefunden") {
+		t.Fatalf("custom 503 or German 404 page not loaded:\n%s", fc.loaded)
+	}
+	if body := c.get("/error-pages/404", http.StatusOK); !strings.Contains(body, `<html lang="de">`) {
+		t.Fatalf("404 preview not in German: %q", body)
+	}
+	if body := c.get("/error-pages/503", http.StatusOK); body != "<p>Onderhoud</p>" {
+		t.Fatalf("preview: %q", body)
+	}
+	c.get("/error-pages/500", http.StatusNotFound)
+	c.post("/error-pages", url.Values{"error_page_503": {"CPM_HTML"}}, http.StatusUnprocessableEntity)
+	c.post("/error-pages", url.Values{"error_page_503": {"<p>x</p>"}, "error_page_503_reset": {"on"}}, http.StatusSeeOther)
+	if st, _ := store.GetSettings(); st.ErrorPage503 != "" {
+		t.Fatalf("reset failed: %q", st.ErrorPage503)
+	}
+	c.post("/error-pages/default-site", url.Values{"mode": {"redirect"}, "redirect": {"geen-url"}}, http.StatusUnprocessableEntity)
+	c.post("/error-pages/default-site", url.Values{"mode": {"redirect"}, "redirect": {"https://example.com/404"}, "https": {"on"}}, http.StatusSeeOther)
+	if !strings.Contains(fc.loaded, "redir https://example.com/404 302") || !strings.Contains(fc.loaded, "https:// {") {
+		t.Fatalf("default site not loaded:\n%s", fc.loaded)
+	}
+	c.post("/error-pages/default-site", url.Values{"mode": {""}}, http.StatusSeeOther)
+	if strings.Contains(fc.loaded, "cpm_default_site") {
+		t.Fatalf("default site not removed:\n%s", fc.loaded)
+	}
+	c.post("/snippets/new", url.Values{"name": {"cpm_mine"}, "body": {"log"}}, http.StatusUnprocessableEntity)
+
+	// A full (name) { } definition pasted into the editor is unwrapped.
+	c.post("/snippets/new", url.Values{"body": {"(logging) {\n\tlog\n}"}}, http.StatusSeeOther)
+	sets, _ := store.ListSets(models.KindSnippets)
+	if len(sets) != 2 || sets[1].Name != "logging" || sets[1].Body != "log" {
+		t.Fatalf("snippet not normalized: %+v", sets)
+	}
+
+	// The # line above the wrapper becomes the description; snippets_list explains it.
+	c.post("/snippets/new", url.Values{"body": {snippetKind.PasteExample}}, http.StatusSeeOther)
+	sets, _ = store.ListSets(models.KindSnippets)
+	var dsm models.Set
+	for _, st := range sets {
+		if st.Name == "dsm_force_desktop" {
+			dsm = st
+		}
+	}
+	if dsm.Description != "DSM Mobile" || !strings.HasPrefix(dsm.Body, "@dsm_mobile {") || !strings.Contains(fc.loaded, "rewrite @dsm_mobile ?{query}&forceDesktop=desktop") {
+		t.Fatalf("pasted snippet not parsed: %+v\n%s", sets, fc.loaded)
+	}
+	c.post(fmt.Sprintf("/snippets/%d/delete", dsm.ID), url.Values{}, http.StatusSeeOther)
+	for path, example := range map[string]string{"/snippets": "(dsm_force_desktop)", "/headers": "(sec_headers) {"} {
+		if body := c.get(path+"/new", http.StatusOK); !strings.Contains(body, "set-paste-help") || !strings.Contains(body, example) {
+			t.Fatalf("%s/new: paste help missing", path)
+		}
+		if body := c.get(path, http.StatusOK); strings.Contains(body, "set-paste-help") {
+			t.Fatalf("%s: paste help still on list page", path)
+		}
+	}
+
+	// Default templates: activating creates the set once, unknown names are 404.
+	if body := c.get("/snippets", http.StatusOK); !strings.Contains(body, `action="/snippets/templates/block_ai_bots/activate"`) || strings.Contains(body, `action="/snippets/templates/compression/activate"`) {
+		t.Fatalf("templates not listed correctly:\n%s", body)
+	}
+	c.post("/snippets/templates/block_ai_bots/activate", url.Values{}, http.StatusSeeOther)
+	sets, _ = store.ListSets(models.KindSnippets)
+	if len(sets) != 3 || sets[0].Name != "block_ai_bots" || sets[0].Description == "" || !strings.Contains(fc.loaded, "@ai_bots header_regexp User-Agent") {
+		t.Fatalf("template not activated: %+v\n%s", sets, fc.loaded)
+	}
+	c.post("/snippets/templates/block_ai_bots/activate", url.Values{}, http.StatusSeeOther)
+	if sets, _ = store.ListSets(models.KindSnippets); len(sets) != 3 {
+		t.Fatalf("template activated twice: %+v", sets)
+	}
+	c.post("/headers/templates/sec_headers/activate", url.Values{}, http.StatusSeeOther)
+	if headers, _ := store.ListSets(models.KindHeaderSets); len(headers) != 1 {
+		t.Fatalf("existing sec_headers duplicated: %+v", headers)
+	}
+	c.post("/headers/templates/block_ai_bots/activate", url.Values{}, http.StatusNotFound)
+	c.post("/snippets/templates/nope/activate", url.Values{}, http.StatusNotFound)
+
+	// Caddyfile import: merge adds a proxy host without wiping redirects.
+	c.get("/global", http.StatusOK)
+	c.post("/global/import", url.Values{
+		"mode": {"merge"},
+		"caddyfile": {`merged.example.com {
+	reverse_proxy 10.0.0.9:8080
+}`},
+	}, http.StatusSeeOther)
+	proxies, _ := store.ListProxyHosts()
+	foundMerged := false
+	for _, h := range proxies {
+		if h.Domains == "merged.example.com" && h.Destination == "10.0.0.9:8080" {
+			foundMerged = true
+		}
+	}
+	if !foundMerged {
+		t.Fatalf("merge import missing host: %+v", proxies)
+	}
+	redirects, _ := store.ListRedirectHosts()
+	if len(redirects) == 0 {
+		t.Fatal("merge wiped redirects")
+	}
+
+	// Replace rebuilds from the pasted file only.
+	c.post("/global/import", url.Values{
+		"mode": {"replace"},
+		"caddyfile": {`(only_headers) {
+	header X-Only 1
+}
+
+only.example.com {
+	import only_headers
+	reverse_proxy 10.0.0.8:80
+}`},
+	}, http.StatusSeeOther)
+	proxies, _ = store.ListProxyHosts()
+	redirects, _ = store.ListRedirectHosts()
+	headers, _ := store.ListSets(models.KindHeaderSets)
+	snippets, _ := store.ListSets(models.KindSnippets)
+	if len(proxies) != 1 || proxies[0].Domains != "only.example.com" {
+		t.Fatalf("replace proxies: %+v", proxies)
+	}
+	if len(redirects) != 0 {
+		t.Fatalf("replace should remove redirects: %+v", redirects)
+	}
+	if len(headers) != 1 || headers[0].Name != "only_headers" {
+		t.Fatalf("replace headers: %+v", headers)
+	}
+	if len(snippets) != 0 {
+		t.Fatalf("replace snippets: %+v", snippets)
+	}
+	if !strings.Contains(fc.loaded, "only.example.com") || !strings.Contains(fc.loaded, "import only_headers") {
+		t.Fatalf("replace not loaded:\n%s", fc.loaded)
+	}
+
+	// Invalid import keeps previous DB state.
+	c.post("/global/import", url.Values{
+		"mode":      {"merge"},
+		"caddyfile": {"bad.example.com {\n\tlog\n}"},
+	}, http.StatusUnprocessableEntity)
+	proxies, _ = store.ListProxyHosts()
+	if len(proxies) != 1 || proxies[0].Domains != "only.example.com" {
+		t.Fatalf("failed import mutated DB: %+v", proxies)
+	}
+
+	// Without a preference the browser language is used.
+	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `<html lang="en"`) || !strings.Contains(body, "Log out") {
+		t.Fatal("default language is not English")
+	}
+	c.lang = "de-DE,de;q=0.9,en;q=0.5"
+	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `<html lang="de"`) || !strings.Contains(body, "Abmelden") {
+		t.Fatal("Accept-Language de not rendered in German")
+	}
+
+	// A saved preference wins over the browser language.
+	resp = c.post("/profile/language", url.Values{"language": {"nl"}, "back": {"/hosts/redirect"}}, http.StatusSeeOther)
+	if loc := resp.Header.Get("Location"); loc != "/hosts/redirect" {
+		t.Fatalf("language change redirected to %q", loc)
+	}
+	if u, _ := store.GetUserByEmail("admin@example.com"); u.Language != "nl" {
+		t.Fatalf("language not stored: %q", u.Language)
+	}
+	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `<html lang="nl"`) || !strings.Contains(body, "Uitloggen") {
+		t.Fatal("preference nl not rendered in Dutch")
+	}
+	resp = c.post("/profile/language", url.Values{"language": {""}, "back": {"https://evil.example/"}}, http.StatusSeeOther)
+	if loc := resp.Header.Get("Location"); loc != "/" {
+		t.Fatalf("external back URL followed: %q", loc)
+	}
+	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `<html lang="de"`) {
+		t.Fatal("clearing the preference does not fall back to the browser language")
+	}
+	c.lang = ""
+
+	// After logout, fetch requests get a 401 with X-Redirect for app.js.
+	c.post("/logout", url.Values{}, http.StatusSeeOther)
+	c.get("/", http.StatusUnauthorized)
+}

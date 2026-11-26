@@ -1,0 +1,147 @@
+{{define "content"}}
+{{with .D}}
+<p class="text-secondary">{{th "plugins.intro"}}</p>
+<div class="accordion accordion-inverted plugin-accordion" id="plugin-list">
+  {{range .Cards}}
+  {{$plugin := .Def.Key}}
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#plugin-{{$plugin}}" aria-expanded="false" aria-controls="plugin-{{$plugin}}">
+        <span class="accordion-button-toggle">{{icon "chevron-down"}}</span>
+        <span class="plugin-head">
+          <span class="plugin-icon">{{icon "plug"}}</span>
+          <span class="plugin-name">{{.Def.Name}}</span>
+          <span><span class="badge {{if .Enabled}}bg-green-lt{{else}}bg-secondary-lt{{end}}">{{if .Enabled}}{{t "plugins.on"}}{{else}}{{t "plugins.off"}}{{end}}</span></span>
+          <span class="plugin-desc d-none d-md-block">{{tk "plugin." $plugin ".description"}}</span>
+        </span>
+      </button>
+    </h2>
+    <div id="plugin-{{$plugin}}" class="accordion-collapse collapse" data-bs-parent="#plugin-list">
+      <form method="post" action="/plugins/{{$plugin}}" class="accordion-body">
+        <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+        <p class="text-secondary">{{tk "plugin." $plugin ".description"}}</p>
+
+        <div class="accordion accordion-inverted plugin-accordion mb-3">
+          <div class="accordion-item">
+            <h3 class="accordion-header">
+              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#cmd-{{$plugin}}" aria-expanded="false" aria-controls="cmd-{{$plugin}}">
+                <span class="accordion-button-toggle">{{icon "chevron-down"}}</span>
+                <span class="plugin-name">{{t "plugins.cmd"}}</span>
+              </button>
+            </h3>
+            <div id="cmd-{{$plugin}}" class="accordion-collapse collapse">
+              <div class="accordion-body">
+                <pre class="mb-0">{{.Command}}</pre>
+                <small class="form-hint">{{t "plugins.cmd_hint"}}</small>
+              </div>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h3 class="accordion-header">
+              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#native-{{$plugin}}" aria-expanded="false" aria-controls="native-{{$plugin}}">
+                <span class="accordion-button-toggle">{{icon "chevron-down"}}</span>
+                <span class="plugin-name">{{t "plugins.cmd_native"}}</span>
+              </button>
+            </h3>
+            <div id="native-{{$plugin}}" class="accordion-collapse collapse">
+              <div class="accordion-body">
+                <pre class="mb-0">{{.NativeCommand}}</pre>
+                <small class="form-hint">{{th "plugins.cmd_native_hint"}}</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-3"><span class="text-secondary">{{t "plugins.module"}}</span> <code>{{.Def.Module}}</code></div>
+        <div class="mb-3"><strong>{{t "plugins.setup"}}</strong> {{tk "plugin." $plugin ".setup"}}</div>
+        {{if .Def.PerHost}}
+        <div class="mb-3"><span class="tag tag-plugin">{{t "plugins.per_host_tag"}}</span> {{t "plugins.per_host_hint"}}</div>
+        {{else}}
+        <div class="mb-3"><span class="tag tag-plugin">{{t "plugins.all_hosts_tag"}}</span> {{t "plugins.all_hosts_hint"}}</div>
+        {{end}}
+
+        <div class="mb-3">
+          <label class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" name="enabled" {{if .Enabled}}checked{{end}}>
+            <span class="form-check-label">{{if .Enabled}}{{t "plugins.on"}}{{else}}{{t "plugins.off"}}{{end}}</span>
+          </label>
+        </div>
+
+        {{range .Fields}}
+        <div class="mb-3">
+          <label class="form-label" for="{{$plugin}}-{{.Key}}">{{tk "plugin." $plugin ".field." .Key ".label"}}</label>
+          {{if eq .Type "password"}}
+          <input type="password" class="form-control" id="{{$plugin}}-{{.Key}}" name="{{.Key}}" autocomplete="new-password"
+                 placeholder="{{if .HasSet}}{{t "common.secret_set"}}{{else}}{{t "common.not_set"}}{{end}}">
+          {{else if eq .Type "select"}}
+          {{$cur := or .Value .Default}}
+          <select class="form-select" id="{{$plugin}}-{{.Key}}" name="{{.Key}}">
+            {{range .Options}}<option value="{{.}}" {{if eq . $cur}}selected{{end}}>{{.}}</option>{{end}}
+          </select>
+          {{else}}
+          <input type="{{if eq .Type "number"}}number{{else}}text{{end}}" class="form-control" id="{{$plugin}}-{{.Key}}" name="{{.Key}}" value="{{.Value}}" placeholder="{{or .Placeholder .Default}}">
+          {{end}}
+          {{if .HasHelp}}<small class="form-hint">{{tk "plugin." $plugin ".field." .Key ".help"}}</small>{{end}}
+        </div>
+        {{end}}
+
+        <div class="d-flex justify-content-between align-items-center">
+          <a href="{{.DevURL}}" target="_blank" rel="noopener">{{t "plugins.developer" .DevURL}}</a>
+          <button type="submit" class="btn btn-primary">{{icon "device-floppy"}}<span class="ms-1">{{t "common.save"}}</span></button>
+        </div>
+      </form>
+    </div>
+  </div>
+  {{end}}
+</div>
+
+<div class="card mt-3">
+  <div class="card-header"><h3 class="card-title">{{t "plugins.build_all"}}</h3></div>
+  <div class="card-body">
+    <div class="accordion accordion-inverted plugin-accordion" id="native-scripts">
+      <div class="accordion-item">
+        <h2 class="accordion-header">
+          <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#xcaddy-build" aria-expanded="false" aria-controls="xcaddy-build">
+            <span class="accordion-button-toggle">{{icon "chevron-down"}}</span>
+            <span class="plugin-name">{{t "plugins.build_xcaddy"}}</span>
+          </button>
+        </h2>
+        <div id="xcaddy-build" class="accordion-collapse collapse">
+          <div class="accordion-body">
+            <pre class="mb-0">{{.XcaddyBuild}}</pre>
+          </div>
+        </div>
+      </div>
+      <div class="accordion-item">
+        <h2 class="accordion-header">
+          <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#native-build" aria-expanded="false" aria-controls="native-build">
+            <span class="accordion-button-toggle">{{icon "chevron-down"}}</span>
+            <span class="plugin-name">{{t "plugins.build_native"}}</span>
+          </button>
+        </h2>
+        <div id="native-build" class="accordion-collapse collapse">
+          <div class="accordion-body">
+            <pre class="mb-0">{{.NativeBuild}}</pre>
+            <small class="form-hint">{{th "plugins.build_native_hint"}}</small>
+          </div>
+        </div>
+      </div>
+      <div class="accordion-item">
+        <h2 class="accordion-header">
+          <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#native-restore" aria-expanded="false" aria-controls="native-restore">
+            <span class="accordion-button-toggle">{{icon "chevron-down"}}</span>
+            <span class="plugin-name">{{t "plugins.restore_native"}}</span>
+          </button>
+        </h2>
+        <div id="native-restore" class="accordion-collapse collapse">
+          <div class="accordion-body">
+            <pre class="mb-0">{{.NativeRestore}}</pre>
+            <small class="form-hint">{{t "plugins.restore_native_hint"}}</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+{{end}}
