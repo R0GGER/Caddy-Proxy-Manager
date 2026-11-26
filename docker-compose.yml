@@ -3,8 +3,8 @@ services:
     build:
       context: .
       args:
-        # Alle CPM-plugins (modules, gescheiden door spaties). Leeg = officiële Caddy zonder plugins.
-        # Na een wijziging: docker compose up -d --build
+        # All CPM plugins (modules, space-separated). Empty = official Caddy without plugins.
+        # After a change: docker compose up -d --build
         CADDY_PLUGINS: >-
           github.com/caddy-dns/cloudflare
           github.com/caddy-dns/transip
@@ -20,7 +20,7 @@ services:
           pkg.jsn.cam/caddy-defender
           github.com/muety/caddy-plausible-plugin
           github.com/jonaharagon/caddy-umami
-        # CADDY_IMAGE: mijn-caddy:latest   # of: een eigen Caddy-image als basis
+        # CADDY_IMAGE: my-caddy:latest   # or: use your own Caddy image as base
     image: cpm:latest
     container_name: cpm
     restart: unless-stopped
@@ -30,11 +30,11 @@ services:
       - "443:443/udp"
       - "8080:8080"
     volumes:
-      # Named volumes (standaard)
-      - cpm_data:/data          # certificaten van Caddy (/data/caddy) en cpm (/data/cpm)
-      - caddy_config:/config    # autosave.json van Caddy
-      - caddy_etc:/etc/caddy    # Caddyfile + cpm/-importbestanden
-      # Of bind mounts (mappen naast dit compose-bestand), in plaats van de regels hierboven:
+      # Named volumes (default)
+      - cpm_data:/data          # Caddy certs (/data/caddy) and CPM (/data/cpm)
+      - caddy_config:/config    # Caddy autosave.json
+      - caddy_etc:/etc/caddy    # Caddyfile + cpm/ import files
+      # Or bind mounts (dirs next to this compose file), instead of the lines above:
       # - ./data:/data
       # - ./config:/config
       # - ./caddy:/etc/caddy

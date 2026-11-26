@@ -10,7 +10,7 @@ services:
       - "8080:8080"
       - "9514:9514"
     environment:
-      CPM_CADDY_ADMIN_URL: "http://192.168.1.10:2019"   # IP van de server zelf
+      CPM_CADDY_ADMIN_URL: "http://192.168.1.10:2019"   # IP of the host itself
       CPM_LOG_LISTEN: ":9514"
     volumes:
       - scpm_data:/data
