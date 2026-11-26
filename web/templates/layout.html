@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{.CSRF}}">
   <title>{{.Title}} - Caddy Proxy Manager</title>
-  <link rel="icon" type="image/png" href="{{asset "logo.png"}}">
   <link href="{{asset "tabler/tabler.min.css"}}" rel="stylesheet">
   <link href="{{asset "codemirror/codemirror.css"}}" rel="stylesheet">
   <link href="{{asset "app.css"}}" rel="stylesheet">
@@ -15,7 +14,6 @@
 <div class="page page-center">
   <div class="container container-tight py-4">
     <div class="text-center mb-4">
-      <img class="brand-logo" src="{{asset "logo.png"}}" alt="">
       <h1 class="h2 mt-2 mb-0">Caddy Proxy Manager</h1>
     </div>
     {{template "flash" .}}
@@ -30,7 +28,7 @@
         <span class="navbar-toggler-icon"></span>
       </button>
       <a href="/hosts/proxy" class="navbar-brand pe-0 pe-md-3 text-decoration-none">
-        <img class="brand-logo brand-logo-sm me-2" src="{{asset "logo.png"}}" alt="">Caddy Proxy Manager
+        Caddy Proxy Manager
       </a>
       <div class="navbar-nav flex-row order-md-last">
         <div class="nav-item dropdown">

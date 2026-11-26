@@ -91,18 +91,6 @@ body {
   border-bottom-color: var(--accent);
 }
 
-.brand-logo {
-  display: inline-block;
-  width: 4rem;
-  height: 4rem;
-  object-fit: contain;
-}
-
-.brand-logo-sm {
-  width: 2rem;
-  height: 2rem;
-}
-
 /* Hoofdkaart: gekleurde bovenrand in de paginakleur */
 .page-body .card {
   border-color: var(--npm-line);
