@@ -10,30 +10,39 @@ Caddy Proxy Manager is een proxy manager voor homelab-gebruikers, vergelijkbaar 
 - plugins (DNS-providers, Dynamic DNS, CrowdSec, rate limit, GeoIP, cache, Caddy Defender en meer)
 - users
 
-Caddy Proxy Manager praat met een bestaande Caddy-instantie via de **Caddy Admin API**. Caddy Proxy Manager draait als losse container, of samen met Caddy in één container (zie [Alles in één container](#alles-in-één-container)). Alles wordt opgeslagen in een SQLite-database; daaruit genereert Caddy Proxy Manager een Caddyfile die naar Caddy wordt gestuurd. Optioneel schrijft Caddy Proxy Manager die Caddyfile, met importbestanden, ook op schijf (zie [Opslag van de configuratie](#opslag-van-de-configuratie)).
+Caddy Proxy Manager praat met Caddy via de **Caddy Admin API**. Standaard draaien Caddy Proxy Manager en Caddy samen in één container (image `cpm`). Alleen de app, met Caddy via systemd of een aparte container, kan met image `cpm-app` (zie [Installatie per situatie](#installatie-per-situatie)). Alles wordt opgeslagen in een SQLite-database; daaruit genereert Caddy Proxy Manager een Caddyfile die naar Caddy wordt gestuurd. Optioneel schrijft Caddy Proxy Manager die Caddyfile, met importbestanden, ook op schijf (zie [Opslag van de configuratie](#opslag-van-de-configuratie)).
 
 ## Snel starten
 
-### Docker CLI
+### Docker (all-in-one)
+
+Gepubliceerde images:
 
 ```bash
-docker build -t cpm .
-docker run -d --name cpm --restart unless-stopped \
-  -p 8080:8080 -p 9514:9514 \
-  -v cpm_data:/data \
-  -e CPM_CADDY_ADMIN_URL=http://192.168.1.10:2019 \
-  cpm
+docker pull ghcr.io/r0gger/cpm:latest      # Caddy Proxy Manager + Caddy
+docker pull ghcr.io/r0gger/cpm-app:latest  # alleen Caddy Proxy Manager
 ```
 
-### Docker Compose
+All-in-one met Compose:
 
 ```bash
 docker compose up -d
 ```
 
-Zie [docker-compose.yml](docker-compose.yml). Die is ingericht voor Caddy die direct op dezelfde server draait, met **Bestand + laden** via de mount `/etc/caddy:/etc/caddy`. Draait Caddy ergens anders, zie dan [Installatie per situatie](#installatie-per-situatie).
+Zie [docker-compose.yml](docker-compose.yml). Caddy Proxy Manager en Caddy draaien in één container. De container publiceert `80`, `443`, `443/udp` en `8080`. Open daarna `http://<host>:8080`. Bij de eerste start maak je het beheerdersaccount aan.
 
-Open daarna `http://<host>:8080`. Bij de eerste start maak je het beheerdersaccount aan. Daarna kom je op de Global-pagina, waar je de Caddy Admin URL controleert met de knop **Test**.
+Zonder compose, vanaf een lokaal gebouwde image of vanaf GHCR:
+
+```bash
+docker build -t cpm .
+docker run -d --name cpm --restart unless-stopped \
+  -p 80:80 -p 443:443 -p 443:443/udp -p 8080:8080 \
+  -v cpm_data:/data -v caddy_config:/config -v caddy_etc:/etc/caddy \
+  cpm
+# of: ghcr.io/r0gger/cpm:latest
+```
+
+Draait Caddy al via systemd of in een aparte container, gebruik dan [docker-compose.app.yml](docker-compose.app.yml) en image `cpm-app` — zie [Installatie per situatie](#installatie-per-situatie).
 
 ### Zonder Docker
 
@@ -48,7 +57,7 @@ Caddy Proxy Manager heette eerder SCPM. Bij het upgraden:
 
 - Staat er in de datamap alleen `scpm.db`, dan hernoemt Caddy Proxy Manager die bij het opstarten naar `cpm.db` (inclusief de `-wal`- en `-shm`-bestanden).
 - De oude variabelen (`SCPM_PORT`, `SCPM_CADDY_ADMIN_URL`, enzovoort) werken nog als de nieuwe `CPM_*`-variant niet is gezet.
-- [docker-compose.yml](docker-compose.yml) gebruikt nog het volume `scpm_data`, zodat je data blijft staan. Gebruik je `docker run`, geef dan je bestaande volume mee (`-v scpm_data:/data`).
+- [docker-compose.app.yml](docker-compose.app.yml) gebruikt nog het volume `scpm_data`, zodat je data blijft staan. Gebruik je `docker run`, geef dan je bestaande volume mee (`-v scpm_data:/data`).
 - De cookies hebben een nieuwe naam, dus iedereen moet één keer opnieuw inloggen.
 
 ## Caddy voorbereiden
@@ -287,13 +296,19 @@ Na het instellen: start Caddy Proxy Manager opnieuw (`docker compose up -d`), kl
 
 ##### Caddy direct op de server, Caddy Proxy Manager in Docker
 
-Dit is de standaard [docker-compose.yml](docker-compose.yml):
+Gebruik [docker-compose.app.yml](docker-compose.app.yml) en image `cpm-app`:
+
+```bash
+docker compose -f docker-compose.app.yml up -d
+```
 
 ```yaml
 services:
   cpm:
-    build: .
-    image: cpm:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.app
+    image: cpm-app:latest
     container_name: cpm
     restart: unless-stopped
     ports:
@@ -309,6 +324,8 @@ services:
 volumes:
   scpm_data:
 ```
+
+Of pull vanaf GHCR: `ghcr.io/r0gger/cpm-app:latest`.
 
 Geef eenmalig rechten op de server:
 
@@ -330,8 +347,10 @@ Deel een **map** tussen beide containers en mount die in allebei op `/etc/caddy`
 ```yaml
 services:
   cpm:
-    build: .
-    image: cpm:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.app
+    image: cpm-app:latest
     container_name: cpm
     restart: unless-stopped
     ports:
@@ -390,7 +409,7 @@ Zet **Admin listen** en de Caddy Admin URL op `localhost:2019`. Zo is de Admin A
 
 ##### Alles in één container
 
-Met [Dockerfile.allinone](Dockerfile.allinone) draaien Caddy Proxy Manager en Caddy samen in één container, op basis van het officiële image `caddy:2-alpine`. Caddy Proxy Manager is het hoofdproces en start Caddy zelf (`CPM_CADDY_RUN`). Alles staat al goed ingesteld:
+Dit is de standaard installatie met [Dockerfile](Dockerfile) en [docker-compose.yml](docker-compose.yml) (image `cpm` / `ghcr.io/r0gger/cpm:latest`). Caddy Proxy Manager en Caddy draaien samen in één container, op basis van het officiële image `caddy:2-alpine`. Caddy Proxy Manager is het hoofdproces en start Caddy zelf (`CPM_CADDY_RUN`). Alles staat al goed ingesteld:
 
 - Caddy Admin URL `http://localhost:2019` en Admin listen `localhost:2019`
 - opslag **Bestand + laden** in `/etc/caddy`
@@ -399,14 +418,14 @@ Met [Dockerfile.allinone](Dockerfile.allinone) draaien Caddy Proxy Manager en Ca
 Poort 2019 en 9514 zijn dus alleen binnen de container bereikbaar.
 
 ```bash
-docker compose -f docker-compose.allinone.yml up -d
+docker compose up -d
 ```
 
-Zie [docker-compose.allinone.yml](docker-compose.allinone.yml). De container publiceert `80`, `443`, `443/udp` en `8080`.
+De container publiceert `80`, `443`, `443/udp` en `8080`.
 
 - Stopt Caddy onverwacht, dan stopt ook Caddy Proxy Manager, met exit code 1. Docker start de container dan opnieuw (`restart: unless-stopped`). `docker stop` stopt eerst de webinterface en daarna Caddy.
 - De logs van Caddy en Caddy Proxy Manager staan samen in `docker logs cpm`.
-- Het officiële image bevat geen plugins. Zet de modules die je nodig hebt (gescheiden door spaties) in `CADDY_PLUGINS` onder `args` in het compose-bestand; Caddy wordt dan bij het bouwen met xcaddy gebouwd. Neem de modules over van het xcaddy-commando onderaan de Plugins-pagina en bouw opnieuw met `docker compose -f docker-compose.allinone.yml up -d --build`. Zonder compose: `docker build -f Dockerfile.allinone --build-arg CADDY_PLUGINS="github.com/WeidiDeng/caddy-cloudflare-ip" -t cpm-allinone .`
+- Het gepubliceerde image bevat geen plugins. Zet de modules die je nodig hebt (gescheiden door spaties) in `CADDY_PLUGINS` onder `args` in het compose-bestand; Caddy wordt dan bij het bouwen met xcaddy gebouwd. Neem de modules over van het xcaddy-commando onderaan de Plugins-pagina en bouw opnieuw met `docker compose up -d --build`. Zonder compose: `docker build --build-arg CADDY_PLUGINS="github.com/WeidiDeng/caddy-cloudflare-ip" -t cpm .`
 - Heb je al een eigen Caddy-image met plugins, gebruik dat dan als basis met `--build-arg CADDY_IMAGE=mijn-caddy:latest` (of `CADDY_IMAGE` onder `args`) en laat `CADDY_PLUGINS` leeg. Het image moet een Linux-image zijn met `caddy` in het `PATH`. Caddy Proxy Manager is een statische binary en heeft verder niets nodig.
 - De container draait als root, net als het officiële Caddy-image.
 
@@ -441,7 +460,7 @@ Bij de eerste start met een named volume gebruikt Caddy de standaard-Caddyfile u
 
 ##### Caddy op een andere machine
 
-Caddy Proxy Manager kan dan niet in de map van Caddy schrijven. Gebruik **Geheugen** en start Caddy met `--resume`. Haal in dat geval de regel `- /etc/caddy:/etc/caddy` uit [docker-compose.yml](docker-compose.yml). Een gedeelde netwerkmap (bijvoorbeeld NFS) die op beide machines is gemount, werkt ook; vul dan op de Global-pagina beide paden in.
+Caddy Proxy Manager kan dan niet in de map van Caddy schrijven. Gebruik **Geheugen** en start Caddy met `--resume`. Haal in dat geval de regel `- /etc/caddy:/etc/caddy` uit [docker-compose.app.yml](docker-compose.app.yml). Een gedeelde netwerkmap (bijvoorbeeld NFS) die op beide machines is gemount, werkt ook; vul dan op de Global-pagina beide paden in.
 
 ### Plugins
 
@@ -471,8 +490,8 @@ De Caddy Admin API kan geen logs teruggeven. Daarom stuurt Caddy zijn logs als J
 
 Instellen:
 
-1. Publiceer poort 9514 van de Caddy Proxy Manager-container (staat al in [docker-compose.yml](docker-compose.yml)).
-2. Vul op de Global-pagina bij **Logs naar Caddy Proxy Manager** het adres in waarop Caddy de collector bereikt, bijvoorbeeld `192.168.1.20:9514`, of `cpm:9514` als beide containers in hetzelfde Docker-netwerk zitten. Kies ook het minimale niveau voor de systeemlogs (standaard INFO).
+1. Publiceer poort 9514 van de Caddy Proxy Manager-container (staat al in [docker-compose.app.yml](docker-compose.app.yml); bij all-in-one luistert de collector alleen binnen de container).
+2. Vul op de Global-pagina bij **Logs naar Caddy Proxy Manager** het adres in waarop Caddy de collector bereikt, bijvoorbeeld `192.168.1.20:9514`, of `cpm:9514` als beide containers in hetzelfde Docker-netwerk zitten. Bij all-in-one is `127.0.0.1:9514` al ingesteld. Kies ook het minimale niveau voor de systeemlogs (standaard INFO).
 3. Sla op. Caddy Proxy Manager zet dan deze regels in de Caddyfile:
 
 ```

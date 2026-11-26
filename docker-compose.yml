@@ -2,10 +2,9 @@ services:
   cpm:
     build:
       context: .
-      dockerfile: Dockerfile.allinone
       args:
         # Alle CPM-plugins (modules, gescheiden door spaties). Leeg = officiële Caddy zonder plugins.
-        # Na een wijziging: docker compose -f docker-compose.allinone.yml up -d --build
+        # Na een wijziging: docker compose up -d --build
         CADDY_PLUGINS: >-
           github.com/caddy-dns/cloudflare
           github.com/caddy-dns/transip
@@ -22,7 +21,7 @@ services:
           github.com/muety/caddy-plausible-plugin
           github.com/jonaharagon/caddy-umami
         # CADDY_IMAGE: mijn-caddy:latest   # of: een eigen Caddy-image als basis
-    image: cpm-allinone:latest
+    image: cpm:latest
     container_name: cpm
     restart: unless-stopped
     ports:

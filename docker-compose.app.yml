@@ -1,7 +1,9 @@
 services:
   cpm:
-    build: .
-    image: cpm:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.app
+    image: cpm-app:latest
     container_name: cpm
     restart: unless-stopped
     ports:
