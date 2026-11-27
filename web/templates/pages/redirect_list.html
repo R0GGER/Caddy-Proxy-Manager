@@ -10,7 +10,7 @@
       <thead>
         <tr>
           <th class="col-source">{{t "hosts.source"}}</th>
-          <th>{{t "hosts.destination"}}</th>
+          <th class="col-dest">{{t "hosts.destination"}}</th>
           <th>{{t "redirect.code"}}</th>
           <th class="col-links">{{t "hosts.col_links"}}</th>
           <th class="w-1 text-center">{{t "hosts.status"}}</th>
@@ -33,8 +33,10 @@
           </td>
           <td data-filter-text>
             {{if and (ge .StatusCode 300) (lt .StatusCode 400)}}
-              <a href="{{.TargetURL}}" target="_blank" rel="noopener noreferrer" class="dest-link">{{.TargetLabel}}</a>
-              {{if .PreservePath}}<span class="tag tag-meta" title="{{t "redirect.preserve_path_title"}}">+ path</span>{{end}}
+              <div class="dest-line">
+                <a href="{{.TargetURL}}" target="_blank" rel="noopener noreferrer" class="dest-link" title="{{.TargetLabel}}">{{.TargetLabel}}</a>
+                {{if .PreservePath}}<span class="tag tag-meta" title="{{t "redirect.preserve_path_title"}}">+ path</span>{{end}}
+              </div>
             {{else}}
               <span class="text-secondary">{{t "redirect.no_redirect"}}</span>
             {{end}}
@@ -42,9 +44,7 @@
           <td><span class="tag {{if and (ge .StatusCode 300) (lt .StatusCode 400)}}tag-snippet{{else}}tag-warn{{end}}">{{.StatusCode}}</span></td>
           <td>
             <div class="fit-line" data-fit>
-              {{range .HeaderSetIDs}}<span class="tag tag-header" data-tag="header">{{index $.D.HeaderNames .}}</span>{{end}}
-              {{range .SnippetIDs}}<span class="tag tag-snippet" data-tag="snippet">{{index $.D.SnippetNames .}}</span>{{end}}
-              {{range .Plugins}}<span class="tag tag-plugin" data-tag="plugin">{{.}}</span>{{end}}
+              {{template "host-tags" ($.D.Tags .HostLinks)}}
             </div>
           </td>
           <td class="text-center">{{template "status-badge" .Enabled}}</td>

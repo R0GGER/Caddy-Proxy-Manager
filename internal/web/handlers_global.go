@@ -83,6 +83,7 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 	st.ACMEEmail = strings.TrimSpace(r.PostFormValue("acme_email"))
 	st.DryRun = r.PostFormValue("dry_run") == "on"
 	st.FaviconsDisabled = r.PostFormValue("favicons") != "on"
+	st.FileServerRoot = strings.TrimSpace(r.PostFormValue("file_server_root"))
 	st.GlobalExtra = strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("global_extra"), "\r\n", "\n"))
 	if token := strings.TrimSpace(r.PostFormValue("cloudflare_api_token")); token != "" {
 		st.CloudflareAPIToken = token
@@ -98,6 +99,9 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 		if host, port, e := net.SplitHostPort(st.LogAddress); e != nil || host == "" || port == "" || strings.ContainsAny(st.LogAddress, " \t{}") {
 			err = i18n.Errorf("global.err.log_address")
 		}
+	}
+	if err == nil && st.FileServerRoot != "" && (!isAbsAnyOS(st.FileServerRoot) || strings.ContainsAny(st.FileServerRoot, "{}\"\n\r")) {
+		err = i18n.Errorf("global.err.file_root")
 	}
 	if err == nil && strings.ContainsAny(st.AdminListen, " \t{}") {
 		err = i18n.Errorf("global.err.admin_listen")

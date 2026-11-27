@@ -2,6 +2,8 @@ package web
 
 import (
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -28,10 +30,60 @@ type pluginOption struct {
 type hostListData struct {
 	ProxyHosts    []models.ProxyHost
 	RedirectHosts []models.RedirectHost
+	FileHosts     []models.FileHost
+	Settings      models.Settings
 	HeaderNames   map[int64]string
 	SnippetNames  map[int64]string
 	ShowFavicons  bool
 	Favicons      map[string]string
+	// Always holds the header sets, snippets and plugins applied to all hosts.
+	Always []hostTag
+}
+
+// hostTag is one header set, snippet or plugin shown on a row of a host list.
+type hostTag struct {
+	Kind, Name string
+	Always     bool
+}
+
+// Tags lists the apply-to-all tags the host does not exclude, followed by
+// those enabled on the host.
+func (d hostListData) Tags(l models.HostLinks) []hostTag {
+	excluded := map[hostTag]bool{}
+	for _, id := range l.ExcludedHeaderSetIDs {
+		excluded[hostTag{Kind: "header", Name: d.HeaderNames[id]}] = true
+	}
+	for _, id := range l.ExcludedSnippetIDs {
+		excluded[hostTag{Kind: "snippet", Name: d.SnippetNames[id]}] = true
+	}
+	for _, k := range l.ExcludedPlugins {
+		excluded[hostTag{Kind: "plugin", Name: k}] = true
+	}
+	var out []hostTag
+	seen := map[hostTag]bool{}
+	for _, tg := range d.Always {
+		key := hostTag{Kind: tg.Kind, Name: tg.Name}
+		if !excluded[key] {
+			seen[key] = true
+			out = append(out, tg)
+		}
+	}
+	add := func(kind, name string) {
+		if tg := (hostTag{Kind: kind, Name: name}); name != "" && !seen[tg] && !excluded[tg] {
+			seen[tg] = true
+			out = append(out, tg)
+		}
+	}
+	for _, id := range l.HeaderSetIDs {
+		add("header", d.HeaderNames[id])
+	}
+	for _, id := range l.SnippetIDs {
+		add("snippet", d.SnippetNames[id])
+	}
+	for _, k := range l.Plugins {
+		add("plugin", k)
+	}
+	return out
 }
 
 // faviconField is one row of the custom favicon fields in a host form.
@@ -43,6 +95,8 @@ type hostFormData struct {
 	Kind          string
 	Proxy         models.ProxyHost
 	Redirect      models.RedirectHost
+	File          models.FileHost
+	Settings      models.Settings
 	IsNew         bool
 	HeaderSets    []models.Set
 	Snippets      []models.Set
@@ -55,8 +109,11 @@ type hostFormData struct {
 
 // Links returns the links of the host being edited.
 func (d hostFormData) Links() models.HostLinks {
-	if d.Kind == models.HostRedirect {
+	switch d.Kind {
+	case models.HostRedirect:
 		return d.Redirect.HostLinks
+	case models.HostFile:
+		return d.File.HostLinks
 	}
 	return d.Proxy.HostLinks
 }
@@ -69,6 +126,9 @@ func (s *Server) hostListData() (hostListData, error) {
 	}
 	for _, st := range headers {
 		d.HeaderNames[st.ID] = st.Name
+		if st.ApplyAll {
+			d.Always = append(d.Always, hostTag{Kind: "header", Name: st.Name, Always: true})
+		}
 	}
 	snippets, err := s.store.ListSets(models.KindSnippets)
 	if err != nil {
@@ -76,9 +136,24 @@ func (s *Server) hostListData() (hostListData, error) {
 	}
 	for _, st := range snippets {
 		d.SnippetNames[st.ID] = st.Name
+		if st.ApplyAll {
+			d.Always = append(d.Always, hostTag{Kind: "snippet", Name: st.Name, Always: true})
+		}
 	}
-	if d.ShowFavicons, err = s.faviconsEnabled(); err != nil || !d.ShowFavicons {
+	plugins, err := s.store.ListPlugins()
+	if err != nil {
 		return d, err
+	}
+	for _, def := range caddy.Plugins {
+		if p := plugins[def.Key]; def.PerHost && p.Enabled && p.ApplyAll {
+			d.Always = append(d.Always, hostTag{Kind: "plugin", Name: def.Key, Always: true})
+		}
+	}
+	if d.Settings, err = s.store.GetSettings(); err != nil {
+		return d, err
+	}
+	if d.ShowFavicons = !d.Settings.FaviconsDisabled; !d.ShowFavicons {
+		return d, nil
 	}
 	d.Favicons, err = s.store.AllFaviconURLs()
 	return d, err
@@ -167,9 +242,10 @@ func saveFavicons(tx *models.Store, oldDomains, domains []string, urls map[strin
 func (s *Server) hostFormData(kind string, isNew bool) (hostFormData, error) {
 	d := hostFormData{Kind: kind, IsNew: isNew, RedirectCodes: redirectCodes}
 	var err error
-	if d.ShowFavicons, err = s.faviconsEnabled(); err != nil {
+	if d.Settings, err = s.store.GetSettings(); err != nil {
 		return d, err
 	}
+	d.ShowFavicons = !d.Settings.FaviconsDisabled
 	if d.HeaderSets, err = s.store.ListSets(models.KindHeaderSets); err != nil {
 		return d, err
 	}
@@ -188,17 +264,42 @@ func (s *Server) hostFormData(kind string, isNew bool) (hostFormData, error) {
 	return d, nil
 }
 
+// parseLinks reads the switches of the host tabs. The "<name>_all" fields list
+// the apply-to-all items shown: those are never linked, and switching one off
+// excludes it for this host.
 func parseLinks(r *http.Request) models.HostLinks {
-	l := models.HostLinks{
-		HeaderSetIDs: formIDs(r, "header_sets"),
-		SnippetIDs:   formIDs(r, "snippets"),
-	}
+	var l models.HostLinks
+	l.HeaderSetIDs, l.ExcludedHeaderSetIDs = splitApplyAll(formIDs(r, "header_sets"), formIDs(r, "header_sets_all"))
+	l.SnippetIDs, l.ExcludedSnippetIDs = splitApplyAll(formIDs(r, "snippets"), formIDs(r, "snippets_all"))
+	var plugins, all []string
 	for _, k := range r.PostForm["plugins"] {
 		if _, ok := caddy.PluginByKey(k); ok {
-			l.Plugins = append(l.Plugins, k)
+			plugins = append(plugins, k)
 		}
 	}
+	for _, k := range r.PostForm["plugins_all"] {
+		if _, ok := caddy.PluginByKey(k); ok {
+			all = append(all, k)
+		}
+	}
+	l.Plugins, l.ExcludedPlugins = splitApplyAll(plugins, all)
 	return l
+}
+
+// splitApplyAll returns the checked items that are not apply-to-all, and the
+// apply-to-all items that are not checked.
+func splitApplyAll[T comparable](checked, all []T) (linked, excluded []T) {
+	for _, v := range checked {
+		if !slices.Contains(all, v) {
+			linked = append(linked, v)
+		}
+	}
+	for _, v := range all {
+		if !slices.Contains(checked, v) {
+			excluded = append(excluded, v)
+		}
+	}
+	return linked, excluded
 }
 
 func parseDomains(raw string) (string, error) {
@@ -515,4 +616,189 @@ func (s *Server) redirectDelete(w http.ResponseWriter, r *http.Request) {
 		s.flashResult(w, r, s.T(r, "flash.redirect_deleted", h.Domains), warning)
 	}
 	http.Redirect(w, r, "/hosts/redirect", http.StatusSeeOther)
+}
+
+// ---- file hosts ----
+
+var folderRe = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
+
+// defaultFolder is the folder of a file host whose folder field is empty.
+func defaultFolder(domains []string) string {
+	if len(domains) == 0 {
+		return ""
+	}
+	return strings.NewReplacer("*", "wildcard", ":", "_").Replace(strings.ToLower(domains[0]))
+}
+
+func validFolder(folder string) bool {
+	if !folderRe.MatchString(folder) {
+		return false
+	}
+	for _, seg := range strings.Split(folder, "/") {
+		if seg == "." || seg == ".." {
+			return false
+		}
+	}
+	return true
+}
+
+// ensureFolder creates the folder of a file host when the file server root is
+// also reachable from CPM; a root CPM cannot see is left to the user.
+func ensureFolder(st models.Settings, folder string) error {
+	root := filepath.FromSlash(st.FileRoot() + "/")
+	if info, err := os.Stat(root); err != nil || !info.IsDir() {
+		return nil
+	}
+	return os.MkdirAll(filepath.Join(root, filepath.FromSlash(folder)), 0o755)
+}
+
+func (s *Server) fileList(w http.ResponseWriter, r *http.Request) {
+	d, err := s.hostListData()
+	if err == nil {
+		d.FileHosts, err = s.store.ListFileHosts()
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.page(w, r, http.StatusOK, "file_list", s.T(r, "nav.file_hosts"), "file", d)
+}
+
+func (s *Server) fileForm(w http.ResponseWriter, r *http.Request) {
+	id, ok := idParam(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	d, err := s.hostFormData(models.HostFile, id == 0)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if id == 0 {
+		d.File = models.FileHost{Scheme: "auto", Browse: true, Enabled: true}
+	} else if d.File, err = s.store.GetFileHost(id); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if d.Favicons, err = s.hostFaviconFields(d.File.DomainList()); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.fragment(w, r, http.StatusOK, "file_form", d)
+}
+
+func parseFileForm(r *http.Request, h *models.FileHost) error {
+	h.Scheme = oneOf(r.PostFormValue("scheme"), "auto", "auto", "http", "https")
+	h.Folder = strings.Trim(strings.TrimSpace(r.PostFormValue("folder")), "/")
+	h.Browse = r.PostFormValue("browse") == "on"
+	h.Enabled = r.PostFormValue("enabled") == "on"
+	h.HostLinks = parseLinks(r)
+
+	var err error
+	h.Domains, err = parseDomains(r.PostFormValue("domains"))
+	if err != nil {
+		h.Domains = r.PostFormValue("domains")
+		return err
+	}
+	if h.Folder == "" {
+		h.Folder = defaultFolder(h.DomainList())
+	}
+	if !validFolder(h.Folder) {
+		return i18n.Errorf("hosts.err.file_folder", strconv.Quote(h.Folder))
+	}
+	return nil
+}
+
+func (s *Server) fileSave(w http.ResponseWriter, r *http.Request) {
+	id, ok := idParam(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	h := models.FileHost{ID: id}
+	err := parseFileForm(r, &h)
+	favs, ferr := parseFavicons(r, h.DomainList())
+	if err == nil {
+		err = ferr
+	}
+	var warning error
+	if err == nil {
+		warning, err = s.applier.Mutate(currentUserID(r), s.T(r, "note.file_saved", h.Domains), func(tx *models.Store) error {
+			var old []string
+			if id > 0 {
+				cur, err := tx.GetFileHost(id)
+				if err != nil {
+					return err
+				}
+				old = cur.DomainList()
+			}
+			if err := tx.SaveFileHost(&h); err != nil {
+				return err
+			}
+			return saveFavicons(tx, old, h.DomainList(), favs)
+		})
+	}
+	if err != nil {
+		d, derr := s.hostFormData(models.HostFile, id == 0)
+		if derr != nil {
+			s.serverError(w, r, derr)
+			return
+		}
+		d.File, d.Error = h, s.errText(r, err)
+		d.Favicons = faviconFields(h.DomainList(), favs)
+		s.fragment(w, r, http.StatusUnprocessableEntity, "file_form", d)
+		return
+	}
+	if warning == nil {
+		st, serr := s.store.GetSettings()
+		if serr == nil {
+			serr = ensureFolder(st, h.Folder)
+		}
+		if serr != nil {
+			warning = i18n.Errorf("file.mkdir_failed", st.FilePath(h.Folder), serr)
+		}
+	}
+	s.flashResult(w, r, s.T(r, "flash.file_saved", h.Domains), warning)
+	ajaxRedirect(w, "/hosts/file")
+}
+
+func (s *Server) fileToggle(w http.ResponseWriter, r *http.Request) {
+	id, ok := idParam(r)
+	h, err := s.store.GetFileHost(id)
+	if !ok || err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	state := map[bool]string{true: "enabled", false: "disabled"}[!h.Enabled]
+	warning, err := s.applier.Mutate(currentUserID(r), s.T(r, "note.file_"+state, h.Domains), func(tx *models.Store) error {
+		return tx.SetFileHostEnabled(id, !h.Enabled)
+	})
+	if err != nil {
+		setFlash(w, "danger", s.errText(r, err))
+	} else {
+		s.flashResult(w, r, s.T(r, "flash.file_"+state, h.Domains), warning)
+	}
+	http.Redirect(w, r, localPath(r.PostFormValue("back"), "/hosts/file"), http.StatusSeeOther)
+}
+
+func (s *Server) fileDelete(w http.ResponseWriter, r *http.Request) {
+	id, ok := idParam(r)
+	h, err := s.store.GetFileHost(id)
+	if !ok || err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	warning, err := s.applier.Mutate(currentUserID(r), s.T(r, "note.file_deleted", h.Domains), func(tx *models.Store) error {
+		if err := tx.DeleteFileHost(id); err != nil {
+			return err
+		}
+		return tx.DeleteFaviconURLs(h.DomainList())
+	})
+	if err != nil {
+		setFlash(w, "danger", s.errText(r, err))
+	} else {
+		s.flashResult(w, r, s.T(r, "flash.file_deleted", h.Domains), warning)
+	}
+	http.Redirect(w, r, "/hosts/file", http.StatusSeeOther)
 }

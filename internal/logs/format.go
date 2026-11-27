@@ -19,7 +19,7 @@ import (
 // SourceSystem holds every log line that is not an access log of a host.
 const SourceSystem = "system"
 
-var sourceRe = regexp.MustCompile(`^(system|proxy_[0-9]+|redirect_[0-9]+)$`)
+var sourceRe = regexp.MustCompile(`^(system|proxy_[0-9]+|redirect_[0-9]+|file_[0-9]+)$`)
 
 // ValidSource reports whether s is a source name; it is also used as a file name.
 func ValidSource(s string) bool { return sourceRe.MatchString(s) }

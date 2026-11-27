@@ -1,0 +1,5 @@
+files.example.com {
+	import logging
+	root * /file_server/files.example.com
+	file_server browse
+}

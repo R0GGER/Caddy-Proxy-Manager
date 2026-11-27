@@ -23,6 +23,11 @@
         {{range .Redirects}}<option value="{{.Value}}" {{if eq $.D.Source .Value}}selected{{end}}>{{.Label}}</option>{{end}}
       </optgroup>
       {{end}}
+      {{if .Files}}
+      <optgroup label="{{t "nav.file_hosts"}}">
+        {{range .Files}}<option value="{{.Value}}" {{if eq $.D.Source .Value}}selected{{end}}>{{.Label}}</option>{{end}}
+      </optgroup>
+      {{end}}
     </select>
     <select class="form-select logs-level" data-logs-filter="level" aria-label="{{t "logs.level"}}">
       <option value="">{{t "logs.all_levels"}}</option>

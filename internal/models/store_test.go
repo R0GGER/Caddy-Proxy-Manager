@@ -55,6 +55,32 @@ func TestSeedAndHostLinks(t *testing.T) {
 	}
 }
 
+func TestHostExclusions(t *testing.T) {
+	s := newStore(t)
+	snippets, _ := s.ListSets(models.KindSnippets)
+	st := snippets[0]
+	st.ApplyAll = true
+	h := models.RedirectHost{Domains: "r.example.com", Scheme: "auto", ForwardScheme: "auto", Target: "x", StatusCode: 301, Enabled: true}
+	h.ExcludedSnippetIDs = []int64{st.ID}
+	h.ExcludedPlugins = []string{"crowdsec"}
+	if err := s.SaveRedirectHost(&h); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetRedirectHost(h.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.UsesSnippet(st) || got.UsesPlugin("crowdsec", true) || !got.UsesPlugin("umami", true) {
+		t.Fatalf("exclusions not loaded: %+v", got.HostLinks)
+	}
+	if err := s.DeleteSet(models.KindSnippets, st.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = s.GetRedirectHost(h.ID); len(got.ExcludedSnippetIDs) != 0 {
+		t.Fatalf("exclusion not cascaded: %+v", got.ExcludedSnippetIDs)
+	}
+}
+
 func TestPluginApplyAll(t *testing.T) {
 	s := newStore(t)
 	p := models.Plugin{Key: "crowdsec", Enabled: true, ApplyAll: true, Settings: map[string]string{"api_key": "k"}}

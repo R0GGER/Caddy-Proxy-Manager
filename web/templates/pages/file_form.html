@@ -1,0 +1,53 @@
+{{define "fragment"}}{{with .D}}
+<form method="post" action="/hosts/file/{{if .IsNew}}new{{else}}{{.File.ID}}{{end}}" data-ajax autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <div class="modal-header">
+    <h5 class="modal-title">{{if .IsNew}}{{t "file.add"}}{{else}}{{t "file.edit"}}{{end}}</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t "common.close"}}"></button>
+  </div>
+  <div class="modal-body">
+    {{template "form-error" .Error}}
+    <ul class="nav nav-tabs mb-3" role="tablist">
+      <li class="nav-item" role="presentation"><a href="#tab-file" class="nav-link active" data-bs-toggle="tab" role="tab">{{t "file.tab_file"}}</a></li>
+      {{template "host-tabs-nav" .}}
+    </ul>
+    <div class="tab-content">
+      <div class="tab-pane active show" id="tab-file" role="tabpanel">
+        <div class="mb-3">
+          <label class="form-label required" for="domains">{{t "hosts.source_label"}}</label>
+          <input type="text" class="form-control" id="domains" name="domains" value="{{.File.Domains}}" placeholder="files.example.com" required>
+          <small class="form-hint">{{t "file.domains_hint"}}</small>
+        </div>
+        {{if .ShowFavicons}}{{template "favicon-fields" .Favicons}}{{end}}
+        <div class="mb-3">
+          <label class="form-label" for="scheme">{{t "hosts.scheme"}}</label>
+          <select class="form-select" id="scheme" name="scheme">
+            <option value="auto" {{if eq .File.Scheme "auto"}}selected{{end}}>{{t "hosts.scheme_auto"}}</option>
+            <option value="https" {{if eq .File.Scheme "https"}}selected{{end}}>{{t "hosts.scheme_https"}}</option>
+            <option value="http" {{if eq .File.Scheme "http"}}selected{{end}}>{{t "hosts.scheme_http"}}</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="folder">{{t "file.folder"}}</label>
+          <div class="input-group">
+            <span class="input-group-text font-monospace">{{.Settings.FileRoot}}/</span>
+            <input type="text" class="form-control font-monospace" id="folder" name="folder" value="{{.File.Folder}}" placeholder="files.example.com" data-auto="{{if and .IsNew (not .File.Folder)}}1{{else}}0{{end}}" spellcheck="false">
+          </div>
+          <small class="form-hint">{{t "file.folder_hint"}} <code data-folder-path data-root="{{.Settings.FileRoot}}">{{.Settings.FilePath .File.Folder}}</code></small>
+        </div>
+        <label class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" name="browse" {{if .File.Browse}}checked{{end}}>
+          <span class="form-check-label">{{t "file.browse"}}</span>
+          <span class="form-check-description">{{t "file.browse_hint"}}</span>
+        </label>
+        <label class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" name="enabled" {{if .File.Enabled}}checked{{end}}>
+          <span class="form-check-label">{{t "status.enabled"}}</span>
+        </label>
+      </div>
+      {{template "host-tabs-panes" .}}
+    </div>
+  </div>
+  {{template "modal-footer" .}}
+</form>
+{{end}}{{end}}

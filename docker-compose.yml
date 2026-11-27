@@ -22,12 +22,15 @@ services:
       - cpm_data:/data          # Caddy certs (/data/caddy) and CPM (/data/cpm)
       - caddy_config:/config    # Caddy autosave.json
       - caddy_etc:/etc/caddy    # Caddyfile + cpm/ import files
+      - file_server:/file_server  # File Servers: one folder per host (root is set on Settings)
       # Or bind mounts (dirs next to this compose file), instead of the lines above:
       # - ./data:/data
       # - ./config:/config
       # - ./caddy:/etc/caddy
+      # - ./file_server:/file_server
 
 volumes:
   cpm_data:
   caddy_config:
   caddy_etc:
+  file_server:

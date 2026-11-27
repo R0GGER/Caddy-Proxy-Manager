@@ -1,0 +1,109 @@
+{{define "actions"}}
+<a href="/hosts/file" class="btn">{{icon "arrow-back-up"}}<span class="ms-1">{{t "files.back"}}</span></a>
+{{end}}
+
+{{define "content"}}
+{{with .D}}
+{{if .Unreachable}}
+<div class="alert alert-warning" role="alert">
+  <div class="d-flex">
+    <div class="me-2">{{icon "alert-triangle"}}</div>
+    <div>{{t "files.unreachable" .HostDir}}</div>
+  </div>
+</div>
+{{else}}
+{{$id := .Host.ID}}
+<div class="row row-cards mb-3">
+  <div class="col-lg-8">
+    <form method="post" action="/hosts/file/{{$id}}/files/upload" enctype="multipart/form-data" class="card h-100" data-upload>
+      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+      <input type="hidden" name="path" value="{{.Dir}}">
+      <div class="card-body">
+        <label class="form-label" for="upload-files">{{icon "upload"}}<span class="ms-1">{{t "files.upload"}}</span></label>
+        <div class="input-group">
+          <input type="file" class="form-control" id="upload-files" name="files" multiple required>
+          <button type="submit" class="btn btn-primary">{{t "files.upload"}}</button>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
+          <label class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" name="extract" checked>
+            <span class="form-check-label">{{t "files.extract"}}</span>
+          </label>
+          <small class="text-secondary ms-auto">{{t "files.max_upload" .MaxUpload}}</small>
+        </div>
+        <div class="progress mt-3" data-upload-progress hidden>
+          <div class="progress-bar" style="width: 0%" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div>
+        </div>
+        <small class="form-hint" data-upload-status></small>
+      </div>
+    </form>
+  </div>
+  <div class="col-lg-4">
+    <form method="post" action="/hosts/file/{{$id}}/files/mkdir" class="card h-100">
+      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+      <input type="hidden" name="path" value="{{.Dir}}">
+      <div class="card-body">
+        <label class="form-label" for="new-folder">{{icon "folder-plus"}}<span class="ms-1">{{t "files.new_folder"}}</span></label>
+        <div class="input-group">
+          <input type="text" class="form-control" id="new-folder" name="name" placeholder="{{t "files.folder_name"}}" required autocomplete="off" spellcheck="false">
+          <button type="submit" class="btn">{{t "files.create"}}</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header flex-wrap gap-2">
+    <ol class="breadcrumb mb-0 font-monospace" aria-label="{{t "files.open"}}">
+      {{range .Crumbs}}
+      <li class="breadcrumb-item{{if .Last}} active{{end}}">
+        {{if .Last}}{{.Name}}{{else}}<a href="/hosts/file/{{$id}}/files?path={{.Path}}">{{.Name}}</a>{{end}}
+      </li>
+      {{end}}
+    </ol>
+    <a href="/hosts/file/{{$id}}/files/download?path={{.Dir}}" class="btn btn-sm ms-auto">{{icon "download"}}<span class="ms-1">{{t "files.download_zip"}}</span></a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead>
+        <tr>
+          <th>{{t "files.name"}}</th>
+          <th class="w-1 text-end">{{t "files.size"}}</th>
+          <th class="w-1">{{t "files.modified"}}</th>
+          <th class="w-1"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {{range .Entries}}
+        <tr>
+          <td class="text-break">
+            {{if .Dir}}
+            <a href="/hosts/file/{{$id}}/files?path={{.Path}}" class="d-inline-flex align-items-center gap-2">{{icon "folder"}}<span>{{.Name}}</span></a>
+            {{else}}
+            <a href="/hosts/file/{{$id}}/files/download?path={{.Path}}" class="d-inline-flex align-items-center gap-2 text-reset">{{icon "file-text"}}<span>{{.Name}}</span></a>
+            {{end}}
+          </td>
+          <td class="text-end text-secondary text-nowrap">{{.Size}}</td>
+          <td class="text-secondary text-nowrap">{{fmtTime .ModTime}}</td>
+          <td>
+            <div class="btn-list flex-nowrap">
+              <a href="/hosts/file/{{$id}}/files/download?path={{.Path}}" class="btn btn-icon btn-ghost-secondary" title="{{if .Dir}}{{t "files.download_zip"}}{{else}}{{t "files.download"}}{{end}}">{{icon "download"}}</a>
+              <form method="post" action="/hosts/file/{{$id}}/files/delete">
+                <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                <input type="hidden" name="path" value="{{.Path}}">
+                <button type="submit" class="btn btn-icon btn-ghost-danger" title="{{t "common.delete"}}" data-confirm="{{t "files.confirm_delete" .Name}}">{{icon "trash"}}</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {{else}}
+        <tr><td colspan="4" class="text-center text-secondary py-5">{{t "files.empty"}}</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}
+{{end}}
+{{end}}

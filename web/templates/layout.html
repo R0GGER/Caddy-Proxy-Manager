@@ -89,6 +89,9 @@
             <li class="nav-item {{if eq .Active "redirect"}}active{{end}}">
               <a class="nav-link" href="/hosts/redirect"><span class="nav-link-icon">{{icon "arrows-right"}}</span><span class="nav-link-title">{{t "nav.redirect_hosts"}}</span></a>
             </li>
+            <li class="nav-item {{if eq .Active "file"}}active{{end}}">
+              <a class="nav-link" href="/hosts/file"><span class="nav-link-icon">{{icon "folder"}}</span><span class="nav-link-title">{{t "nav.file_hosts"}}</span></a>
+            </li>
             <li class="nav-item dropdown {{if .OptionsActive}}active{{end}}">
               <a class="nav-link dropdown-toggle" href="#navbar-options" data-bs-toggle="dropdown" data-bs-auto-close="outside" role="button" aria-expanded="false">
                 <span class="nav-link-icon">{{icon "settings"}}</span><span class="nav-link-title">{{t "nav.options"}}</span>
@@ -198,8 +201,9 @@
   <p class="text-secondary small">{{th "hosttabs.headers_intro"}}</p>
   {{range .HeaderSets}}
   <label class="form-check form-switch mb-3">
-    <input class="form-check-input" type="checkbox" name="header_sets" value="{{.ID}}" {{if or .ApplyAll ($links.HasHeaderSet .ID)}}checked{{end}} {{if .ApplyAll}}disabled{{end}}>
-    <span class="form-check-label"><code>import {{.Name}}</code>{{if .ApplyAll}} <span class="tag tag-meta ms-1">{{t "hosttabs.always_active"}}</span>{{end}}</span>
+    {{if .ApplyAll}}<input type="hidden" name="header_sets_all" value="{{.ID}}">{{end}}
+    <input class="form-check-input" type="checkbox" name="header_sets" value="{{.ID}}" {{if $links.UsesHeaderSet .}}checked{{end}}>
+    <span class="form-check-label"><code>import {{.Name}}</code>{{if .ApplyAll}} <span class="tag tag-meta ms-1" title="{{t "hosttabs.apply_all_hint"}}">{{t "sets.all_hosts"}}</span>{{end}}</span>
     {{if .Description}}<span class="form-check-description">{{.Description}}</span>{{end}}
   </label>
   {{else}}
@@ -210,8 +214,9 @@
   <p class="text-secondary small">{{th "hosttabs.snippets_intro"}}</p>
   {{range .Snippets}}
   <label class="form-check form-switch mb-3">
-    <input class="form-check-input" type="checkbox" name="snippets" value="{{.ID}}" {{if or .ApplyAll ($links.HasSnippet .ID)}}checked{{end}} {{if .ApplyAll}}disabled{{end}}>
-    <span class="form-check-label"><code>import {{.Name}}</code>{{if .ApplyAll}} <span class="tag tag-meta ms-1">{{t "hosttabs.always_active"}}</span>{{end}}</span>
+    {{if .ApplyAll}}<input type="hidden" name="snippets_all" value="{{.ID}}">{{end}}
+    <input class="form-check-input" type="checkbox" name="snippets" value="{{.ID}}" {{if $links.UsesSnippet .}}checked{{end}}>
+    <span class="form-check-label"><code>import {{.Name}}</code>{{if .ApplyAll}} <span class="tag tag-meta ms-1" title="{{t "hosttabs.apply_all_hint"}}">{{t "sets.all_hosts"}}</span>{{end}}</span>
     {{if .Description}}<span class="form-check-description">{{.Description}}</span>{{end}}
   </label>
   {{else}}
@@ -223,14 +228,17 @@
   <p class="text-secondary small">{{th "hosttabs.plugins_intro"}}</p>
   {{range .Plugins}}
   <label class="form-check form-switch mb-3">
-    <input class="form-check-input" type="checkbox" name="plugins" value="{{.Key}}" {{if or .ApplyAll ($links.HasPlugin .Key)}}checked{{end}} {{if .ApplyAll}}disabled{{end}}>
-    <span class="form-check-label">{{.Name}}{{if .ApplyAll}} <span class="tag tag-meta ms-1">{{t "hosttabs.always_active"}}</span>{{end}}</span>
+    {{if .ApplyAll}}<input type="hidden" name="plugins_all" value="{{.Key}}">{{end}}
+    <input class="form-check-input" type="checkbox" name="plugins" value="{{.Key}}" {{if $links.UsesPlugin .Key .ApplyAll}}checked{{end}}>
+    <span class="form-check-label">{{.Name}}{{if .ApplyAll}} <span class="tag tag-meta ms-1" title="{{t "hosttabs.apply_all_hint"}}">{{t "sets.all_hosts"}}</span>{{end}}</span>
     <span class="form-check-description">{{tk "plugin." .Key ".description"}}</span>
   </label>
   {{end}}
 </div>
 {{end}}
 {{end}}
+
+{{define "host-tags"}}{{range .}}<span class="tag tag-{{.Kind}}" data-tag="{{.Kind}}"{{if .Always}} title="{{t "hosttabs.always_active"}}"{{end}}>{{.Name}}</span>{{end}}{{end}}
 
 {{define "host-filter"}}
 <div class="card-header flex-wrap gap-2">

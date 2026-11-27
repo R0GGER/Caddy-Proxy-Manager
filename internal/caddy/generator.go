@@ -17,6 +17,7 @@ type Input struct {
 	Snippets      []models.Set
 	ProxyHosts    []models.ProxyHost
 	RedirectHosts []models.RedirectHost
+	FileHosts     []models.FileHost
 	Plugins       map[string]models.Plugin
 }
 
@@ -37,6 +38,9 @@ func LoadInput(s *models.Store) (Input, error) {
 		return in, err
 	}
 	if in.RedirectHosts, err = s.ListRedirectHosts(); err != nil {
+		return in, err
+	}
+	if in.FileHosts, err = s.ListFileHosts(); err != nil {
 		return in, err
 	}
 	in.Plugins, err = s.ListPlugins()
@@ -179,15 +183,16 @@ func render(in Input) (*rendered, error) {
 		r.add("", reservedFile, "("+DefaultSiteSnippet+")", defaultSite)
 	}
 
-	setNames := map[int64]string{}
-	snippetNames := map[int64]string{}
-	var globalImports []string
+	headerSets := map[int64]models.Set{}
+	snippets := map[int64]models.Set{}
+	var globalHeaderSets, globalSnippets []models.Set
 	seen := map[string]bool{ErrorSnippet404: true, DisabledSnippet: true, DefaultSiteSnippet: true}
 	for _, group := range []struct {
-		sets  []models.Set
-		names map[int64]string
-		dir   string
-	}{{in.HeaderSets, setNames, dirHeaders}, {in.Snippets, snippetNames, dirSnippets}} {
+		sets   []models.Set
+		byID   map[int64]models.Set
+		global *[]models.Set
+		dir    string
+	}{{in.HeaderSets, headerSets, &globalHeaderSets, dirHeaders}, {in.Snippets, snippets, &globalSnippets, dirSnippets}} {
 		for _, st := range group.sets {
 			if strings.HasPrefix(st.Name, ReservedPrefix) {
 				return nil, i18n.Errorf("generator.reserved_name", strconv.Quote(st.Name), ReservedPrefix)
@@ -196,9 +201,9 @@ func render(in Input) (*rendered, error) {
 				return nil, i18n.Errorf("generator.name_conflict", strconv.Quote(st.Name))
 			}
 			seen[st.Name] = true
-			group.names[st.ID] = st.Name
+			group.byID[st.ID] = st
 			if st.ApplyAll {
-				globalImports = append(globalImports, st.Name)
+				*group.global = append(*group.global, st)
 			}
 			r.add(group.dir, st.Name, "("+st.Name+")", []string{unwrapBareBlock(strings.TrimSpace(st.Body))})
 		}
@@ -207,20 +212,25 @@ func render(in Input) (*rendered, error) {
 	imports := func(links models.HostLinks) []string {
 		out := []string{}
 		added := map[string]bool{}
-		add := func(name string) {
-			if name != "" && !added[name] {
-				added[name] = true
-				out = append(out, "import "+name)
+		add := func(st models.Set, ok bool) {
+			if ok && st.Name != "" && !added[st.Name] {
+				added[st.Name] = true
+				out = append(out, "import "+st.Name)
 			}
 		}
-		for _, n := range globalImports {
-			add(n)
+		for _, st := range globalHeaderSets {
+			add(st, links.UsesHeaderSet(st))
+		}
+		for _, st := range globalSnippets {
+			add(st, links.UsesSnippet(st))
 		}
 		for _, id := range links.HeaderSetIDs {
-			add(setNames[id])
+			st, ok := headerSets[id]
+			add(st, ok && links.UsesHeaderSet(st))
 		}
 		for _, id := range links.SnippetIDs {
-			add(snippetNames[id])
+			st, ok := snippets[id]
+			add(st, ok && links.UsesSnippet(st))
 		}
 		return out
 	}
@@ -229,7 +239,7 @@ func render(in Input) (*rendered, error) {
 		var out []string
 		for _, def := range Plugins {
 			p, ok := in.Plugins[def.Key]
-			if !ok || !p.Enabled || def.Site == nil || !(p.ApplyAll || links.HasPlugin(def.Key)) {
+			if !ok || !p.Enabled || def.Site == nil || !links.UsesPlugin(def.Key, p.ApplyAll) {
 				continue
 			}
 			out = append(out, def.Site(def, p, siteKey, domains)...)
@@ -246,6 +256,13 @@ func render(in Input) (*rendered, error) {
 		}
 	}
 	for _, h := range in.RedirectHosts {
+		if h.Enabled {
+			for _, d := range h.DomainList() {
+				taken[strings.ToLower(d)] = true
+			}
+		}
+	}
+	for _, h := range in.FileHosts {
 		if h.Enabled {
 			for _, d := range h.DomainList() {
 				taken[strings.ToLower(d)] = true
@@ -308,6 +325,24 @@ func render(in Input) (*rendered, error) {
 		body = append(body, sitePlugins(h.HostLinks, fmt.Sprintf("redirect_%d", h.ID), h.DomainList())...)
 		body = append(body, redirect(h))
 		r.add(dirSites, hostFileName("redirect", h.ID, h.DomainList()), addr, body)
+	}
+
+	for _, h := range in.FileHosts {
+		if !h.Enabled {
+			if err := disabledBlock("file", h.ID, h.DomainList(), h.Scheme); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		addr, err := siteAddress(h.DomainList(), h.Scheme)
+		if err != nil {
+			return nil, err
+		}
+		body := siteLog(in.Settings, FileLogger(h.ID))
+		body = append(body, imports(h.HostLinks)...)
+		body = append(body, sitePlugins(h.HostLinks, fmt.Sprintf("file_%d", h.ID), h.DomainList())...)
+		body = append(body, fileServer(in.Settings, h)...)
+		r.add(dirSites, hostFileName("file", h.ID, h.DomainList()), addr, body)
 	}
 
 	if defaultSite != nil {
@@ -421,6 +456,14 @@ func redirect(h models.RedirectHost) string {
 		target += "{uri}"
 	}
 	return "redir " + target + " " + strconv.Itoa(code)
+}
+
+func fileServer(s models.Settings, h models.FileHost) []string {
+	serve := "file_server"
+	if h.Browse {
+		serve += " browse"
+	}
+	return []string{"root * " + quoteArg(s.FilePath(h.Folder)), serve}
 }
 
 // writeBlock writes `header {` + indented entries + `}`; with an empty header

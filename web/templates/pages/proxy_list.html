@@ -15,7 +15,7 @@
       <thead>
         <tr>
           <th class="col-source">{{t "hosts.source"}}</th>
-          <th>{{t "hosts.destination"}}</th>
+          <th class="col-dest">{{t "hosts.destination"}}</th>
           <th class="col-links">{{t "hosts.col_links"}}</th>
           <th class="w-1 text-center">{{t "hosts.status"}}</th>
           <th class="w-1"></th>
@@ -36,12 +36,13 @@
             </div>
           </td>
           <td data-filter-text>
-            <a href="{{.DestinationURL}}" target="_blank" rel="noopener noreferrer" class="dest-link">{{.DestinationURL}}</a>          </td>
+            <div class="dest-line">
+              <a href="{{.DestinationURL}}" target="_blank" rel="noopener noreferrer" class="dest-link" title="{{.DestinationURL}}">{{.DestinationURL}}</a>
+            </div>
+          </td>
           <td>
             <div class="fit-line" data-fit>
-              {{range .HeaderSetIDs}}<span class="tag tag-header" data-tag="header">{{index $.D.HeaderNames .}}</span>{{end}}
-              {{range .SnippetIDs}}<span class="tag tag-snippet" data-tag="snippet">{{index $.D.SnippetNames .}}</span>{{end}}
-              {{range .Plugins}}<span class="tag tag-plugin" data-tag="plugin">{{.}}</span>{{end}}
+              {{template "host-tags" ($.D.Tags .HostLinks)}}
               {{if .ExtraConfig}}<span class="tag tag-meta">{{t "hosts.tag_advanced"}}</span>{{end}}
             </div>
           </td>

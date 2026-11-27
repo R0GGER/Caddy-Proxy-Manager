@@ -367,12 +367,17 @@ var Plugins = []PluginDef{
 			}
 			var hosts [][]string
 			for _, h := range in.ProxyHosts {
-				if h.Enabled && (p.ApplyAll || h.HasPlugin(def.Key)) {
+				if h.Enabled && h.UsesPlugin(def.Key, p.ApplyAll) {
 					hosts = append(hosts, h.DomainList())
 				}
 			}
 			for _, h := range in.RedirectHosts {
-				if h.Enabled && (p.ApplyAll || h.HasPlugin(def.Key)) {
+				if h.Enabled && h.UsesPlugin(def.Key, p.ApplyAll) {
+					hosts = append(hosts, h.DomainList())
+				}
+			}
+			for _, h := range in.FileHosts {
+				if h.Enabled && h.UsesPlugin(def.Key, p.ApplyAll) {
 					hosts = append(hosts, h.DomainList())
 				}
 			}

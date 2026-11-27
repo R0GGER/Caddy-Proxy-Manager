@@ -72,6 +72,17 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	user("POST /hosts/redirect/{id}/toggle", s.redirectToggle)
 	user("POST /hosts/redirect/{id}/delete", s.redirectDelete)
 
+	user("GET /hosts/file", s.fileList)
+	user("GET /hosts/file/{id}/form", s.fileForm)
+	user("POST /hosts/file/{id}", s.fileSave)
+	user("POST /hosts/file/{id}/toggle", s.fileToggle)
+	user("POST /hosts/file/{id}/delete", s.fileDelete)
+	user("GET /hosts/file/{id}/files", s.fileBrowser)
+	user("GET /hosts/file/{id}/files/download", s.fileDownload)
+	user("POST /hosts/file/{id}/files/upload", s.fileUpload)
+	user("POST /hosts/file/{id}/files/mkdir", s.fileMkdir)
+	user("POST /hosts/file/{id}/files/delete", s.fileRemove)
+
 	for _, k := range []setKind{headerKind, snippetKind} {
 		user("GET "+k.Path, s.setList(k))
 		user("GET "+k.Path+"/{id}", s.setEdit(k))

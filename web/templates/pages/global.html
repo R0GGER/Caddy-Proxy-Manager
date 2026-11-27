@@ -54,6 +54,11 @@
           <small class="form-hint">{{t "global.favicons_hint"}}</small>
         </div>
         <div class="mb-3">
+          <label class="form-label" for="file_server_root">{{t "global.file_root"}}</label>
+          <input type="text" class="form-control font-monospace" id="file_server_root" name="file_server_root" value="{{.Settings.FileServerRoot}}" placeholder="/file_server" spellcheck="false">
+          <small class="form-hint">{{th "global.file_root_hint"}}</small>
+        </div>
+        <div class="mb-3">
           <label class="form-label" for="cloudflare_api_token">{{t "global.cloudflare_token"}}</label>
           <input type="password" class="form-control" id="cloudflare_api_token" name="cloudflare_api_token" autocomplete="new-password"
                  placeholder="{{if .HasToken}}{{t "common.secret_set"}}{{else}}{{t "common.not_set"}}{{end}}">

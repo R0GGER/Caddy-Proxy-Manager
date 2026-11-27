@@ -369,8 +369,9 @@ code {
 .favicon.is-missing img { display: none; }
 /* One line of items; app.js hides what does not fit and adds a "+N" tag.
    width: 0 keeps the content from widening the table column. */
-.col-source { width: 32%; }
-.col-links { width: 30%; }
+.col-source { width: 28%; }
+.col-dest { width: 30%; }
+.col-links { width: 24%; }
 .fit-cell { flex: 1 1 auto; min-width: 0; }
 .fit-line {
   display: flex;
@@ -392,6 +393,22 @@ code {
 .fit-more { cursor: default; }
 .dest-link { color: var(--npm-ink); text-decoration: none; }
 .dest-link:hover { color: var(--npm-ink); text-decoration: underline; }
+/* Destination on one line: the link truncates, trailing tags stay visible. */
+.dest-line {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  width: 0;
+  min-width: 100%;
+  white-space: nowrap;
+}
+.dest-line > * { flex: 0 0 auto; margin: 0; }
+.dest-line > .dest-link {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .domain-links { gap: .75rem; }
 .domain-links a { font-weight: 500; text-decoration: none; }
 .domain-links a:hover { text-decoration: underline; }

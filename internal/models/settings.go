@@ -3,6 +3,7 @@ package models
 import (
 	"encoding/json"
 	"strconv"
+	"strings"
 )
 
 const (
@@ -27,7 +28,11 @@ const (
 	KeyConfigDir          = "config_dir"
 	KeyCaddyConfigDir     = "caddy_config_dir"
 	KeyFaviconsDisabled   = "favicons_disabled"
+	KeyFileServerRoot     = "file_server_root"
 )
+
+// DefaultFileServerRoot is the file server root when none is set.
+const DefaultFileServerRoot = "/file_server"
 
 // Values of Settings.ConfigMode.
 const (
@@ -65,9 +70,27 @@ type Settings struct {
 	CaddyConfigDir string
 	// FaviconsDisabled hides the favicons in the host lists and forms.
 	FaviconsDisabled bool
+	// FileServerRoot is the directory, as Caddy sees it, that holds the
+	// folders of the file server hosts.
+	FileServerRoot string
 }
 
 func (s Settings) FileMode() bool { return s.ConfigMode == ConfigModeFile }
+
+// FileRoot returns the file server root without trailing slash, so the
+// filesystem root "/" yields "".
+func (s Settings) FileRoot() string {
+	raw := strings.TrimSpace(s.FileServerRoot)
+	if raw == "" {
+		return DefaultFileServerRoot
+	}
+	return strings.TrimRight(strings.ReplaceAll(raw, `\`, "/"), "/")
+}
+
+// FilePath returns the directory a file server host serves, as Caddy sees it.
+func (s Settings) FilePath(folder string) string {
+	return s.FileRoot() + "/" + folder
+}
 
 // CaddyDir returns the config dir as Caddy sees it.
 func (s Settings) CaddyDir() string {
@@ -133,6 +156,7 @@ func (s *Store) GetSettings() (Settings, error) {
 		ConfigDir:      kv[KeyConfigDir],
 		CaddyConfigDir: kv[KeyCaddyConfigDir],
 		FaviconsDisabled: kv[KeyFaviconsDisabled] == "1",
+		FileServerRoot:   kv[KeyFileServerRoot],
 	}, rows.Err()
 }
 
@@ -169,6 +193,7 @@ func (s *Store) SaveGlobalSettings(st Settings) error {
 		KeyGlobalExtra:        st.GlobalExtra,
 		KeyLogAddress:         st.LogAddress,
 		KeyLogLevel:           st.LogLevel,
+		KeyFileServerRoot:     st.FileServerRoot,
 	} {
 		if err := s.SetSetting(k, v); err != nil {
 			return err

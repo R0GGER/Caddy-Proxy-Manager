@@ -126,6 +126,43 @@
     }
   }
 
+  // File uploads go through XMLHttpRequest for a progress bar; the server
+  // answers with X-Redirect back to the file list.
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form.matches('form[data-upload]')) return;
+    e.preventDefault();
+    const progress = form.querySelector('[data-upload-progress]');
+    const bar = progress?.querySelector('.progress-bar');
+    const status = form.querySelector('[data-upload-status]');
+    const btn = form.querySelector('[type="submit"]');
+    btn?.classList.add('btn-loading');
+    if (progress) progress.hidden = false;
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', form.action);
+    xhr.setRequestHeader('X-Requested-With', 'fetch');
+    xhr.setRequestHeader('X-CSRF-Token', csrf);
+    xhr.upload.addEventListener('progress', (ev) => {
+      if (!ev.lengthComputable) return;
+      const pct = Math.round((ev.loaded / ev.total) * 100);
+      if (bar) bar.style.width = pct + '%';
+      if (status) status.textContent = t('js.upload_progress', pct);
+    });
+    const done = (msg) => {
+      btn?.classList.remove('btn-loading');
+      if (progress) progress.hidden = true;
+      if (status) status.textContent = '';
+      alert(msg);
+    };
+    xhr.addEventListener('load', () => {
+      const to = xhr.getResponseHeader('X-Redirect');
+      if (to) window.location.href = to;
+      else done(t('js.save_failed', xhr.status));
+    });
+    xhr.addEventListener('error', () => done(t('js.save_failed', 'network')));
+    xhr.send(new FormData(form));
+  });
+
   // data-confirm-replace asks for confirmation when the form submits mode=replace.
   document.addEventListener('submit', (e) => {
     const form = e.target;
@@ -282,11 +319,31 @@
     box.hidden = next.length === 0;
   }
 
+  // The folder of a new file server host follows its first domain until the
+  // user types a folder of their own.
+  function syncFolderField(form) {
+    const folder = form.querySelector('#folder');
+    const input = form.querySelector('#domains');
+    if (!folder || !input) return;
+    if (folder.dataset.auto === '1') {
+      const first = input.value.split(/[\s,;]+/).map((d) => d.trim().toLowerCase()).find(Boolean) || '';
+      folder.value = first.replaceAll('*', 'wildcard').replaceAll(':', '_');
+    }
+    const path = form.querySelector('[data-folder-path]');
+    if (path) path.textContent = path.dataset.root + '/' + (folder.value.trim().replace(/^\/+|\/+$/g, '') || '…');
+  }
+
   document.addEventListener('input', (e) => {
     const form = e.target.closest('form');
     if (!form) return;
     if (e.target.matches('#domains')) {
       syncFaviconFields(form);
+      syncFolderField(form);
+      return;
+    }
+    if (e.target.matches('#folder')) {
+      e.target.dataset.auto = e.target.value.trim() === '' ? '1' : '0';
+      syncFolderField(form);
       return;
     }
     if (e.target.matches('input[name="favicon_url"]')) {

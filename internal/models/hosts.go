@@ -8,18 +8,47 @@ import (
 const (
 	HostProxy    = "proxy"
 	HostRedirect = "redirect"
+	HostFile     = "file"
 )
 
-// HostLinks holds the header sets, snippets and per-host plugins enabled for a host.
+// HostLinks holds the header sets, snippets and per-host plugins enabled for a
+// host, plus the apply-to-all ones that are switched off for it.
 type HostLinks struct {
 	HeaderSetIDs []int64
 	SnippetIDs   []int64
 	Plugins      []string
+
+	ExcludedHeaderSetIDs []int64
+	ExcludedSnippetIDs   []int64
+	ExcludedPlugins      []string
 }
 
 func (l HostLinks) HasHeaderSet(id int64) bool { return slices.Contains(l.HeaderSetIDs, id) }
 func (l HostLinks) HasSnippet(id int64) bool   { return slices.Contains(l.SnippetIDs, id) }
 func (l HostLinks) HasPlugin(key string) bool  { return slices.Contains(l.Plugins, key) }
+
+// UsesHeaderSet reports whether the header set is active on the host: an
+// apply-to-all set unless excluded, any other set when linked.
+func (l HostLinks) UsesHeaderSet(st Set) bool {
+	if st.ApplyAll {
+		return !slices.Contains(l.ExcludedHeaderSetIDs, st.ID)
+	}
+	return l.HasHeaderSet(st.ID)
+}
+
+func (l HostLinks) UsesSnippet(st Set) bool {
+	if st.ApplyAll {
+		return !slices.Contains(l.ExcludedSnippetIDs, st.ID)
+	}
+	return l.HasSnippet(st.ID)
+}
+
+func (l HostLinks) UsesPlugin(key string, applyAll bool) bool {
+	if applyAll {
+		return !slices.Contains(l.ExcludedPlugins, key)
+	}
+	return l.HasPlugin(key)
+}
 
 type ProxyHost struct {
 	ID             int64
@@ -79,6 +108,21 @@ func (h RedirectHost) TargetLabel() string {
 	}
 	return h.TargetURL()
 }
+
+type FileHost struct {
+	ID      int64
+	Domains string
+	Scheme  string // auto, http, https
+	// Folder is the directory below the file server root that is served.
+	Folder    string
+	Browse    bool
+	Enabled   bool
+	CreatedAt int64
+	UpdatedAt int64
+	HostLinks
+}
+
+func (h FileHost) DomainList() []string { return SplitList(h.Domains) }
 
 // ---- proxy hosts ----
 
@@ -238,6 +282,85 @@ func (s *Store) DeleteRedirectHost(id int64) error {
 	return s.deleteLinks(HostRedirect, id)
 }
 
+// ---- file hosts ----
+
+const fileCols = `id, domains, scheme, folder, browse, enabled, created_at, updated_at`
+
+func scanFile(row interface{ Scan(...any) error }) (FileHost, error) {
+	var h FileHost
+	err := row.Scan(&h.ID, &h.Domains, &h.Scheme, &h.Folder, &h.Browse, &h.Enabled, &h.CreatedAt, &h.UpdatedAt)
+	return h, err
+}
+
+func (s *Store) ListFileHosts() ([]FileHost, error) {
+	rows, err := s.q.Query(`SELECT ` + fileCols + ` FROM file_hosts ORDER BY domains`)
+	if err != nil {
+		return nil, err
+	}
+	var out []FileHost
+	for rows.Next() {
+		h, err := scanFile(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if out[i].HostLinks, err = s.loadLinks(HostFile, out[i].ID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) GetFileHost(id int64) (FileHost, error) {
+	h, err := scanFile(s.q.QueryRow(`SELECT `+fileCols+` FROM file_hosts WHERE id = ?`, id))
+	if err != nil {
+		return h, notFound(err)
+	}
+	h.HostLinks, err = s.loadLinks(HostFile, id)
+	return h, err
+}
+
+func (s *Store) SaveFileHost(h *FileHost) error {
+	h.UpdatedAt = now()
+	if h.ID == 0 {
+		h.CreatedAt = h.UpdatedAt
+		res, err := s.q.Exec(`INSERT INTO file_hosts (domains, scheme, folder, browse, enabled, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			h.Domains, h.Scheme, h.Folder, boolInt(h.Browse), boolInt(h.Enabled), h.CreatedAt, h.UpdatedAt)
+		if err != nil {
+			return err
+		}
+		if h.ID, err = res.LastInsertId(); err != nil {
+			return err
+		}
+	} else {
+		if _, err := s.q.Exec(`UPDATE file_hosts SET domains = ?, scheme = ?, folder = ?, browse = ?, enabled = ?, updated_at = ? WHERE id = ?`,
+			h.Domains, h.Scheme, h.Folder, boolInt(h.Browse), boolInt(h.Enabled), h.UpdatedAt, h.ID); err != nil {
+			return err
+		}
+	}
+	return s.saveLinks(HostFile, h.ID, h.HostLinks)
+}
+
+func (s *Store) SetFileHostEnabled(id int64, enabled bool) error {
+	_, err := s.q.Exec(`UPDATE file_hosts SET enabled = ?, updated_at = ? WHERE id = ?`, boolInt(enabled), now(), id)
+	return err
+}
+
+func (s *Store) DeleteFileHost(id int64) error {
+	if _, err := s.q.Exec(`DELETE FROM file_hosts WHERE id = ?`, id); err != nil {
+		return err
+	}
+	return s.deleteLinks(HostFile, id)
+}
+
 // ---- links ----
 
 func (s *Store) loadLinks(hostType string, id int64) (HostLinks, error) {
@@ -249,19 +372,34 @@ func (s *Store) loadLinks(hostType string, id int64) (HostLinks, error) {
 	if l.SnippetIDs, err = s.queryIDs(`SELECT set_id FROM host_snippets WHERE host_type = ? AND host_id = ?`, hostType, id); err != nil {
 		return l, err
 	}
-	rows, err := s.q.Query(`SELECT plugin_key FROM host_plugins WHERE host_type = ? AND host_id = ? ORDER BY plugin_key`, hostType, id)
-	if err != nil {
+	if l.Plugins, err = s.queryKeys(`SELECT plugin_key FROM host_plugins WHERE host_type = ? AND host_id = ? ORDER BY plugin_key`, hostType, id); err != nil {
 		return l, err
 	}
+	if l.ExcludedHeaderSetIDs, err = s.queryIDs(`SELECT set_id FROM host_header_set_exclusions WHERE host_type = ? AND host_id = ?`, hostType, id); err != nil {
+		return l, err
+	}
+	if l.ExcludedSnippetIDs, err = s.queryIDs(`SELECT set_id FROM host_snippet_exclusions WHERE host_type = ? AND host_id = ?`, hostType, id); err != nil {
+		return l, err
+	}
+	l.ExcludedPlugins, err = s.queryKeys(`SELECT plugin_key FROM host_plugin_exclusions WHERE host_type = ? AND host_id = ? ORDER BY plugin_key`, hostType, id)
+	return l, err
+}
+
+func (s *Store) queryKeys(query string, args ...any) ([]string, error) {
+	rows, err := s.q.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
+	var keys []string
 	for rows.Next() {
 		var k string
 		if err := rows.Scan(&k); err != nil {
-			return l, err
+			return nil, err
 		}
-		l.Plugins = append(l.Plugins, k)
+		keys = append(keys, k)
 	}
-	return l, rows.Err()
+	return keys, rows.Err()
 }
 
 func (s *Store) queryIDs(query string, args ...any) ([]int64, error) {
@@ -300,11 +438,27 @@ func (s *Store) saveLinks(hostType string, id int64, l HostLinks) error {
 			return err
 		}
 	}
+	for _, sid := range l.ExcludedHeaderSetIDs {
+		if _, err := s.q.Exec(`INSERT OR IGNORE INTO host_header_set_exclusions (host_type, host_id, set_id) VALUES (?, ?, ?)`, hostType, id, sid); err != nil {
+			return err
+		}
+	}
+	for _, sid := range l.ExcludedSnippetIDs {
+		if _, err := s.q.Exec(`INSERT OR IGNORE INTO host_snippet_exclusions (host_type, host_id, set_id) VALUES (?, ?, ?)`, hostType, id, sid); err != nil {
+			return err
+		}
+	}
+	for _, k := range l.ExcludedPlugins {
+		if _, err := s.q.Exec(`INSERT OR IGNORE INTO host_plugin_exclusions (host_type, host_id, plugin_key) VALUES (?, ?, ?)`, hostType, id, k); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
 func (s *Store) deleteLinks(hostType string, id int64) error {
-	for _, table := range []string{"host_header_sets", "host_snippets", "host_plugins"} {
+	for _, table := range []string{"host_header_sets", "host_snippets", "host_plugins",
+		"host_header_set_exclusions", "host_snippet_exclusions", "host_plugin_exclusions"} {
 		if _, err := s.q.Exec(`DELETE FROM `+table+` WHERE host_type = ? AND host_id = ?`, hostType, id); err != nil {
 			return err
 		}

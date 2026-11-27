@@ -7,6 +7,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -135,8 +136,8 @@ func TestEndToEnd(t *testing.T) {
 	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme123"}, "password_confirm": {"changeme123"}}, http.StatusSeeOther)
 
 	c.get("/", http.StatusSeeOther)
-	for _, p := range []string{"/hosts/proxy", "/hosts/redirect", "/headers", "/headers/new", "/snippets", "/snippets/1",
-		"/global", "/plugins", "/logs", "/users", "/hosts/proxy/new/form", "/hosts/redirect/new/form", "/users/new/form", "/users/1/form"} {
+	for _, p := range []string{"/hosts/proxy", "/hosts/redirect", "/hosts/file", "/headers", "/headers/new", "/snippets", "/snippets/1",
+		"/global", "/plugins", "/logs", "/users", "/hosts/proxy/new/form", "/hosts/redirect/new/form", "/hosts/file/new/form", "/users/new/form", "/users/1/form"} {
 		c.get(p, http.StatusOK)
 	}
 
@@ -153,8 +154,9 @@ func TestEndToEnd(t *testing.T) {
 	if !plugins["crowdsec"].ApplyAll {
 		t.Fatalf("apply_all not saved: %+v", plugins["crowdsec"])
 	}
-	if body := c.get("/hosts/proxy/new/form", http.StatusOK); !regexp.MustCompile(`name="plugins" value="crowdsec"[^>]*disabled`).MatchString(body) {
-		t.Fatalf("host form should show ApplyAll plugin disabled: %s", body)
+	if body := c.get("/hosts/proxy/new/form", http.StatusOK); !strings.Contains(body, `name="plugins_all" value="crowdsec"`) ||
+		!regexp.MustCompile(`name="plugins" value="crowdsec"\s+checked`).MatchString(body) {
+		t.Fatalf("host form should show ApplyAll plugin switched on and switchable: %s", body)
 	}
 
 	logStore.Add([]byte(`{"level":"warn","ts":1795562122.5,"logger":"tls","msg":"renewal failed"}`))
@@ -188,12 +190,38 @@ func TestEndToEnd(t *testing.T) {
 	if !strings.Contains(list, "old.example.com") || !strings.Contains(list, "sec_headers") {
 		t.Fatal("redirect not listed")
 	}
+	if !regexp.MustCompile(`data-tag="plugin" title="[^"]+">crowdsec<`).MatchString(list) {
+		t.Fatal("always-active plugin not shown on the host row")
+	}
 	c.get("/hosts/redirect/1/form", http.StatusOK)
 	c.get("/global/history/1", http.StatusOK)
 
 	c.post("/hosts/redirect/1/toggle", url.Values{}, http.StatusSeeOther)
 	if strings.Contains(fc.loaded, "new.example.com") || !strings.Contains(fc.loaded, "old.example.com {\n\timport cpm_disabled\n}") {
 		t.Fatalf("disabled host not rendered as 503 page:\n%s", fc.loaded)
+	}
+
+	// File server hosts: the folder defaults to the first domain and is created
+	// when the root is reachable from CPM.
+	fileRoot := t.TempDir()
+	store.SetSetting(models.KeyFileServerRoot, fileRoot)
+	c.post("/hosts/file/new", url.Values{"domains": {"files.example.com"}, "folder": {"../etc"}}, http.StatusUnprocessableEntity)
+	c.post("/hosts/file/new", url.Values{
+		"domains": {"files.example.com"}, "scheme": {"auto"}, "browse": {"on"}, "enabled": {"on"},
+	}, http.StatusNoContent)
+	if want := "root * " + filepath.ToSlash(fileRoot) + "/files.example.com\n\tfile_server browse"; !strings.Contains(fc.loaded, want) {
+		t.Fatalf("file server block missing %q:\n%s", want, fc.loaded)
+	}
+	if info, err := os.Stat(filepath.Join(fileRoot, "files.example.com")); err != nil || !info.IsDir() {
+		t.Fatalf("folder not created: %v", err)
+	}
+	if list := c.get("/hosts/file", http.StatusOK); !strings.Contains(list, "files.example.com") {
+		t.Fatal("file host not listed")
+	}
+	c.get("/hosts/file/1/form", http.StatusOK)
+	c.post("/hosts/file/1/delete", url.Values{}, http.StatusSeeOther)
+	if strings.Contains(fc.loaded, "file_server") {
+		t.Fatalf("deleted file host still rendered:\n%s", fc.loaded)
 	}
 
 	// Error pages: custom HTML is loaded, invalid HTML is rejected, reset restores the default.

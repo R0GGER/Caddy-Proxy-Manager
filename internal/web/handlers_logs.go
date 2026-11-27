@@ -22,6 +22,7 @@ type logsData struct {
 	System    logSource
 	Proxies   []logSource
 	Redirects []logSource
+	Files     []logSource
 	Levels    []string
 	Limits    []int
 }
@@ -59,6 +60,14 @@ func (s *Server) logsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, h := range redirects {
 		d.Redirects = append(d.Redirects, logSource{"redirect_" + strconv.FormatInt(h.ID, 10), strings.Join(h.DomainList(), ", ")})
+	}
+	files, err := s.store.ListFileHosts()
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	for _, h := range files {
+		d.Files = append(d.Files, logSource{"file_" + strconv.FormatInt(h.ID, 10), strings.Join(h.DomainList(), ", ")})
 	}
 	s.page(w, r, http.StatusOK, "logs", s.T(r, "nav.logs"), "logs", d)
 }

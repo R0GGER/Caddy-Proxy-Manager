@@ -76,6 +76,35 @@ func TestGenerateHosts(t *testing.T) {
 	golden(t, "hosts", got)
 }
 
+func TestGenerateFileHosts(t *testing.T) {
+	in := baseInput()
+	in.FileHosts = []models.FileHost{
+		{ID: 1, Domains: "files.example.com", Scheme: "auto", Folder: "files.example.com", Browse: true, Enabled: true,
+			HostLinks: models.HostLinks{HeaderSetIDs: []int64{2}}},
+		{ID: 2, Domains: "static.example.com", Scheme: "https", Folder: "site", Enabled: true},
+		{ID: 3, Domains: "off.example.com", Scheme: "auto", Folder: "off", Browse: true, Enabled: false},
+	}
+	got, err := Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"files.example.com {\n\timport logging\n\timport cors\n\troot * /file_server/files.example.com\n\tfile_server browse\n}\n",
+		"https://static.example.com {\n\timport logging\n\troot * /file_server/site\n\tfile_server\n}\n",
+		"off.example.com {\n\timport " + DisabledSnippet + "\n}\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing block:\n%s\n--- got ---\n%s", want, got)
+		}
+	}
+
+	in.Settings.FileServerRoot = `D:\Web Files\`
+	got, _ = Generate(in)
+	if !strings.Contains(got, "\troot * \"D:/Web Files/site\"\n") {
+		t.Errorf("custom root not used or not quoted:\n%s", got)
+	}
+}
+
 func TestGeneratePlugins(t *testing.T) {
 	in := baseInput()
 	in.Settings.CloudflareAPIToken = "cf-token"
@@ -130,6 +159,37 @@ func TestGeneratePluginApplyAll(t *testing.T) {
 	}
 	if strings.Count(got, "\tcrowdsec\n") < 2 {
 		t.Errorf("ApplyAll should put crowdsec on every host:\n%s", got)
+	}
+
+	in.RedirectHosts[0].ExcludedPlugins = []string{"crowdsec"}
+	got, err = Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(got, "\tcrowdsec\n") != 1 {
+		t.Errorf("excluded host should not get crowdsec:\n%s", got)
+	}
+}
+
+func TestGenerateApplyAllExclusion(t *testing.T) {
+	in := baseInput()
+	in.HeaderSets[0].ApplyAll = true
+	in.ProxyHosts = []models.ProxyHost{
+		{ID: 1, Domains: "a.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "app:80", Enabled: true},
+		{ID: 2, Domains: "b.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "app:80", Enabled: true,
+			HostLinks: models.HostLinks{HeaderSetIDs: []int64{1}, ExcludedHeaderSetIDs: []int64{1}, ExcludedSnippetIDs: []int64{2}}},
+	}
+	got, err := Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"a.example.com {\n\timport sec_headers\n\timport logging\n\treverse_proxy app:80\n}\n",
+		"b.example.com {\n\treverse_proxy app:80\n}\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing block:\n%s\n--- got ---\n%s", want, got)
+		}
 	}
 }
 

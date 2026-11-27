@@ -16,6 +16,7 @@ const (
 
 func ProxyLogger(id int64) string    { return fmt.Sprintf("%sproxy_%d", ReservedPrefix, id) }
 func RedirectLogger(id int64) string { return fmt.Sprintf("%sredirect_%d", ReservedPrefix, id) }
+func FileLogger(id int64) string     { return fmt.Sprintf("%sfile_%d", ReservedPrefix, id) }
 
 func logLevel(s models.Settings) string {
 	switch l := strings.ToUpper(strings.TrimSpace(s.LogLevel)); l {

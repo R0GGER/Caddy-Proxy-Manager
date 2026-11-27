@@ -24,6 +24,9 @@ func hostsInput() Input {
 	in.RedirectHosts = []models.RedirectHost{
 		{ID: 1, Domains: "old.example.com", Scheme: "auto", ForwardScheme: "https", Target: "new.example.com", StatusCode: 301, Enabled: true},
 	}
+	in.FileHosts = []models.FileHost{
+		{ID: 1, Domains: "files.example.com", Scheme: "auto", Folder: "files.example.com", Browse: true, Enabled: true},
+	}
 	in.Settings.DefaultSite = models.DefaultSite{Mode: "404", HTTPS: true}
 	return in
 }
@@ -55,6 +58,7 @@ func TestGenerateFiles(t *testing.T) {
 		"cpm/sites/proxy-0004-disabled.example.com.caddy",
 		"cpm/sites/proxy-0012-wildcard.wild.example.com.caddy",
 		"cpm/sites/redirect-0001-old.example.com.caddy",
+		"cpm/sites/file-0001-files.example.com.caddy",
 		"cpm/sites/zz-default.caddy",
 	}
 	if strings.Join(paths, "\n") != strings.Join(want, "\n") {

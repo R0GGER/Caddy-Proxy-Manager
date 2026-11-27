@@ -33,7 +33,7 @@ Without Compose:
 ```bash
 docker run -d --name cpm --restart unless-stopped \
   -p 80:80 -p 443:443 -p 443:443/udp -p 8080:8080 \
-  -v cpm_data:/data -v caddy_config:/config -v caddy_etc:/etc/caddy \
+  -v cpm_data:/data -v caddy_config:/config -v caddy_etc:/etc/caddy -v file_server:/file_server \
   ghcr.io/r0gger/cpm:latest
 ```
 
@@ -120,12 +120,28 @@ CPM_DATA_DIR=./data CPM_CADDY_ADMIN_URL=http://localhost:2019 ./cpm
 ## Features
 
 - **Proxy / redirect hosts** — domains, TLS scheme, upstreams, headers, snippets, per-host plugins
+- **File servers** — serve static files and directory listings per domain (see below)
 - **Headers & snippets** — named reusable sets; apply to all hosts or per host
 - **Error pages** — custom 404/503 HTML; catch-all for unknown hosts
 - **Caddyfile import** — paste an existing Caddyfile (merge or replace)
 - **Plugins** — DNS providers, Dynamic DNS, CrowdSec, rate limit, GeoIP, cache, Defender, and more (must be in your Caddy build)
 - **Logs** — system and per-host access logs over TCP (`9514`); never expose that port publicly
 - **Users** — admin-managed accounts
+
+### File servers
+
+A file server host serves one folder below the file server root (default `/file_server`, changeable on **Settings**). The folder defaults to the first domain:
+
+```
+files.example.com {
+	root * /file_server/files.example.com
+	file_server browse
+}
+```
+
+The all-in-one Compose file mounts the `file_server` volume on `/file_server` (or bind `./file_server`). Put your files in `<root>/<folder>`. CPM creates the folder when you save the host, as long as it can reach the root itself. With `cpm-app`, the root is the path as Caddy on the host sees it, so mount it into CPM as well if you want CPM to create the folders. **Directory listing** (`browse`) can be switched off per host.
+
+**Files** (in the host menu, or click the folder path) manages the files from the browser. You can browse folders, upload files (up to 2 GB per upload, with an option to extract `.zip` files in place), download a file or a whole folder as a zip, create folders and delete files or folders. This also works with named volumes. CPM must be able to reach the root itself, which is always the case in the all-in-one image. Without the UI, `docker cp ./site/. cpm:/file_server/example.com/` does the same.
 
 The all-in-one image `ghcr.io/r0gger/cpm:latest` ships with all supported plugins built in. To change the set, override `CADDY_PLUGINS` in Compose `build.args` (space-separated modules, empty = official Caddy without plugins) and rebuild. Or base on your own image with `CADDY_IMAGE`.
 

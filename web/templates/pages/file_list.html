@@ -1,0 +1,75 @@
+{{define "actions"}}
+<a href="#" class="btn btn-primary" data-modal-url="/hosts/file/new/form">{{icon "plus"}}<span class="ms-1">{{t "file.add"}}</span></a>
+{{end}}
+
+{{define "content"}}
+<div class="card" data-host-filter>
+  {{if .D.FileHosts}}{{template "host-filter"}}{{end}}
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead>
+        <tr>
+          <th class="col-source">{{t "hosts.source"}}</th>
+          <th class="col-dest">{{t "file.folder"}}</th>
+          <th class="col-links">{{t "hosts.col_links"}}</th>
+          <th class="w-1 text-center">{{t "hosts.status"}}</th>
+          <th class="w-1"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {{range .D.FileHosts}}
+        <tr data-filter-row>
+          <td class="domain-list" data-filter-text>
+            {{$proto := "https"}}{{if eq .Scheme "http"}}{{$proto = "http"}}{{end}}
+            {{$domains := split .Domains}}
+            <div class="d-flex align-items-center gap-2">
+              {{if $.D.ShowFavicons}}{{with $domains}}{{$first := index . 0}}<span class="favicon">{{icon "world"}}<img src="{{faviconSrc $first (index $.D.Favicons $first)}}" alt="" loading="lazy" width="16" height="16"></span>{{end}}{{end}}
+              <div class="fit-cell">
+                <div class="fit-line domain-links" data-fit>{{range $domains}}<a href="{{$proto}}://{{.}}" target="_blank" rel="noopener noreferrer">{{.}}</a>{{end}}</div>
+                {{if ne .Scheme "auto"}}<div class="small text-secondary">scheme: {{.Scheme}}</div>{{end}}
+              </div>
+            </div>
+          </td>
+          <td data-filter-text>
+            <div class="dest-line">
+              <a href="/hosts/file/{{.ID}}/files" title="{{t "files.open"}}: {{$.D.Settings.FilePath .Folder}}" class="dest-link">{{$.D.Settings.FilePath .Folder}}</a>
+              {{if .Browse}}<span class="tag tag-meta" title="{{t "file.browse"}}">browse</span>{{end}}
+            </div>
+          </td>
+          <td>
+            <div class="fit-line" data-fit>
+              {{template "host-tags" ($.D.Tags .HostLinks)}}
+            </div>
+          </td>
+          <td class="text-center">{{template "status-badge" .Enabled}}</td>
+          <td>
+            <div class="dropdown">
+              <button type="button" class="btn btn-icon btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{t "common.actions"}}">{{icon "dots-vertical"}}</button>
+              <div class="dropdown-menu dropdown-menu-end">
+                <a href="/hosts/file/{{.ID}}/files" class="dropdown-item">{{icon "folder"}}<span class="ms-2">{{t "files.open"}}</span></a>
+                <a href="#" class="dropdown-item" data-modal-url="/hosts/file/{{.ID}}/form">{{icon "pencil"}}<span class="ms-2">{{t "common.edit"}}</span></a>
+                <form method="post" action="/hosts/file/{{.ID}}/toggle">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  <button type="submit" class="dropdown-item {{if .Enabled}}text-warning{{else}}text-success{{end}}">{{icon "power"}}<span class="ms-2">{{if .Enabled}}{{t "common.disable"}}{{else}}{{t "common.enable"}}{{end}}</span></button>
+                </form>
+                <div class="dropdown-divider"></div>
+                <form method="post" action="/hosts/file/{{.ID}}/delete">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  <button type="submit" class="dropdown-item text-danger" data-confirm="{{t "file.confirm_delete" .Domains}}">{{icon "trash"}}<span class="ms-2">{{t "common.delete"}}</span></button>
+                </form>
+              </div>
+            </div>
+          </td>
+        </tr>
+      {{else}}
+        <tr><td colspan="5" class="text-center text-secondary py-5">
+          {{t "file.empty"}}<br>
+          <a href="#" class="btn btn-primary mt-3" data-modal-url="/hosts/file/new/form">{{icon "plus"}}<span class="ms-1">{{t "file.add"}}</span></a>
+        </td></tr>
+      {{end}}
+        <tr data-filter-empty hidden><td colspan="5" class="text-center text-secondary py-5">{{t "file.none_found"}}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}
