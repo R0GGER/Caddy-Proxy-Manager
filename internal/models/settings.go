@@ -9,6 +9,7 @@ const (
 	KeyCaddyAdminURL      = "caddy_admin_url"
 	KeyAdminListen        = "admin_listen"
 	KeyACMEEmail          = "acme_email"
+	KeyDryRun             = "dry_run"
 	KeyCloudflareAPIToken = "cloudflare_api_token"
 	KeyGlobalExtra        = "global_extra"
 	KeyErrorPage404       = "error_page_404"
@@ -40,6 +41,9 @@ type Settings struct {
 	CaddyAdminURL      string
 	AdminListen        string
 	ACMEEmail          string
+	// DryRun signs all certificates with Caddy's local CA instead of
+	// requesting them from an ACME CA, for testing without rate limits.
+	DryRun             bool
 	CloudflareAPIToken string
 	GlobalExtra        string
 	// LogAddress is the host:port Caddy sends its logs to; empty disables logging.
@@ -106,6 +110,7 @@ func (s *Store) GetSettings() (Settings, error) {
 		CaddyAdminURL:      kv[KeyCaddyAdminURL],
 		AdminListen:        kv[KeyAdminListen],
 		ACMEEmail:          kv[KeyACMEEmail],
+		DryRun:             kv[KeyDryRun] == "1",
 		CloudflareAPIToken: kv[KeyCloudflareAPIToken],
 		GlobalExtra:        kv[KeyGlobalExtra],
 		LogAddress:         kv[KeyLogAddress],
@@ -143,10 +148,15 @@ func (s *Store) SaveStorage(mode, dir, caddyDir string) error {
 
 // SaveGlobalSettings stores the user editable settings.
 func (s *Store) SaveGlobalSettings(st Settings) error {
+	dryRun := ""
+	if st.DryRun {
+		dryRun = "1"
+	}
 	for k, v := range map[string]string{
 		KeyCaddyAdminURL:      st.CaddyAdminURL,
 		KeyAdminListen:        st.AdminListen,
 		KeyACMEEmail:          st.ACMEEmail,
+		KeyDryRun:             dryRun,
 		KeyCloudflareAPIToken: st.CloudflareAPIToken,
 		KeyGlobalExtra:        st.GlobalExtra,
 		KeyLogAddress:         st.LogAddress,

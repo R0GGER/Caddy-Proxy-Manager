@@ -331,6 +331,9 @@ func globalOptions(in Input) ([]string, error) {
 	if v := strings.TrimSpace(s.ACMEEmail); v != "" {
 		lines = append(lines, "email "+v)
 	}
+	if s.DryRun {
+		lines = append(lines, "local_certs")
+	}
 	lines = append(lines, systemLog(s)...)
 	var dnsPlugin string
 	for _, def := range Plugins {
@@ -347,7 +350,9 @@ func globalOptions(in Input) ([]string, error) {
 			if err != nil {
 				return nil, i18n.Errorf("generator.plugin_error", def.Name, err)
 			}
-			lines = append(lines, "acme_dns "+args)
+			if !s.DryRun {
+				lines = append(lines, "acme_dns "+args)
+			}
 		}
 		if def.Global != nil {
 			pl, err := def.Global(def, p, in)

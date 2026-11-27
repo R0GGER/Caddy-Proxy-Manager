@@ -17,7 +17,7 @@
           <th>{{t "hosts.source"}}</th>
           <th>{{t "hosts.destination"}}</th>
           <th>{{t "hosts.col_links"}}</th>
-          <th class="text-end">{{t "hosts.status"}}</th>
+          <th class="w-1 text-center">{{t "hosts.status"}}</th>
           <th class="w-1"></th>
         </tr>
       </thead>
@@ -39,7 +39,7 @@
             {{range .Plugins}}<span class="tag tag-plugin" data-tag="plugin">{{.}}</span>{{end}}
             {{if .ExtraConfig}}<span class="tag tag-meta">{{t "hosts.tag_advanced"}}</span>{{end}}
           </td>
-          <td class="text-end">{{template "status-badge" .Enabled}}</td>
+          <td class="text-center">{{template "status-badge" .Enabled}}</td>
           <td>
             <div class="dropdown">
               <button type="button" class="btn btn-icon btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{t "common.actions"}}">{{icon "dots-vertical"}}</button>

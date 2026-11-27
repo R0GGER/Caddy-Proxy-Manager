@@ -394,8 +394,58 @@
     apply();
   }
 
+  // data-paginate="N" shows N [data-page-item] children per page with a pager below.
+  function initPaginate(list) {
+    const size = parseInt(list.dataset.paginate, 10) || 10;
+    const items = Array.from(list.querySelectorAll('[data-page-item]'));
+    const pages = Math.ceil(items.length / size);
+    if (pages <= 1) return;
+
+    const footer = document.createElement('div');
+    footer.className = 'card-footer d-flex align-items-center';
+    const info = document.createElement('p');
+    info.className = 'm-0 text-secondary small';
+    const nav = document.createElement('ul');
+    nav.className = 'pagination m-0 ms-auto';
+    footer.append(info, nav);
+    list.after(footer);
+
+    const pageItem = (label, page, { active = false, disabled = false, aria } = {}) => {
+      const li = document.createElement('li');
+      li.className = 'page-item' + (active ? ' active' : '') + (disabled ? ' disabled' : '');
+      const a = document.createElement('a');
+      a.className = 'page-link';
+      a.href = '#';
+      a.textContent = label;
+      if (aria) a.setAttribute('aria-label', aria);
+      if (active) a.setAttribute('aria-current', 'page');
+      if (!disabled && !active) a.addEventListener('click', (e) => { e.preventDefault(); show(page); });
+      li.appendChild(a);
+      return li;
+    };
+
+    function show(page) {
+      const start = (page - 1) * size;
+      items.forEach((el, i) => { el.hidden = i < start || i >= start + size; });
+      info.textContent = t('js.pager.info', start + 1, Math.min(start + size, items.length), items.length);
+      const links = [pageItem('‹', page - 1, { disabled: page === 1, aria: t('js.pager.prev') })];
+      for (let p = 1; p <= pages; p++) {
+        if (p === 1 || p === pages || Math.abs(p - page) <= 1) {
+          links.push(pageItem(String(p), p, { active: p === page }));
+        } else if (Math.abs(p - page) === 2) {
+          links.push(pageItem('…', p, { disabled: true }));
+        }
+      }
+      links.push(pageItem('›', page + 1, { disabled: page === pages, aria: t('js.pager.next') }));
+      nav.replaceChildren(...links);
+    }
+
+    show(1);
+  }
+
   initEditors(document);
   syncShowWhen();
+  document.querySelectorAll('[data-paginate]').forEach(initPaginate);
   initLogs(document.querySelector('[data-logs]'));
   initHostFilter(document.querySelector('[data-host-filter]'));
 })();

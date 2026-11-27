@@ -58,6 +58,8 @@ type ParsedGlobal struct {
 	HasAdmin    bool
 	HasEmail    bool
 	HasExtra    bool
+	// DryRun is set by a bare local_certs option.
+	DryRun bool
 }
 
 // ImportStats summarizes what was written during ApplyImport.
@@ -524,6 +526,12 @@ func parseGlobalBlock(body string) (ParsedGlobal, error) {
 			}
 			g.ACMEEmail = toks[1]
 			g.HasEmail = true
+		case "local_certs":
+			if len(toks) > 1 {
+				extra = append(extra, strings.TrimSpace(d))
+				continue
+			}
+			g.DryRun = true
 		case "log":
 			if len(toks) > 1 && strings.HasPrefix(toks[1], ReservedPrefix) {
 				continue
@@ -1129,7 +1137,10 @@ func ApplyImport(tx *models.Store, parsed ParsedImport, mode ImportMode) (Import
 		if parsed.Global.HasExtra {
 			st.GlobalExtra = parsed.Global.GlobalExtra
 		}
-		if parsed.Global.HasAdmin || parsed.Global.HasEmail || parsed.Global.HasExtra {
+		if parsed.Global.DryRun {
+			st.DryRun = true
+		}
+		if parsed.Global.HasAdmin || parsed.Global.HasEmail || parsed.Global.HasExtra || parsed.Global.DryRun {
 			if err := tx.SaveGlobalSettings(st); err != nil {
 				return stats, err
 			}

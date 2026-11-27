@@ -3,8 +3,9 @@
  * Proxy = groen, Redirect = oranje, Options (Headers, Snippets, Global) = blauw,
  * Plugins = paars, Users = rood.
  */
-:root {
-  --npm-green: #5eba00;
+:root,
+[data-bs-theme="light"] {
+  --npm-green: var(--tblr-green); /* #2fb344 */
   --npm-orange: #f59f00;
   --npm-blue: #467fcf;
   --npm-teal: #2bcbba;
@@ -16,6 +17,10 @@
   --npm-muted: #9aa0ac;
   --npm-line: #e9ecef;
   --npm-page: #f5f7fb;
+  --npm-surface: #fff;
+  --npm-surface-muted: #fcfcfd;
+  --npm-chip: #f1f3f5;
+  --npm-editor-bg: #f8f9fa;
 
   --accent: var(--npm-blue);
   --accent-rgb: 70, 127, 207;
@@ -25,7 +30,23 @@
   --tblr-border-color: var(--npm-line);
 }
 
-body.page-proxy    { --accent: var(--npm-green);  --accent-rgb: 94, 186, 0; }
+/* Donker: Tabler's eigen neutrale grijstinten, zodat pagina en kaarten bij elkaar passen. */
+[data-bs-theme="dark"] {
+  --npm-ink: var(--tblr-gray-200);
+  --npm-muted: var(--tblr-gray-400);
+  --npm-line: var(--tblr-gray-700);
+  --npm-page: var(--tblr-gray-900);
+  --npm-surface: var(--tblr-gray-800);
+  --npm-surface-muted: var(--tblr-gray-800);
+  --npm-chip: color-mix(in oklab, var(--tblr-white) 8%, transparent);
+  --npm-editor-bg: var(--tblr-gray-900);
+
+  --tblr-body-bg: var(--npm-page);
+  --tblr-body-color: var(--npm-ink);
+  --tblr-border-color: var(--npm-line);
+}
+
+body.page-proxy    { --accent: var(--npm-green);  --accent-rgb: 47, 179, 68; }
 body.page-redirect { --accent: var(--npm-orange); --accent-rgb: 245, 159, 0; }
 body.page-headers,
 body.page-snippets,
@@ -49,12 +70,18 @@ body {
 
 /* Navigatie: grijze tekst en iconen, zoals NPM */
 .navbar {
-  background: #fff;
+  background: var(--npm-surface);
 }
 
 .navbar-brand {
   color: var(--npm-ink) !important;
   font-weight: 600;
+}
+
+.navbar-brand-image {
+  width: 2rem;
+  height: 2rem;
+  border-radius: .5rem;
 }
 
 .navbar-nav .nav-link,
@@ -103,7 +130,7 @@ body {
 }
 
 .table thead th {
-  background: #fcfcfd;
+  background: var(--npm-surface-muted);
   color: var(--npm-muted);
   font-size: .75rem;
   font-weight: 600;
@@ -117,6 +144,7 @@ body {
 
 /* Knoppen volgen de paginakleur */
 .btn-primary {
+  --tblr-btn-variant: var(--accent);
   --tblr-btn-bg: var(--accent);
   --tblr-btn-border-color: var(--accent);
   --tblr-btn-hover-bg: var(--accent);
@@ -136,6 +164,7 @@ body {
 }
 
 .btn-outline-primary {
+  --tblr-btn-variant: var(--accent);
   --tblr-btn-color: var(--accent);
   --tblr-btn-border-color: var(--accent);
   --tblr-btn-hover-bg: var(--accent);
@@ -170,7 +199,7 @@ a {
   padding: .15rem .5rem;
   margin: .1rem .25rem .1rem 0;
   border-radius: 3px;
-  background: #f1f3f5;
+  background: var(--npm-chip);
   color: var(--npm-ink);
   font-size: .75rem;
   font-weight: 500;
@@ -182,7 +211,7 @@ a {
 .tag-snippet,
 .tag-plugin,
 .tag-meta {
-  background: #f1f3f5;
+  background: var(--npm-chip);
   color: var(--npm-ink);
 }
 
@@ -211,7 +240,7 @@ a {
 }
 
 .status-on {
-  background: rgba(94, 186, 0, .12);
+  background: rgba(47, 179, 68, .12);
   color: var(--npm-green);
 }
 
@@ -221,7 +250,7 @@ a {
 }
 
 code {
-  background: #f1f3f5;
+  background: var(--npm-chip);
   color: var(--npm-ink);
   border-radius: 3px;
   padding: .1rem .35rem;
@@ -246,7 +275,7 @@ code {
 }
 
 .cm-readonly .CodeMirror {
-  background: #f8f9fa;
+  background: var(--npm-editor-bg);
 }
 
 .cm-tall .CodeMirror-scroll {
@@ -294,7 +323,7 @@ code {
 .plugin-accordion .accordion-item,
 .plugin-accordion .accordion-button,
 .plugin-accordion .accordion-button:not(.collapsed),
-.plugin-accordion .accordion-body { background-color: #fff; }
+.plugin-accordion .accordion-body { background-color: var(--npm-surface); }
 .plugin-accordion .accordion-button {
   padding: .75rem 1rem;
   font-size: .875rem;

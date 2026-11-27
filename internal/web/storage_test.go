@@ -36,7 +36,7 @@ func TestStorageFileMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer logStore.Close()
-	h, err := New(store, auth.NewManager([]byte("test-secret-test-secret-test-secret"), store), caddy.NewApplier(store), logStore)
+	h, err := New(store, auth.NewManager([]byte("test-secret-test-secret-test-secret"), store), caddy.NewApplier(store), logStore, false)
 	if err != nil {
 		t.Fatal(err)
 	}

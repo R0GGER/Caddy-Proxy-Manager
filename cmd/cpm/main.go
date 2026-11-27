@@ -104,7 +104,7 @@ func run() int {
 		applier.StartupApply()
 	}()
 
-	handler, err := web.New(store, auth.NewManager(cfg.Secret, store), applier, logStore)
+	handler, err := web.New(store, auth.NewManager(cfg.Secret, store), applier, logStore, len(cfg.CaddyRun) > 0)
 	if err != nil {
 		log.Fatalf("web: %v", err)
 	}

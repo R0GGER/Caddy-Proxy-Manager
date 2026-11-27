@@ -27,6 +27,7 @@ type pluginCard struct {
 
 type pluginsData struct {
 	Cards         []pluginCard
+	ShowBuild     bool
 	XcaddyBuild   string
 	NativeBuild   string
 	NativeRestore string
@@ -38,7 +39,7 @@ func (s *Server) pluginsPage(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	var d pluginsData
+	d := pluginsData{ShowBuild: !s.bundledCaddy}
 	var mods []string
 	for _, def := range caddy.Plugins {
 		p := plugins[def.Key]

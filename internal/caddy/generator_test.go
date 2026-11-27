@@ -133,6 +133,36 @@ func TestGeneratePluginApplyAll(t *testing.T) {
 	}
 }
 
+func TestGenerateDryRun(t *testing.T) {
+	in := baseInput()
+	in.Settings.CloudflareAPIToken = "cf-token"
+	in.Plugins = map[string]models.Plugin{"cloudflare": {Key: "cloudflare", Enabled: true}}
+	got, err := Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "local_certs") || !strings.Contains(got, "acme_dns cloudflare") {
+		t.Fatalf("dry-run off:\n%s", got)
+	}
+
+	in.Settings.DryRun = true
+	got, err = Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "\tlocal_certs\n") || strings.Contains(got, "acme_dns") {
+		t.Errorf("dry-run on:\n%s", got)
+	}
+
+	parsed, err := ParseCaddyfile(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.Global == nil || !parsed.Global.DryRun || strings.Contains(parsed.Global.GlobalExtra, "local_certs") {
+		t.Errorf("import of local_certs: %+v", parsed.Global)
+	}
+}
+
 func TestGenerateExtraPlugins(t *testing.T) {
 	in := baseInput()
 	in.Plugins = map[string]models.Plugin{

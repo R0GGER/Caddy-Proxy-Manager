@@ -111,7 +111,7 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer logStore.Close()
-	h, err := New(store, auth.NewManager([]byte("test-secret-test-secret-test-secret"), store), caddy.NewApplier(store), logStore)
+	h, err := New(store, auth.NewManager([]byte("test-secret-test-secret-test-secret"), store), caddy.NewApplier(store), logStore, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -370,6 +370,29 @@ only.example.com {
 		t.Fatal("clearing the preference does not fall back to the browser language")
 	}
 	c.lang = ""
+
+	// Theme preference is stored and rendered as data-bs-theme.
+	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `prefers-color-scheme: dark`) {
+		t.Fatal("empty theme should follow the system preference")
+	}
+	resp = c.post("/profile/theme", url.Values{"theme": {"dark"}, "back": {"/hosts/proxy"}}, http.StatusSeeOther)
+	if loc := resp.Header.Get("Location"); loc != "/hosts/proxy" {
+		t.Fatalf("theme change redirected to %q", loc)
+	}
+	if u, _ := store.GetUserByEmail("admin@example.com"); u.Theme != "dark" {
+		t.Fatalf("theme not stored: %q", u.Theme)
+	}
+	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `data-bs-theme="dark"`) {
+		t.Fatal("dark theme not rendered")
+	}
+	c.post("/profile/theme", url.Values{"theme": {"light"}, "back": {"/hosts/proxy"}}, http.StatusSeeOther)
+	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `data-bs-theme="light"`) {
+		t.Fatal("light theme not rendered")
+	}
+	c.post("/profile/theme", url.Values{"theme": {"nonsense"}, "back": {"/hosts/proxy"}}, http.StatusSeeOther)
+	if u, _ := store.GetUserByEmail("admin@example.com"); u.Theme != "" {
+		t.Fatalf("invalid theme stored: %q", u.Theme)
+	}
 
 	// After logout, fetch requests get a 401 with X-Redirect for app.js.
 	c.post("/logout", url.Values{}, http.StatusSeeOther)

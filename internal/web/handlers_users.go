@@ -118,6 +118,25 @@ func (s *Server) profileLanguage(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, localPath(r.PostFormValue("back"), "/"), http.StatusSeeOther)
 }
 
+// formTheme reads a posted theme; unknown values mean "follow the system".
+func formTheme(r *http.Request) string {
+	switch r.PostFormValue("theme") {
+	case "light", "dark":
+		return r.PostFormValue("theme")
+	default:
+		return ""
+	}
+}
+
+// profileTheme stores the UI theme of the logged in user.
+func (s *Server) profileTheme(w http.ResponseWriter, r *http.Request) {
+	if err := s.store.SetUserTheme(currentUserID(r), formTheme(r)); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, localPath(r.PostFormValue("back"), "/"), http.StatusSeeOther)
+}
+
 func mustCount(n int, err error) int {
 	if err != nil {
 		return 0
