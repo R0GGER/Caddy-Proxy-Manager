@@ -129,6 +129,33 @@ body {
   border-top: 2px solid var(--accent);
 }
 
+.app-footer {
+  border-top: 1px solid var(--npm-line);
+  padding: 1rem 0;
+}
+
+.page-center .app-footer {
+  border-top: 0;
+}
+
+.app-footer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  color: var(--npm-muted);
+  text-decoration: none;
+}
+
+.app-footer-link:hover,
+.app-footer-link:focus {
+  color: var(--accent);
+}
+
+.app-footer-link .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
 .table thead th {
   background: var(--npm-surface-muted);
   color: var(--npm-muted);
