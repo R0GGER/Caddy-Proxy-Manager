@@ -127,7 +127,7 @@ CPM_DATA_DIR=./data CPM_CADDY_ADMIN_URL=http://localhost:2019 ./cpm
 - **Logs** — system and per-host access logs over TCP (`9514`); never expose that port publicly
 - **Users** — admin-managed accounts
 
-For all-in-one builds with plugins, set `CADDY_PLUGINS` in Compose `build.args` (space-separated modules) and rebuild. Or base on your own image with `CADDY_IMAGE`.
+The all-in-one image `ghcr.io/r0gger/cpm:latest` ships with all supported plugins built in. To change the set, override `CADDY_PLUGINS` in Compose `build.args` (space-separated modules, empty = official Caddy without plugins) and rebuild. Or base on your own image with `CADDY_IMAGE`.
 
 ## Upgrade from SCPM
 

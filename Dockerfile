@@ -10,9 +10,23 @@ COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/cpm ./cmd/cpm
 
 # Builds Caddy with xcaddy only when CADDY_PLUGINS (space-separated modules) is set;
-# otherwise /out stays empty and the caddy binary of CADDY_IMAGE is used.
+# with CADDY_PLUGINS="" /out stays empty and the caddy binary of CADDY_IMAGE is used.
 FROM ${CADDY_BUILDER_IMAGE} AS caddy
-ARG CADDY_PLUGINS=""
+ARG CADDY_PLUGINS="\
+    github.com/caddy-dns/cloudflare \
+    github.com/caddy-dns/transip \
+    github.com/caddy-dns/hetzner/v2 \
+    github.com/caddy-dns/duckdns \
+    github.com/mholt/caddy-dynamicdns \
+    github.com/WeidiDeng/caddy-cloudflare-ip \
+    github.com/hslatman/caddy-crowdsec-bouncer/http \
+    github.com/mholt/caddy-ratelimit \
+    github.com/porech/caddy-maxmind-geolocation \
+    github.com/caddyserver/cache-handler \
+    github.com/darkweak/storages/otter/caddy \
+    pkg.jsn.cam/caddy-defender \
+    github.com/muety/caddy-plausible-plugin \
+    github.com/jonaharagon/caddy-umami"
 RUN mkdir -p /out && if [ -n "$CADDY_PLUGINS" ]; then \
       set --; for p in $CADDY_PLUGINS; do set -- "$@" --with "$p"; done; \
       xcaddy build "$@" --output /out/caddy; \

@@ -2,25 +2,13 @@ services:
   cpm:
     build:
       context: .
-      args:
-        # All CPM plugins (modules, space-separated). Empty = official Caddy without plugins.
-        # After a change: docker compose up -d --build
-        CADDY_PLUGINS: >-
-          github.com/caddy-dns/cloudflare
-          github.com/caddy-dns/transip
-          github.com/caddy-dns/hetzner/v2
-          github.com/caddy-dns/duckdns
-          github.com/mholt/caddy-dynamicdns
-          github.com/WeidiDeng/caddy-cloudflare-ip
-          github.com/hslatman/caddy-crowdsec-bouncer/http
-          github.com/mholt/caddy-ratelimit
-          github.com/porech/caddy-maxmind-geolocation
-          github.com/caddyserver/cache-handler
-          github.com/darkweak/storages/otter/caddy
-          pkg.jsn.cam/caddy-defender
-          github.com/muety/caddy-plausible-plugin
-          github.com/jonaharagon/caddy-umami
-        # CADDY_IMAGE: my-caddy:latest   # or: use your own Caddy image as base
+      # All CPM plugins are built in by default (see Dockerfile).
+      # args:
+      #   CADDY_PLUGINS: ""                # official Caddy without plugins
+      #   CADDY_PLUGINS: >-                # or: your own module list (space-separated)
+      #     github.com/caddy-dns/cloudflare
+      #   CADDY_IMAGE: my-caddy:latest     # or: use your own Caddy image as base
+      # After a change: docker compose up -d --build
     image: ghcr.io/r0gger/cpm:latest
     container_name: cpm
     restart: unless-stopped
