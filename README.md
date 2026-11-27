@@ -157,3 +157,9 @@ internal/web/      HTTP handlers
 web/templates/     Tabler templates
 web/static/        frontend assets
 ```
+
+## License
+
+CPM is released under the [MIT License](LICENSE).
+
+Bundled third-party components keep their own licenses: [Caddy](https://github.com/caddyserver/caddy) (Apache-2.0, all-in-one image), [Tabler](https://github.com/tabler/tabler) and [Tabler Icons](https://github.com/tabler/tabler-icons) (MIT), [CodeMirror](https://codemirror.net) (MIT).

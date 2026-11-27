@@ -97,6 +97,7 @@ func langFuncs(lang string, icons map[string]template.HTML, assetVersion string)
 		"tk":        func(parts ...string) string { return i18n.T(lang, strings.Join(parts, "")) },
 		"lang":      func() string { return lang },
 		"languages": func() []i18n.Language { return i18n.Languages },
+		"year":      func() int { return time.Now().Year() },
 		"jsMessages": func() map[string]string {
 			return i18n.Messages(lang, "js.")
 		},
