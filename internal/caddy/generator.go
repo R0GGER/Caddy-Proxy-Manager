@@ -347,10 +347,13 @@ func render(in Input) (*rendered, error) {
 
 	if defaultSite != nil {
 		r.add(dirSites, "zz-default", "http://", []string{"import " + DefaultSiteSnippet})
-		if in.Settings.DefaultSite.HTTPS {
-			// Unknown SNI names have no certificate; Caddy signs one with its
-			// local CA on demand, so browsers show a certificate warning.
-			r.add(dirSites, "zz-default", "https://", []string{"tls internal {\n\ton_demand\n}", "import " + DefaultSiteSnippet})
+		if domain := in.Settings.DefaultSite.HTTPSDomain(); domain != "" {
+			// Unknown SNI names get the certificate of the catch-all domain
+			// (fallback_sni), so browsers show a name mismatch warning.
+			if !taken[strings.ToLower(domain)] {
+				r.add(dirSites, "zz-default", domain, []string{"import " + DefaultSiteSnippet})
+			}
+			r.add(dirSites, "zz-default", "https://", []string{"import " + DefaultSiteSnippet})
 		}
 	}
 
@@ -368,6 +371,9 @@ func globalOptions(in Input) ([]string, error) {
 	}
 	if s.DryRun {
 		lines = append(lines, "local_certs")
+	}
+	if domain := s.DefaultSite.HTTPSDomain(); domain != "" {
+		lines = append(lines, "fallback_sni "+domain)
 	}
 	lines = append(lines, systemLog(s)...)
 	var dnsPlugin string

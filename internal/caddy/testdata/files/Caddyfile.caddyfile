@@ -2,6 +2,7 @@
 {
 	admin 0.0.0.0:2019
 	email me@example.com
+	fallback_sni 404.example.com
 }
 
 import /etc/caddy/cpm/cpm.caddy

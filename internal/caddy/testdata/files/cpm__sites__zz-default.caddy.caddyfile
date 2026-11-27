@@ -2,9 +2,10 @@ http:// {
 	import cpm_default_site
 }
 
+404.example.com {
+	import cpm_default_site
+}
+
 https:// {
-	tls internal {
-		on_demand
-	}
 	import cpm_default_site
 }

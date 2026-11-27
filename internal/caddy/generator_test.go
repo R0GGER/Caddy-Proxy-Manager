@@ -369,7 +369,7 @@ func TestGenerateDefaultSite(t *testing.T) {
 		want []string
 	}{
 		{models.DefaultSite{Mode: "404"}, []string{"(cpm_default_site) {\n\timport cpm_error_404\n}", "http:// {\n\timport cpm_default_site\n}"}},
-		{models.DefaultSite{Mode: "abort", HTTPS: true}, []string{"(cpm_default_site) {\n\tabort\n}", "https:// {\n\ttls internal {\n\t\ton_demand\n\t}\n\timport cpm_default_site\n}"}},
+		{models.DefaultSite{Mode: "abort", HTTPS: true, Domain: "404.example.com"}, []string{"(cpm_default_site) {\n\tabort\n}", "\tfallback_sni 404.example.com\n", "404.example.com {\n\timport cpm_default_site\n}", "https:// {\n\timport cpm_default_site\n}"}},
 		{models.DefaultSite{Mode: "redirect", Redirect: "https://example.com/404"}, []string{"\tredir https://example.com/404 302\n"}},
 		{models.DefaultSite{Mode: "html", HTML: "<p>Onbekend</p>"}, []string{"\t\t<p>Onbekend</p>\n\t\tCPM_HTML 404\n"}},
 	} {
@@ -387,6 +387,9 @@ func TestGenerateDefaultSite(t *testing.T) {
 		if !tc.site.HTTPS && strings.Contains(got, "https:// {") {
 			t.Errorf("%s: https catch-all without opt-in", tc.site.Mode)
 		}
+		if strings.Contains(got, "on_demand") {
+			t.Errorf("%s: on-demand TLS in:\n%s", tc.site.Mode, got)
+		}
 		parsed, err := ParseCaddyfile(got)
 		if err != nil {
 			t.Fatalf("%s: re-import: %v", tc.site.Mode, err)
@@ -394,10 +397,33 @@ func TestGenerateDefaultSite(t *testing.T) {
 		if len(parsed.ProxyHosts)+len(parsed.RedirectHosts) != 0 {
 			t.Errorf("%s: catch-all imported as host", tc.site.Mode)
 		}
+		if parsed.Global != nil && strings.Contains(parsed.Global.GlobalExtra, "fallback_sni") {
+			t.Errorf("%s: fallback_sni imported as extra global option", tc.site.Mode)
+		}
 	}
 
+	// A catch-all domain that is already a host keeps that host's site block.
 	in := baseInput()
-	got, _ := Generate(in)
+	in.ProxyHosts = []models.ProxyHost{{ID: 1, Domains: "www.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "app:80", Enabled: true}}
+	in.Settings.DefaultSite = models.DefaultSite{Mode: "404", HTTPS: true, Domain: "www.example.com"}
+	got, err := Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(got, "www.example.com {") != 1 || !strings.Contains(got, "fallback_sni www.example.com") {
+		t.Errorf("catch-all domain of an existing host:\n%s", got)
+	}
+
+	// Without a catch-all domain HTTPS is not caught.
+	in = baseInput()
+	in.Settings.DefaultSite = models.DefaultSite{Mode: "404", HTTPS: true}
+	got, _ = Generate(in)
+	if strings.Contains(got, "https:// {") || strings.Contains(got, "fallback_sni") {
+		t.Errorf("https catch-all without domain:\n%s", got)
+	}
+
+	in = baseInput()
+	got, _ = Generate(in)
 	if strings.Contains(got, "cpm_default_site") {
 		t.Errorf("catch-all rendered without a mode:\n%s", got)
 	}

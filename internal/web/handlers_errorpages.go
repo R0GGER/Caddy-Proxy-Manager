@@ -50,11 +50,21 @@ func (s *Server) defaultSiteSave(w http.ResponseWriter, r *http.Request) {
 		Redirect: strings.TrimSpace(r.PostFormValue("redirect")),
 		HTML:     strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("html"), "\r\n", "\n")),
 		HTTPS:    r.PostFormValue("https") == "on",
+		Domain:   strings.ToLower(strings.TrimSpace(r.PostFormValue("domain"))),
 	}
-	switch d.Mode {
-	case models.DefaultSiteRedirect:
+	if d.HTTPS && d.Mode != models.DefaultSiteCaddy {
+		switch {
+		case d.Domain == "":
+			err = i18n.Errorf("errorpages.err.domain_required")
+		case !domainRe.MatchString(d.Domain) || strings.ContainsAny(d.Domain, "*:"):
+			err = i18n.Errorf("errorpages.err.domain_invalid", strconv.Quote(d.Domain))
+		}
+	}
+	switch {
+	case err != nil:
+	case d.Mode == models.DefaultSiteRedirect:
 		err = caddy.ValidateRedirectURL(d.Redirect)
-	case models.DefaultSiteHTML:
+	case d.Mode == models.DefaultSiteHTML:
 		if d.HTML == "" {
 			err = i18n.Errorf("errorpages.err.html_empty")
 		} else {

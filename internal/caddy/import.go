@@ -532,6 +532,9 @@ func parseGlobalBlock(body string) (ParsedGlobal, error) {
 				continue
 			}
 			g.DryRun = true
+		case "fallback_sni":
+			// Generated from the catch-all domain of the default site.
+			continue
 		case "log":
 			if len(toks) > 1 && strings.HasPrefix(toks[1], ReservedPrefix) {
 				continue

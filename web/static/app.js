@@ -225,7 +225,8 @@
     }
   }
 
-  // data-show-when="name=a|b" shows an element while radio `name` has value a or b.
+  // data-show-when="name=a|b" shows an element while radio `name` has value a
+  // or b; a checked checkbox has the value "on".
   function syncShowWhen() {
     document.querySelectorAll('[data-show-when]').forEach((el) => {
       const [name, values] = el.dataset.showWhen.split('=');
@@ -238,7 +239,7 @@
     });
   }
   document.addEventListener('change', (e) => {
-    if (e.target.matches('input[type="radio"]')) syncShowWhen();
+    if (e.target.matches('input[type="radio"], input[type="checkbox"]')) syncShowWhen();
   });
 
   // data-fit keeps a row of items on one line: items that do not fit are

@@ -27,7 +27,7 @@ func hostsInput() Input {
 	in.FileHosts = []models.FileHost{
 		{ID: 1, Domains: "files.example.com", Scheme: "auto", Folder: "files.example.com", Browse: true, Enabled: true},
 	}
-	in.Settings.DefaultSite = models.DefaultSite{Mode: "404", HTTPS: true}
+	in.Settings.DefaultSite = models.DefaultSite{Mode: "404", HTTPS: true, Domain: "404.example.com"}
 	return in
 }
 

@@ -42,6 +42,11 @@
         <span class="form-check-label">{{t "errorpages.https"}}</span>
       </label>
       <small class="form-hint">{{t "errorpages.https_hint"}}</small>
+      <div class="mt-3" data-show-when="https=on">
+        <label class="form-label required" for="default_domain">{{t "errorpages.domain"}}</label>
+        <input type="text" class="form-control" id="default_domain" name="domain" value="{{.Default.Domain}}" placeholder="404.example.com" autocomplete="off" spellcheck="false">
+        <small class="form-hint">{{t "errorpages.domain_hint"}}</small>
+      </div>
     </div>
   </div>
   <div class="card-footer text-end">

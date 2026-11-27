@@ -20,6 +20,7 @@ const (
 	KeyDefaultRedirect    = "default_site_redirect"
 	KeyDefaultHTML        = "default_site_html"
 	KeyDefaultHTTPS       = "default_site_https"
+	KeyDefaultDomain      = "default_site_domain"
 	KeyLogAddress         = "log_address"
 	KeyLogLevel           = "log_level"
 	KeyLastApplyAt        = "last_apply_at"
@@ -115,6 +116,18 @@ type DefaultSite struct {
 	Redirect string
 	HTML     string
 	HTTPS    bool
+	// Domain gets a real certificate that is shown for every unknown name
+	// over HTTPS, so Caddy never creates certificates for unknown names.
+	Domain string
+}
+
+// HTTPSDomain returns the catch-all domain when unknown hosts are also
+// caught over HTTPS, or "".
+func (d DefaultSite) HTTPSDomain() string {
+	if d.Mode == DefaultSiteCaddy || !d.HTTPS {
+		return ""
+	}
+	return d.Domain
 }
 
 func (s *Store) GetSettings() (Settings, error) {
@@ -149,6 +162,7 @@ func (s *Store) GetSettings() (Settings, error) {
 			Redirect: kv[KeyDefaultRedirect],
 			HTML:     kv[KeyDefaultHTML],
 			HTTPS:    kv[KeyDefaultHTTPS] == "1",
+			Domain:   kv[KeyDefaultDomain],
 		},
 		LastApplyAt:    last,
 		LastApplyError: kv[KeyLastApplyError],
@@ -228,6 +242,7 @@ func (s *Store) SaveDefaultSite(d DefaultSite) error {
 		KeyDefaultRedirect: d.Redirect,
 		KeyDefaultHTML:     d.HTML,
 		KeyDefaultHTTPS:    https,
+		KeyDefaultDomain:   d.Domain,
 	} {
 		if err := s.SetSetting(k, v); err != nil {
 			return err

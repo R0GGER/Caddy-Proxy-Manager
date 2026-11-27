@@ -246,8 +246,11 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("reset failed: %q", st.ErrorPage503)
 	}
 	c.post("/error-pages/default-site", url.Values{"mode": {"redirect"}, "redirect": {"geen-url"}}, http.StatusUnprocessableEntity)
-	c.post("/error-pages/default-site", url.Values{"mode": {"redirect"}, "redirect": {"https://example.com/404"}, "https": {"on"}}, http.StatusSeeOther)
-	if !strings.Contains(fc.loaded, "redir https://example.com/404 302") || !strings.Contains(fc.loaded, "https:// {") {
+	c.post("/error-pages/default-site", url.Values{"mode": {"redirect"}, "redirect": {"https://example.com/404"}, "https": {"on"}}, http.StatusUnprocessableEntity)
+	c.post("/error-pages/default-site", url.Values{"mode": {"redirect"}, "redirect": {"https://example.com/404"}, "https": {"on"}, "domain": {"*.example.com"}}, http.StatusUnprocessableEntity)
+	c.post("/error-pages/default-site", url.Values{"mode": {"redirect"}, "redirect": {"https://example.com/404"}, "https": {"on"}, "domain": {"404.Example.com"}}, http.StatusSeeOther)
+	if !strings.Contains(fc.loaded, "redir https://example.com/404 302") || !strings.Contains(fc.loaded, "https:// {") ||
+		!strings.Contains(fc.loaded, "fallback_sni 404.example.com") {
 		t.Fatalf("default site not loaded:\n%s", fc.loaded)
 	}
 	c.post("/error-pages/default-site", url.Values{"mode": {""}}, http.StatusSeeOther)
