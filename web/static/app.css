@@ -391,7 +391,7 @@ code {
 }
 .fit-more { cursor: default; }
 .dest-link { color: var(--npm-ink); text-decoration: none; }
-.dest-link:hover { text-decoration: underline; }
+.dest-link:hover { color: var(--npm-ink); text-decoration: underline; }
 .domain-links { gap: .75rem; }
 .domain-links a { font-weight: 500; text-decoration: none; }
 .domain-links a:hover { text-decoration: underline; }
