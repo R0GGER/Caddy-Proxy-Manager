@@ -202,7 +202,7 @@
   {{range .HeaderSets}}
   <label class="form-check form-switch mb-3">
     {{if .ApplyAll}}<input type="hidden" name="header_sets_all" value="{{.ID}}">{{end}}
-    <input class="form-check-input" type="checkbox" name="header_sets" value="{{.ID}}" {{if $links.UsesHeaderSet .}}checked{{end}}>
+    <input class="form-check-input{{if .ApplyAll}} apply-all{{end}}" type="checkbox" name="header_sets" value="{{.ID}}" {{if $links.UsesHeaderSet .}}checked{{end}}>
     <span class="form-check-label"><code>import {{.Name}}</code>{{if .ApplyAll}} <span class="tag tag-meta ms-1" title="{{t "hosttabs.apply_all_hint"}}">{{t "sets.all_hosts"}}</span>{{end}}</span>
     {{if .Description}}<span class="form-check-description">{{.Description}}</span>{{end}}
   </label>
@@ -215,7 +215,7 @@
   {{range .Snippets}}
   <label class="form-check form-switch mb-3">
     {{if .ApplyAll}}<input type="hidden" name="snippets_all" value="{{.ID}}">{{end}}
-    <input class="form-check-input" type="checkbox" name="snippets" value="{{.ID}}" {{if $links.UsesSnippet .}}checked{{end}}>
+    <input class="form-check-input{{if .ApplyAll}} apply-all{{end}}" type="checkbox" name="snippets" value="{{.ID}}" {{if $links.UsesSnippet .}}checked{{end}}>
     <span class="form-check-label"><code>import {{.Name}}</code>{{if .ApplyAll}} <span class="tag tag-meta ms-1" title="{{t "hosttabs.apply_all_hint"}}">{{t "sets.all_hosts"}}</span>{{end}}</span>
     {{if .Description}}<span class="form-check-description">{{.Description}}</span>{{end}}
   </label>
@@ -229,7 +229,7 @@
   {{range .Plugins}}
   <label class="form-check form-switch mb-3">
     {{if .ApplyAll}}<input type="hidden" name="plugins_all" value="{{.Key}}">{{end}}
-    <input class="form-check-input" type="checkbox" name="plugins" value="{{.Key}}" {{if $links.UsesPlugin .Key .ApplyAll}}checked{{end}}>
+    <input class="form-check-input{{if .ApplyAll}} apply-all{{end}}" type="checkbox" name="plugins" value="{{.Key}}" {{if $links.UsesPlugin .Key .ApplyAll}}checked{{end}}>
     <span class="form-check-label">{{.Name}}{{if .ApplyAll}} <span class="tag tag-meta ms-1" title="{{t "hosttabs.apply_all_hint"}}">{{t "sets.all_hosts"}}</span>{{end}}</span>
     <span class="form-check-description">{{tk "plugin." .Key ".description"}}</span>
   </label>
