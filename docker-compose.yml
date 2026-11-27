@@ -1,7 +1,7 @@
 services:
   cpm:
-    build:
-      context: .
+    #build:
+      #context: .
       # All CPM plugins are built in by default (see Dockerfile).
       # args:
       #   CADDY_PLUGINS: ""                # official Caddy without plugins

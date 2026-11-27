@@ -1,8 +1,8 @@
 services:
   cpm:
-    build:
-      context: .
-      dockerfile: Dockerfile.app
+    #build:
+      #context: .
+      #dockerfile: Dockerfile.app
     image: ghcr.io/r0gger/cpm-app:latest
     container_name: cpm
     restart: unless-stopped
@@ -13,8 +13,8 @@ services:
       CPM_CADDY_ADMIN_URL: "http://192.168.1.10:2019"   # IP of the host itself
       CPM_LOG_LISTEN: ":9514"
     volumes:
-      - scpm_data:/data
+      - cpm_data:/data
       - /etc/caddy:/etc/caddy
 
 volumes:
-  scpm_data:
+  cpm_data:
