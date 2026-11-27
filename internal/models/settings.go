@@ -26,6 +26,7 @@ const (
 	KeyConfigMode         = "config_mode"
 	KeyConfigDir          = "config_dir"
 	KeyCaddyConfigDir     = "caddy_config_dir"
+	KeyFaviconsDisabled   = "favicons_disabled"
 )
 
 // Values of Settings.ConfigMode.
@@ -62,6 +63,8 @@ type Settings struct {
 	// directory as Caddy sees it (empty means identical).
 	ConfigDir      string
 	CaddyConfigDir string
+	// FaviconsDisabled hides the favicons in the host lists and forms.
+	FaviconsDisabled bool
 }
 
 func (s Settings) FileMode() bool { return s.ConfigMode == ConfigModeFile }
@@ -129,6 +132,7 @@ func (s *Store) GetSettings() (Settings, error) {
 		ConfigMode:     kv[KeyConfigMode],
 		ConfigDir:      kv[KeyConfigDir],
 		CaddyConfigDir: kv[KeyCaddyConfigDir],
+		FaviconsDisabled: kv[KeyFaviconsDisabled] == "1",
 	}, rows.Err()
 }
 
@@ -148,11 +152,15 @@ func (s *Store) SaveStorage(mode, dir, caddyDir string) error {
 
 // SaveGlobalSettings stores the user editable settings.
 func (s *Store) SaveGlobalSettings(st Settings) error {
-	dryRun := ""
+	dryRun, noFavicons := "", ""
 	if st.DryRun {
 		dryRun = "1"
 	}
+	if st.FaviconsDisabled {
+		noFavicons = "1"
+	}
 	for k, v := range map[string]string{
+		KeyFaviconsDisabled:   noFavicons,
 		KeyCaddyAdminURL:      st.CaddyAdminURL,
 		KeyAdminListen:        st.AdminListen,
 		KeyACMEEmail:          st.ACMEEmail,

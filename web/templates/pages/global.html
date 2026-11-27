@@ -47,6 +47,13 @@
           <small class="form-hint">{{th "global.dry_run_hint"}}</small>
         </div>
         <div class="mb-3">
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="favicons" {{if not .Settings.FaviconsDisabled}}checked{{end}}>
+            <span class="form-check-label">{{t "global.favicons"}}</span>
+          </label>
+          <small class="form-hint">{{t "global.favicons_hint"}}</small>
+        </div>
+        <div class="mb-3">
           <label class="form-label" for="cloudflare_api_token">{{t "global.cloudflare_token"}}</label>
           <input type="password" class="form-control" id="cloudflare_api_token" name="cloudflare_api_token" autocomplete="new-password"
                  placeholder="{{if .HasToken}}{{t "common.secret_set"}}{{else}}{{t "common.not_set"}}{{end}}">

@@ -94,10 +94,11 @@ func langFuncs(lang string, icons map[string]template.HTML, assetVersion string)
 		"t":  func(key string, args ...any) string { return i18n.T(lang, key, args...) },
 		"th": func(key string, args ...any) template.HTML { return i18n.HTML(lang, key, args...) },
 		// tk translates a key built from parts, e.g. tk "plugin." .Key ".description".
-		"tk":        func(parts ...string) string { return i18n.T(lang, strings.Join(parts, "")) },
-		"lang":      func() string { return lang },
-		"languages": func() []i18n.Language { return i18n.Languages },
-		"year":      func() int { return time.Now().Year() },
+		"tk":         func(parts ...string) string { return i18n.T(lang, strings.Join(parts, "")) },
+		"lang":       func() string { return lang },
+		"languages":  func() []i18n.Language { return i18n.Languages },
+		"year":       func() int { return time.Now().Year() },
+		"faviconSrc": faviconSrc,
 		"jsMessages": func() map[string]string {
 			return i18n.Messages(lang, "js.")
 		},

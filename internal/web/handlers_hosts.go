@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -29,6 +30,13 @@ type hostListData struct {
 	RedirectHosts []models.RedirectHost
 	HeaderNames   map[int64]string
 	SnippetNames  map[int64]string
+	ShowFavicons  bool
+	Favicons      map[string]string
+}
+
+// faviconField is one row of the custom favicon fields in a host form.
+type faviconField struct {
+	Domain, URL string
 }
 
 type hostFormData struct {
@@ -40,6 +48,8 @@ type hostFormData struct {
 	Snippets      []models.Set
 	Plugins       []pluginOption
 	RedirectCodes []int
+	ShowFavicons  bool
+	Favicons      []faviconField
 	Error         string
 }
 
@@ -67,12 +77,99 @@ func (s *Server) hostListData() (hostListData, error) {
 	for _, st := range snippets {
 		d.SnippetNames[st.ID] = st.Name
 	}
-	return d, nil
+	if d.ShowFavicons, err = s.faviconsEnabled(); err != nil || !d.ShowFavicons {
+		return d, err
+	}
+	d.Favicons, err = s.store.AllFaviconURLs()
+	return d, err
+}
+
+func (s *Server) faviconsEnabled() (bool, error) {
+	st, err := s.store.GetSettings()
+	return !st.FaviconsDisabled, err
+}
+
+// faviconDomains returns the domains that carry a favicon: a host shows one
+// icon, that of its first domain.
+func faviconDomains(domains []string) []string {
+	if len(domains) > 1 {
+		return domains[:1]
+	}
+	return domains
+}
+
+// parseFavicons reads the custom favicon URLs from the form, keyed by domain.
+// Only the favicon domain of the host is kept; a missing or empty URL means automatic.
+// A nil map means the form had no favicon fields (favicons are disabled).
+func parseFavicons(r *http.Request, domains []string) (map[string]string, error) {
+	if r.PostFormValue("favicon_fields") == "" {
+		return nil, nil
+	}
+	names, urls := r.PostForm["favicon_domain"], r.PostForm["favicon_url"]
+	posted := map[string]string{}
+	for i, d := range names {
+		if i < len(urls) {
+			posted[strings.ToLower(strings.TrimSpace(d))] = strings.TrimSpace(urls[i])
+		}
+	}
+	out := map[string]string{}
+	var err error
+	for _, d := range faviconDomains(domains) {
+		u := posted[d]
+		if u != "" && !strings.Contains(u, "://") && faviconNameRe.MatchString(u) {
+			u = faviconAPIBase + strings.ToLower(u)
+		}
+		out[d] = u
+		if u != "" && !validFaviconURL(u) && err == nil {
+			err = i18n.Errorf("hosts.err.invalid_favicon", strconv.Quote(u))
+		}
+	}
+	return out, err
+}
+
+func (s *Server) hostFaviconFields(domains []string) ([]faviconField, error) {
+	urls, err := s.store.FaviconURLs(faviconDomains(domains))
+	if err != nil {
+		return nil, err
+	}
+	return faviconFields(domains, urls), nil
+}
+
+func faviconFields(domains []string, urls map[string]string) []faviconField {
+	var out []faviconField
+	for _, d := range faviconDomains(domains) {
+		out = append(out, faviconField{Domain: d, URL: urls[d]})
+	}
+	return out
+}
+
+// saveFavicons stores the custom favicon of a host and drops those of its
+// other domains and of domains that are no longer part of it. With nil urls
+// only the latter happens.
+func saveFavicons(tx *models.Store, oldDomains, domains []string, urls map[string]string) error {
+	var removed []string
+	for _, d := range oldDomains {
+		if !slices.Contains(domains, d) {
+			removed = append(removed, d)
+		}
+	}
+	if err := tx.DeleteFaviconURLs(removed); err != nil || urls == nil {
+		return err
+	}
+	for _, d := range domains {
+		if err := tx.SetFaviconURL(d, urls[d]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Server) hostFormData(kind string, isNew bool) (hostFormData, error) {
 	d := hostFormData{Kind: kind, IsNew: isNew, RedirectCodes: redirectCodes}
 	var err error
+	if d.ShowFavicons, err = s.faviconsEnabled(); err != nil {
+		return d, err
+	}
 	if d.HeaderSets, err = s.store.ListSets(models.KindHeaderSets); err != nil {
 		return d, err
 	}
@@ -148,6 +245,10 @@ func (s *Server) proxyForm(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if d.Favicons, err = s.hostFaviconFields(d.Proxy.DomainList()); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	s.fragment(w, r, http.StatusOK, "proxy_form", d)
 }
 
@@ -190,15 +291,25 @@ func (s *Server) proxySave(w http.ResponseWriter, r *http.Request) {
 	}
 	h := models.ProxyHost{ID: id}
 	err := parseProxyForm(r, &h)
+	favs, ferr := parseFavicons(r, h.DomainList())
+	if err == nil {
+		err = ferr
+	}
 	var warning error
 	if err == nil {
 		warning, err = s.applier.Mutate(currentUserID(r), s.T(r, "note.proxy_saved", h.Domains), func(tx *models.Store) error {
+			var old []string
 			if id > 0 {
-				if _, err := tx.GetProxyHost(id); err != nil {
+				cur, err := tx.GetProxyHost(id)
+				if err != nil {
 					return err
 				}
+				old = cur.DomainList()
 			}
-			return tx.SaveProxyHost(&h)
+			if err := tx.SaveProxyHost(&h); err != nil {
+				return err
+			}
+			return saveFavicons(tx, old, h.DomainList(), favs)
 		})
 	}
 	if err != nil {
@@ -208,6 +319,7 @@ func (s *Server) proxySave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		d.Proxy, d.Error = h, s.errText(r, err)
+		d.Favicons = faviconFields(h.DomainList(), favs)
 		s.fragment(w, r, http.StatusUnprocessableEntity, "proxy_form", d)
 		return
 	}
@@ -242,7 +354,10 @@ func (s *Server) proxyDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	warning, err := s.applier.Mutate(currentUserID(r), s.T(r, "note.proxy_deleted", h.Domains), func(tx *models.Store) error {
-		return tx.DeleteProxyHost(id)
+		if err := tx.DeleteProxyHost(id); err != nil {
+			return err
+		}
+		return tx.DeleteFaviconURLs(h.DomainList())
 	})
 	if err != nil {
 		setFlash(w, "danger", s.errText(r, err))
@@ -281,6 +396,10 @@ func (s *Server) redirectForm(w http.ResponseWriter, r *http.Request) {
 		d.Redirect = models.RedirectHost{Scheme: "auto", ForwardScheme: "auto", StatusCode: 301, PreservePath: true, Enabled: true}
 	} else if d.Redirect, err = s.store.GetRedirectHost(id); err != nil {
 		http.NotFound(w, r)
+		return
+	}
+	if d.Favicons, err = s.hostFaviconFields(d.Redirect.DomainList()); err != nil {
+		s.serverError(w, r, err)
 		return
 	}
 	s.fragment(w, r, http.StatusOK, "redirect_form", d)
@@ -322,15 +441,25 @@ func (s *Server) redirectSave(w http.ResponseWriter, r *http.Request) {
 	}
 	h := models.RedirectHost{ID: id}
 	err := parseRedirectForm(r, &h)
+	favs, ferr := parseFavicons(r, h.DomainList())
+	if err == nil {
+		err = ferr
+	}
 	var warning error
 	if err == nil {
 		warning, err = s.applier.Mutate(currentUserID(r), s.T(r, "note.redirect_saved", h.Domains), func(tx *models.Store) error {
+			var old []string
 			if id > 0 {
-				if _, err := tx.GetRedirectHost(id); err != nil {
+				cur, err := tx.GetRedirectHost(id)
+				if err != nil {
 					return err
 				}
+				old = cur.DomainList()
 			}
-			return tx.SaveRedirectHost(&h)
+			if err := tx.SaveRedirectHost(&h); err != nil {
+				return err
+			}
+			return saveFavicons(tx, old, h.DomainList(), favs)
 		})
 	}
 	if err != nil {
@@ -340,6 +469,7 @@ func (s *Server) redirectSave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		d.Redirect, d.Error = h, s.errText(r, err)
+		d.Favicons = faviconFields(h.DomainList(), favs)
 		s.fragment(w, r, http.StatusUnprocessableEntity, "redirect_form", d)
 		return
 	}
@@ -374,7 +504,10 @@ func (s *Server) redirectDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	warning, err := s.applier.Mutate(currentUserID(r), s.T(r, "note.redirect_deleted", h.Domains), func(tx *models.Store) error {
-		return tx.DeleteRedirectHost(id)
+		if err := tx.DeleteRedirectHost(id); err != nil {
+			return err
+		}
+		return tx.DeleteFaviconURLs(h.DomainList())
 	})
 	if err != nil {
 		setFlash(w, "danger", s.errText(r, err))

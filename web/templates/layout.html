@@ -246,6 +246,32 @@
 </div>
 {{end}}
 
+{{define "favicon-fields"}}
+<div class="mb-3" data-favicon-fields{{if not .}} hidden{{end}}>
+  <input type="hidden" name="favicon_fields" value="1">
+  <label class="form-label">{{t "hosts.favicons"}}</label>
+  <div data-favicon-rows>
+    {{range .}}{{template "favicon-row" .}}{{end}}
+  </div>
+  <template data-favicon-template>{{template "favicon-row"}}</template>
+  <small class="form-hint">{{t "hosts.favicon_hint"}}</small>
+</div>
+{{end}}
+
+{{define "favicon-row"}}
+<div class="position-relative mb-2" data-favicon-row>
+<div class="input-group">
+  <span class="input-group-text favicon-label">
+    <span class="favicon">{{icon "world"}}<img {{with .}}src="{{faviconSrc .Domain .URL}}" data-auto-src="{{faviconSrc .Domain ""}}"{{end}} alt="" width="16" height="16"></span>
+    <span class="ms-2 text-truncate" data-favicon-domain>{{with .}}{{.Domain}}{{end}}</span>
+  </span>
+  <input type="hidden" name="favicon_domain" value="{{with .}}{{.Domain}}{{end}}">
+  <input type="text" class="form-control" name="favicon_url" value="{{with .}}{{.URL}}{{end}}" placeholder="{{t "hosts.favicon_auto"}}" aria-label="{{t "hosts.favicons"}}" autocomplete="off" spellcheck="false">
+</div>
+<div class="favicon-results list-group" data-favicon-results hidden></div>
+</div>
+{{end}}
+
 {{define "modal-footer"}}
 <div class="modal-footer">
   <button type="button" class="btn btn-link link-secondary me-auto" data-bs-dismiss="modal">{{t "common.cancel"}}</button>

@@ -18,6 +18,7 @@
           <input type="text" class="form-control" id="domains" name="domains" value="{{.Redirect.Domains}}" placeholder="old.example.com, www.old.example.com" required>
           <small class="form-hint">{{t "redirect.domains_hint"}}</small>
         </div>
+        {{if .ShowFavicons}}{{template "favicon-fields" .Favicons}}{{end}}
         <div class="mb-3">
           <label class="form-label" for="scheme">{{t "hosts.scheme"}}</label>
           <select class="form-select" id="scheme" name="scheme">

@@ -204,6 +204,199 @@
     if (e.target.matches('input[type="radio"]')) syncShowWhen();
   });
 
+  // data-fit keeps a row of items on one line: items that do not fit are
+  // hidden and a "+N" tag lists them in its tooltip.
+  function fitLine(el) {
+    el.classList.remove('is-fitted');
+    el.querySelector(':scope > .fit-more')?.remove();
+    const items = Array.from(el.children);
+    items.forEach((i) => { i.hidden = false; });
+    if (el.scrollWidth <= el.clientWidth) return;
+    const more = document.createElement('span');
+    more.className = 'tag tag-meta fit-more';
+    el.append(more);
+    const hidden = [];
+    for (let i = items.length - 1; i > 0 && el.scrollWidth > el.clientWidth; i--) {
+      items[i].hidden = true;
+      hidden.unshift(items[i].textContent.trim());
+      more.textContent = '+' + hidden.length;
+    }
+    if (hidden.length) more.title = hidden.join(', ');
+    else more.remove();
+    el.classList.add('is-fitted');
+  }
+  if (window.ResizeObserver) {
+    const fitObserver = new ResizeObserver((entries) => entries.forEach((e) => fitLine(e.target)));
+    document.querySelectorAll('[data-fit]').forEach((el) => fitObserver.observe(el));
+    document.fonts?.ready.then(() => document.querySelectorAll('[data-fit]').forEach(fitLine));
+  }
+
+  // A favicon that fails to load leaves the placeholder icon visible.
+  document.addEventListener('error', (e) => {
+    if (e.target.tagName === 'IMG') e.target.closest('.favicon')?.classList.add('is-missing');
+  }, true);
+  document.querySelectorAll('.favicon img').forEach((img) => {
+    if (img.complete && img.naturalWidth === 0) img.closest('.favicon').classList.add('is-missing');
+  });
+
+  function setFaviconSrc(img, src) {
+    img.closest('.favicon')?.classList.remove('is-missing');
+    img.src = src;
+  }
+
+  function isFaviconURL(v) {
+    try {
+      const u = new URL(v);
+      return u.protocol === 'http:' || u.protocol === 'https:';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Rebuild the custom favicon row when the domains field changes. A host has
+  // one favicon, that of its first domain.
+  function syncFaviconFields(form) {
+    const box = form.querySelector('[data-favicon-fields]');
+    const input = form.querySelector('#domains');
+    if (!box || !input) return;
+    const rows = box.querySelector('[data-favicon-rows]');
+    const tpl = box.querySelector('template[data-favicon-template]');
+    const existing = new Map();
+    rows.querySelectorAll('[data-favicon-row]').forEach((row) => {
+      existing.set(row.querySelector('input[name="favicon_domain"]').value, row);
+    });
+    const domains = input.value.split(/[\s,;]+/).map((d) => d.trim().toLowerCase()).filter(Boolean).slice(0, 1);
+    const next = domains.map((d) => {
+      let row = existing.get(d);
+      if (!row) {
+        row = tpl.content.firstElementChild.cloneNode(true);
+        row.querySelector('input[name="favicon_domain"]').value = d;
+        row.querySelector('[data-favicon-domain]').textContent = d;
+        const img = row.querySelector('img');
+        img.dataset.autoSrc = '/favicon/' + encodeURIComponent(d);
+        setFaviconSrc(img, img.dataset.autoSrc);
+      }
+      return row;
+    });
+    rows.replaceChildren(...next);
+    box.hidden = next.length === 0;
+  }
+
+  document.addEventListener('input', (e) => {
+    const form = e.target.closest('form');
+    if (!form) return;
+    if (e.target.matches('#domains')) {
+      syncFaviconFields(form);
+      return;
+    }
+    if (e.target.matches('input[name="favicon_url"]')) {
+      const row = e.target.closest('[data-favicon-row]');
+      const img = row?.querySelector('img');
+      if (!img) return;
+      const v = e.target.value.trim();
+      if (v === '' || isFaviconURL(v)) {
+        setFaviconSrc(img, v || img.dataset.autoSrc);
+        hideFaviconResults(row);
+      } else {
+        searchFavicons(row, v);
+      }
+    }
+  });
+
+  // Icon search in the favicon field: a name (e.g. "plex") is looked up in the
+  // faviconapi.com service catalogs; picking a result fills in its image URL.
+  const faviconAPI = 'https://faviconapi.com';
+  const faviconProviders = ['selfhst', 'dashboardicons', 'thesvg', 'svgl'];
+  let faviconTimer = null;
+  let faviconQuery = '';
+
+  function hideFaviconResults(row) {
+    const box = row?.querySelector('[data-favicon-results]');
+    if (box) box.hidden = true;
+  }
+
+  function searchFavicons(row, q) {
+    clearTimeout(faviconTimer);
+    const box = row.querySelector('[data-favicon-results]');
+    if (q.length < 2) {
+      box.hidden = true;
+      return;
+    }
+    faviconTimer = setTimeout(async () => {
+      faviconQuery = q;
+      box.replaceChildren(faviconNote(t('js.favicon_searching')));
+      box.hidden = false;
+      let data;
+      try {
+        const res = await fetch(faviconAPI + '/services/resolve/' + encodeURIComponent(q));
+        data = res.ok ? await res.json() : null;
+      } catch (_) {
+        data = null;
+      }
+      if (q !== faviconQuery) return;
+      const items = [];
+      const seen = new Set();
+      faviconProviders.forEach((p) => {
+        (data?.providers?.[p]?.candidates || []).slice(0, 6).forEach((c) => {
+          const url = faviconAPI + '/' + p + '/128/png/' + encodeURIComponent(c.slug);
+          if (seen.has(url)) return;
+          seen.add(url);
+          items.push(faviconResult(row, url, c.label || c.slug, p));
+        });
+      });
+      box.replaceChildren(...(items.length ? items : [faviconNote(t('js.favicon_none'))]));
+    }, 300);
+  }
+
+  function faviconNote(text) {
+    const el = document.createElement('div');
+    el.className = 'list-group-item small text-secondary';
+    el.textContent = text;
+    return el;
+  }
+
+  function faviconResult(row, url, label, provider) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'list-group-item list-group-item-action d-flex align-items-center gap-2';
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = '';
+    img.width = 24;
+    img.height = 24;
+    img.loading = 'lazy';
+    img.addEventListener('error', () => btn.remove());
+    const name = document.createElement('span');
+    name.className = 'text-truncate';
+    name.textContent = label;
+    const src = document.createElement('span');
+    src.className = 'ms-auto small text-secondary';
+    src.textContent = provider;
+    btn.append(img, name, src);
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      const input = row.querySelector('input[name="favicon_url"]');
+      input.value = url;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    });
+    return btn;
+  }
+
+  document.addEventListener('focusout', (e) => {
+    if (e.target.matches?.('input[name="favicon_url"]')) hideFaviconResults(e.target.closest('[data-favicon-row]'));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && e.target.matches?.('input[name="favicon_url"]')) {
+      const row = e.target.closest('[data-favicon-row]');
+      const box = row?.querySelector('[data-favicon-results]');
+      if (box && !box.hidden) {
+        e.stopPropagation();
+        box.hidden = true;
+      }
+    }
+  }, true);
+
   // CodeMirror cannot measure itself while hidden in a tab or modal.
   document.addEventListener('shown.bs.tab', () => refreshEditors(document));
   modalEl?.addEventListener('shown.bs.modal', () => refreshEditors(modalEl));

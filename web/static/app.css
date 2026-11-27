@@ -343,6 +343,82 @@ code {
   color: var(--npm-ink);
 }
 
+/* Favicon per domain; the icon underneath is the placeholder */
+.favicon {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  color: var(--tblr-secondary);
+}
+.favicon .icon {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.favicon img {
+  position: absolute;
+  inset: 0;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+.favicon:has(img[src]):not(.is-missing) .icon { visibility: hidden; }
+.favicon img:not([src]),
+.favicon.is-missing img { display: none; }
+/* One line of items; app.js hides what does not fit and adds a "+N" tag.
+   width: 0 keeps the content from widening the table column. */
+.col-source { width: 32%; }
+.col-links { width: 30%; }
+.fit-cell { flex: 1 1 auto; min-width: 0; }
+.fit-line {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: .25rem;
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.fit-line > * { flex: 0 0 auto; margin: 0; }
+.fit-line.is-fitted > :first-child {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fit-more { cursor: default; }
+.dest-link { color: var(--npm-ink); text-decoration: none; }
+.dest-link:hover { text-decoration: underline; }
+.domain-links { gap: .75rem; }
+.domain-links a { font-weight: 500; text-decoration: none; }
+.domain-links a:hover { text-decoration: underline; }
+.favicon-label { max-width: 50%; }
+.favicon-results {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: 1060;
+  max-height: 18rem;
+  overflow-y: auto;
+  margin-top: .25rem;
+  background: var(--tblr-bg-surface, #fff);
+  border: 1px solid var(--tblr-border-color);
+  border-radius: var(--tblr-border-radius);
+  box-shadow: var(--tblr-box-shadow-dropdown, 0 .5rem 1rem rgba(0, 0, 0, .15));
+}
+.favicon-results .list-group-item {
+  background: var(--tblr-bg-surface, #fff);
+  border-width: 0 0 1px;
+}
+.favicon-results .list-group-item:last-child { border-bottom: 0; }
+.favicon-results .list-group-item-action:hover,
+.favicon-results .list-group-item-action:focus { background: var(--tblr-bg-surface-secondary, #f6f8fb); }
+.favicon-results img { object-fit: contain; flex: 0 0 24px; }
+
 /* Zoeken en filteren op de host-lijsten */
 .host-search { width: 18rem; max-width: 100%; }
 .host-filter-select { width: 11rem; }

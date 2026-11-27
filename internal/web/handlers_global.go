@@ -82,6 +82,7 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 	st.AdminListen = strings.TrimSpace(r.PostFormValue("admin_listen"))
 	st.ACMEEmail = strings.TrimSpace(r.PostFormValue("acme_email"))
 	st.DryRun = r.PostFormValue("dry_run") == "on"
+	st.FaviconsDisabled = r.PostFormValue("favicons") != "on"
 	st.GlobalExtra = strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("global_extra"), "\r\n", "\n"))
 	if token := strings.TrimSpace(r.PostFormValue("cloudflare_api_token")); token != "" {
 		st.CloudflareAPIToken = token

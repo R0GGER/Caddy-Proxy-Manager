@@ -9,10 +9,10 @@
     <table class="table table-vcenter card-table">
       <thead>
         <tr>
-          <th>{{t "hosts.source"}}</th>
+          <th class="col-source">{{t "hosts.source"}}</th>
           <th>{{t "hosts.destination"}}</th>
           <th>{{t "redirect.code"}}</th>
-          <th>{{t "hosts.col_links"}}</th>
+          <th class="col-links">{{t "hosts.col_links"}}</th>
           <th class="w-1 text-center">{{t "hosts.status"}}</th>
           <th class="w-1"></th>
         </tr>
@@ -22,12 +22,18 @@
         <tr data-filter-row>
           <td class="domain-list" data-filter-text>
             {{$proto := "https"}}{{if eq .Scheme "http"}}{{$proto = "http"}}{{end}}
-            {{range split .Domains}}<div><a href="{{$proto}}://{{.}}" target="_blank" rel="noopener noreferrer" class="text-reset fw-medium">{{.}}</a></div>{{end}}
-            <div class="small text-secondary">scheme: {{.Scheme}}</div>
+            {{$domains := split .Domains}}
+            <div class="d-flex align-items-center gap-2">
+              {{if $.D.ShowFavicons}}{{with $domains}}{{$first := index . 0}}<span class="favicon">{{icon "world"}}<img src="{{faviconSrc $first (index $.D.Favicons $first)}}" alt="" loading="lazy" width="16" height="16"></span>{{end}}{{end}}
+              <div class="fit-cell">
+                <div class="fit-line domain-links" data-fit>{{range $domains}}<a href="{{$proto}}://{{.}}" target="_blank" rel="noopener noreferrer">{{.}}</a>{{end}}</div>
+                {{if ne .Scheme "auto"}}<div class="small text-secondary">scheme: {{.Scheme}}</div>{{end}}
+              </div>
+            </div>
           </td>
           <td data-filter-text>
             {{if and (ge .StatusCode 300) (lt .StatusCode 400)}}
-              <code>{{if eq .ForwardScheme "auto"}}{scheme}://{{else if eq .ForwardScheme "http"}}http://{{else}}https://{{end}}{{.Target}}</code>
+              <a href="{{.TargetURL}}" target="_blank" rel="noopener noreferrer" class="dest-link">{{.TargetLabel}}</a>
               {{if .PreservePath}}<span class="tag tag-meta" title="{{t "redirect.preserve_path_title"}}">+ path</span>{{end}}
             {{else}}
               <span class="text-secondary">{{t "redirect.no_redirect"}}</span>
@@ -35,9 +41,11 @@
           </td>
           <td><span class="tag {{if and (ge .StatusCode 300) (lt .StatusCode 400)}}tag-snippet{{else}}tag-warn{{end}}">{{.StatusCode}}</span></td>
           <td>
-            {{range .HeaderSetIDs}}<span class="tag tag-header" data-tag="header">{{index $.D.HeaderNames .}}</span>{{end}}
-            {{range .SnippetIDs}}<span class="tag tag-snippet" data-tag="snippet">{{index $.D.SnippetNames .}}</span>{{end}}
-            {{range .Plugins}}<span class="tag tag-plugin" data-tag="plugin">{{.}}</span>{{end}}
+            <div class="fit-line" data-fit>
+              {{range .HeaderSetIDs}}<span class="tag tag-header" data-tag="header">{{index $.D.HeaderNames .}}</span>{{end}}
+              {{range .SnippetIDs}}<span class="tag tag-snippet" data-tag="snippet">{{index $.D.SnippetNames .}}</span>{{end}}
+              {{range .Plugins}}<span class="tag tag-plugin" data-tag="plugin">{{.}}</span>{{end}}
+            </div>
           </td>
           <td class="text-center">{{template "status-badge" .Enabled}}</td>
           <td>

@@ -14,11 +14,12 @@ import (
 )
 
 type Server struct {
-	store   *models.Store
-	auth    *auth.Manager
-	applier *caddy.Applier
-	logs    *logs.Store
-	r       *renderer
+	store    *models.Store
+	auth     *auth.Manager
+	applier  *caddy.Applier
+	logs     *logs.Store
+	r        *renderer
+	favicons *faviconCache
 	// bundledCaddy is true when CPM runs Caddy itself (all-in-one image).
 	bundledCaddy bool
 }
@@ -28,7 +29,7 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{store: store, auth: am, applier: applier, logs: logStore, r: r, bundledCaddy: bundledCaddy}
+	s := &Server{store: store, auth: am, applier: applier, logs: logStore, r: r, favicons: newFaviconCache(), bundledCaddy: bundledCaddy}
 
 	staticFS, err := fs.Sub(assets.FS, "static")
 	if err != nil {
@@ -57,6 +58,8 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	user("GET /hosts", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/hosts/proxy", http.StatusSeeOther)
 	})
+	user("GET /favicon/{domain}", s.favicon)
+
 	user("GET /hosts/proxy", s.proxyList)
 	user("GET /hosts/proxy/{id}/form", s.proxyForm)
 	user("POST /hosts/proxy/{id}", s.proxySave)

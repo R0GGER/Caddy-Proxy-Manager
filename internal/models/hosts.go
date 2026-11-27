@@ -1,6 +1,9 @@
 package models
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 const (
 	HostProxy    = "proxy"
@@ -33,6 +36,14 @@ type ProxyHost struct {
 
 func (h ProxyHost) DomainList() []string { return SplitList(h.Domains) }
 
+// DestinationURL is the upstream as a URL that can be opened in a browser.
+func (h ProxyHost) DestinationURL() string {
+	if h.UpstreamScheme == "http" {
+		return "http://" + h.Destination
+	}
+	return "https://" + h.Destination
+}
+
 type RedirectHost struct {
 	ID            int64
 	Domains       string
@@ -48,6 +59,26 @@ type RedirectHost struct {
 }
 
 func (h RedirectHost) DomainList() []string { return SplitList(h.Domains) }
+
+// TargetURL is the redirect target as a URL that can be opened in a browser;
+// the "auto" forward scheme opens as https.
+func (h RedirectHost) TargetURL() string {
+	if strings.Contains(h.Target, "://") {
+		return h.Target
+	}
+	if h.ForwardScheme == "http" {
+		return "http://" + h.Target
+	}
+	return "https://" + h.Target
+}
+
+// TargetLabel shows the redirect target with "{scheme}" for the auto forward scheme.
+func (h RedirectHost) TargetLabel() string {
+	if h.ForwardScheme == "auto" && !strings.Contains(h.Target, "://") {
+		return "{scheme}://" + h.Target
+	}
+	return h.TargetURL()
+}
 
 // ---- proxy hosts ----
 

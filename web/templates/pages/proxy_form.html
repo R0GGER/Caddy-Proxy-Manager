@@ -19,6 +19,7 @@
           <input type="text" class="form-control" id="domains" name="domains" value="{{.Proxy.Domains}}" placeholder="app.example.com, www.app.example.com" required>
           <small class="form-hint">{{th "proxy.domains_hint"}}</small>
         </div>
+        {{if .ShowFavicons}}{{template "favicon-fields" .Favicons}}{{end}}
         <div class="mb-3">
           <label class="form-label" for="scheme">{{t "hosts.scheme"}}</label>
           <select class="form-select" id="scheme" name="scheme">

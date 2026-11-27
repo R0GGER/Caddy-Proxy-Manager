@@ -14,9 +14,9 @@
     <table class="table table-vcenter card-table">
       <thead>
         <tr>
-          <th>{{t "hosts.source"}}</th>
+          <th class="col-source">{{t "hosts.source"}}</th>
           <th>{{t "hosts.destination"}}</th>
-          <th>{{t "hosts.col_links"}}</th>
+          <th class="col-links">{{t "hosts.col_links"}}</th>
           <th class="w-1 text-center">{{t "hosts.status"}}</th>
           <th class="w-1"></th>
         </tr>
@@ -26,18 +26,24 @@
         <tr data-filter-row>
           <td class="domain-list" data-filter-text>
             {{$proto := "https"}}{{if eq .Scheme "http"}}{{$proto = "http"}}{{end}}
-            {{range split .Domains}}<div><a href="{{$proto}}://{{.}}" target="_blank" rel="noopener noreferrer" class="text-reset fw-medium">{{.}}</a></div>{{end}}
-            <div class="small text-secondary">scheme: {{.Scheme}}</div>
+            {{$domains := split .Domains}}
+            <div class="d-flex align-items-center gap-2">
+              {{if $.D.ShowFavicons}}{{with $domains}}{{$first := index . 0}}<span class="favicon">{{icon "world"}}<img src="{{faviconSrc $first (index $.D.Favicons $first)}}" alt="" loading="lazy" width="16" height="16"></span>{{end}}{{end}}
+              <div class="fit-cell">
+                <div class="fit-line domain-links" data-fit>{{range $domains}}<a href="{{$proto}}://{{.}}" target="_blank" rel="noopener noreferrer">{{.}}</a>{{end}}</div>
+                {{if ne .Scheme "auto"}}<div class="small text-secondary">scheme: {{.Scheme}}</div>{{end}}
+              </div>
+            </div>
           </td>
           <td data-filter-text>
-            <code>{{if eq .UpstreamScheme "http"}}http{{else}}https{{end}}://{{.Destination}}</code>
-            {{if eq .UpstreamScheme "https_insecure"}}<span class="tag tag-warn" title="tls_insecure_skip_verify">insecure</span>{{end}}
-          </td>
+            <a href="{{.DestinationURL}}" target="_blank" rel="noopener noreferrer" class="dest-link">{{.DestinationURL}}</a>          </td>
           <td>
-            {{range .HeaderSetIDs}}<span class="tag tag-header" data-tag="header">{{index $.D.HeaderNames .}}</span>{{end}}
-            {{range .SnippetIDs}}<span class="tag tag-snippet" data-tag="snippet">{{index $.D.SnippetNames .}}</span>{{end}}
-            {{range .Plugins}}<span class="tag tag-plugin" data-tag="plugin">{{.}}</span>{{end}}
-            {{if .ExtraConfig}}<span class="tag tag-meta">{{t "hosts.tag_advanced"}}</span>{{end}}
+            <div class="fit-line" data-fit>
+              {{range .HeaderSetIDs}}<span class="tag tag-header" data-tag="header">{{index $.D.HeaderNames .}}</span>{{end}}
+              {{range .SnippetIDs}}<span class="tag tag-snippet" data-tag="snippet">{{index $.D.SnippetNames .}}</span>{{end}}
+              {{range .Plugins}}<span class="tag tag-plugin" data-tag="plugin">{{.}}</span>{{end}}
+              {{if .ExtraConfig}}<span class="tag tag-meta">{{t "hosts.tag_advanced"}}</span>{{end}}
+            </div>
           </td>
           <td class="text-center">{{template "status-badge" .Enabled}}</td>
           <td>
