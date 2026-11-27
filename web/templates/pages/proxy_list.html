@@ -25,8 +25,8 @@
       {{range .D.ProxyHosts}}
         <tr data-filter-row>
           <td class="domain-list" data-filter-text>
-            {{$id := .ID}}
-            {{range split .Domains}}<div><a href="#" class="text-reset fw-medium" data-modal-url="/hosts/proxy/{{$id}}/form">{{.}}</a></div>{{end}}
+            {{$proto := "https"}}{{if eq .Scheme "http"}}{{$proto = "http"}}{{end}}
+            {{range split .Domains}}<div><a href="{{$proto}}://{{.}}" target="_blank" rel="noopener noreferrer" class="text-reset fw-medium">{{.}}</a></div>{{end}}
             <div class="small text-secondary">scheme: {{.Scheme}}</div>
           </td>
           <td data-filter-text>
