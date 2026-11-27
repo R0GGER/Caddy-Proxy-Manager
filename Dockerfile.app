@@ -1,3 +1,4 @@
+# App-only image (CPM without Caddy): ghcr.io/r0gger/cpm-app:latest
 FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./

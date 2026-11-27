@@ -1,3 +1,4 @@
+# All-in-one image (CPM + Caddy): ghcr.io/r0gger/cpm:latest
 ARG CADDY_IMAGE=caddy:2-alpine
 ARG CADDY_BUILDER_IMAGE=caddy:2-builder-alpine
 

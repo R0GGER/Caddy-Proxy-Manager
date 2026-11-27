@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.app
-    image: cpm-app:latest
+    image: ghcr.io/r0gger/cpm-app:latest
     container_name: cpm
     restart: unless-stopped
     ports:

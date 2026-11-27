@@ -21,7 +21,7 @@ services:
           github.com/muety/caddy-plausible-plugin
           github.com/jonaharagon/caddy-umami
         # CADDY_IMAGE: my-caddy:latest   # or: use your own Caddy image as base
-    image: cpm:latest
+    image: ghcr.io/r0gger/cpm:latest
     container_name: cpm
     restart: unless-stopped
     ports:
