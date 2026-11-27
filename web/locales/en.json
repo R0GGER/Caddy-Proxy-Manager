@@ -192,7 +192,7 @@
     "errorpages.https":  "Also catch HTTPS",
     "errorpages.https_hint":  "Without this option the catch-all only applies to HTTP; over HTTPS the TLS handshake fails for unknown domains, because Caddy has no certificate for them. With this option Caddy shows the certificate of the catch-all domain below for every unknown domain. Browsers then show a certificate warning, but Caddy never creates certificates for unknown domains.",
     "errorpages.domain":  "Catch-all domain",
-    "errorpages.domain_hint":  "A domain of your own that points to this server, for example 404.example.com. It gets a normal certificate and shows the catch-all.",
+    "errorpages.domain_hint":  "A domain of your own that points to this server, for example 404.example.com. It gets a normal certificate and shows the catch-all. With a wildcard such as *.example.com every unknown subdomain gets a valid certificate, which is required when HSTS with includeSubDomains is used; this needs a DNS plugin (such as Cloudflare).",
     "errorpages.intro":  "This HTML is placed directly in the Caddy config, so Caddy needs no external URL. Disabled proxy hosts and redirects show the 503 page (with \u003ccode\u003eRetry-After: 3600\u003c/code\u003e). You can use the 404 page yourself with \u003ccode\u003eimport cpm_error_404\u003c/code\u003e, for example in extra config. Caddy placeholders such as \u003ccode\u003e{host}\u003c/code\u003e and \u003ccode\u003e{uri}\u003c/code\u003e are filled in. Use only inline CSS and images; the text \u003ccode\u003eCPM_HTML\u003c/code\u003e is not allowed.",
     "errorpages.page_404":  "404 - Not found",
     "errorpages.page_503":  "503 - Disabled / unavailable",

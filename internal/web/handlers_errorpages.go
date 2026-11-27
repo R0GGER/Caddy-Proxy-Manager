@@ -56,7 +56,7 @@ func (s *Server) defaultSiteSave(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case d.Domain == "":
 			err = i18n.Errorf("errorpages.err.domain_required")
-		case !domainRe.MatchString(d.Domain) || strings.ContainsAny(d.Domain, "*:"):
+		case !domainRe.MatchString(d.Domain) || strings.Contains(d.Domain, ":"):
 			err = i18n.Errorf("errorpages.err.domain_invalid", strconv.Quote(d.Domain))
 		}
 	}

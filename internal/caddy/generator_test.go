@@ -414,6 +414,17 @@ func TestGenerateDefaultSite(t *testing.T) {
 		t.Errorf("catch-all domain of an existing host:\n%s", got)
 	}
 
+	// A wildcard catch-all domain covers every unknown subdomain.
+	in = baseInput()
+	in.Settings.DefaultSite = models.DefaultSite{Mode: "404", HTTPS: true, Domain: "*.example.com"}
+	got, err = Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "\tfallback_sni *.example.com\n") || !strings.Contains(got, "*.example.com {\n\timport cpm_default_site\n}") {
+		t.Errorf("wildcard catch-all domain:\n%s", got)
+	}
+
 	// Without a catch-all domain HTTPS is not caught.
 	in = baseInput()
 	in.Settings.DefaultSite = models.DefaultSite{Mode: "404", HTTPS: true}

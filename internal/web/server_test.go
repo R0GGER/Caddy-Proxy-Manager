@@ -247,7 +247,7 @@ func TestEndToEnd(t *testing.T) {
 	}
 	c.post("/error-pages/default-site", url.Values{"mode": {"redirect"}, "redirect": {"geen-url"}}, http.StatusUnprocessableEntity)
 	c.post("/error-pages/default-site", url.Values{"mode": {"redirect"}, "redirect": {"https://example.com/404"}, "https": {"on"}}, http.StatusUnprocessableEntity)
-	c.post("/error-pages/default-site", url.Values{"mode": {"redirect"}, "redirect": {"https://example.com/404"}, "https": {"on"}, "domain": {"*.example.com"}}, http.StatusUnprocessableEntity)
+	c.post("/error-pages/default-site", url.Values{"mode": {"redirect"}, "redirect": {"https://example.com/404"}, "https": {"on"}, "domain": {"404.example.com:8443"}}, http.StatusUnprocessableEntity)
 	c.post("/error-pages/default-site", url.Values{"mode": {"redirect"}, "redirect": {"https://example.com/404"}, "https": {"on"}, "domain": {"404.Example.com"}}, http.StatusSeeOther)
 	if !strings.Contains(fc.loaded, "redir https://example.com/404 302") || !strings.Contains(fc.loaded, "https:// {") ||
 		!strings.Contains(fc.loaded, "fallback_sni 404.example.com") {

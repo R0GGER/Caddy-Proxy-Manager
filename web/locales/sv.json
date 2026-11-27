@@ -192,7 +192,7 @@
     "errorpages.https":  "Fånga även HTTPS",
     "errorpages.https_hint":  "Utan det här alternativet gäller catch-all bara för HTTP; via HTTPS misslyckas TLS-handskakningen för okända domäner, eftersom Caddy saknar certifikat för dem. Med det här alternativet visar Caddy certifikatet för catch-all-domänen nedan för varje okänd domän. Webbläsare visar då en certifikatvarning, men Caddy skapar aldrig certifikat för okända domäner.",
     "errorpages.domain":  "Catch-all-domän",
-    "errorpages.domain_hint":  "En egen domän som pekar på den här servern, till exempel 404.example.com. Den får ett vanligt certifikat och visar catch-all.",
+    "errorpages.domain_hint":  "En egen domän som pekar på den här servern, till exempel 404.example.com. Den får ett vanligt certifikat och visar catch-all. Med ett jokertecken som *.example.com får varje okänd underdomän ett giltigt certifikat; det behövs när HSTS med includeSubDomains används. Det kräver ett DNS-plugin (som Cloudflare).",
     "errorpages.intro":  "Den här HTML-koden placeras direkt i Caddy-konfigurationen, så Caddy behöver ingen extern URL. Inaktiverade proxy hosts och omdirigeringar visar 503-sidan (med \u003ccode\u003eRetry-After: 3600\u003c/code\u003e). Du kan själv använda 404-sidan med \u003ccode\u003eimport cpm_error_404\u003c/code\u003e, till exempel i extra konfiguration. Caddy-platshållare som \u003ccode\u003e{host}\u003c/code\u003e och \u003ccode\u003e{uri}\u003c/code\u003e fylls i. Använd bara inline-CSS och bilder; texten \u003ccode\u003eCPM_HTML\u003c/code\u003e är inte tillåten.",
     "errorpages.page_404":  "404 - Hittades inte",
     "errorpages.page_503":  "503 - Inaktiverad / inte tillgänglig",

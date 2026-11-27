@@ -192,7 +192,7 @@
     "errorpages.https":  "Przechwytuj także HTTPS",
     "errorpages.https_hint":  "Bez tej opcji catch-all działa tylko dla HTTP; przez HTTPS uzgadnianie TLS dla nieznanych domen kończy się błędem, bo Caddy nie ma dla nich certyfikatu. Z tą opcją Caddy pokazuje dla każdej nieznanej domeny certyfikat domeny catch-all poniżej. Przeglądarki pokazują wtedy ostrzeżenie o certyfikacie, ale Caddy nigdy nie tworzy certyfikatów dla nieznanych domen.",
     "errorpages.domain":  "Domena catch-all",
-    "errorpages.domain_hint":  "Własna domena wskazująca na ten serwer, na przykład 404.example.com. Otrzymuje zwykły certyfikat i pokazuje catch-all.",
+    "errorpages.domain_hint":  "Własna domena wskazująca na ten serwer, na przykład 404.example.com. Otrzymuje zwykły certyfikat i pokazuje catch-all. Z symbolem wieloznacznym, np. *.example.com, każda nieznana subdomena otrzymuje ważny certyfikat; jest to potrzebne przy HSTS z includeSubDomains. Wymaga to wtyczki DNS (np. Cloudflare).",
     "errorpages.intro":  "Ten HTML jest umieszczany bezpośrednio w konfiguracji Caddy, więc Caddy nie potrzebuje zewnętrznego URL. Wyłączone proxy hosty i przekierowania pokazują stronę 503 (z \u003ccode\u003eRetry-After: 3600\u003c/code\u003e). Stronę 404 możesz użyć samodzielnie przez \u003ccode\u003eimport cpm_error_404\u003c/code\u003e, na przykład w dodatkowej konfiguracji. Placeholdery Caddy, takie jak \u003ccode\u003e{host}\u003c/code\u003e i \u003ccode\u003e{uri}\u003c/code\u003e, są wypełniane. Używaj tylko wbudowanego CSS i obrazów; tekst \u003ccode\u003eCPM_HTML\u003c/code\u003e jest niedozwolony.",
     "errorpages.page_404":  "404 - Nie znaleziono",
     "errorpages.page_503":  "503 - Wyłączony / niedostępny",
