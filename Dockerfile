@@ -2,16 +2,18 @@
 ARG CADDY_IMAGE=caddy:2-alpine
 ARG CADDY_BUILDER_IMAGE=caddy:2-builder-alpine
 
-FROM golang:1.27-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
+ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/cpm ./cmd/cpm
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/cpm ./cmd/cpm
 
 # Builds Caddy with xcaddy only when CADDY_PLUGINS (space-separated modules) is set;
 # with CADDY_PLUGINS="" /out stays empty and the caddy binary of CADDY_IMAGE is used.
-FROM ${CADDY_BUILDER_IMAGE} AS caddy
+FROM --platform=$BUILDPLATFORM ${CADDY_BUILDER_IMAGE} AS caddy
+ARG TARGETOS TARGETARCH
 ARG CADDY_PLUGINS="\
     github.com/caddy-dns/cloudflare \
     github.com/caddy-dns/transip \
@@ -29,7 +31,7 @@ ARG CADDY_PLUGINS="\
     github.com/jonaharagon/caddy-umami"
 RUN mkdir -p /out && if [ -n "$CADDY_PLUGINS" ]; then \
       set --; for p in $CADDY_PLUGINS; do set -- "$@" --with "$p"; done; \
-      xcaddy build "$@" --output /out/caddy; \
+      CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH xcaddy build "$@" --output /out/caddy; \
     fi
 
 FROM ${CADDY_IMAGE}

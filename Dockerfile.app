@@ -1,10 +1,11 @@
 # App-only image (CPM without Caddy): ghcr.io/r0gger/cpm-app:latest
-FROM golang:1.27-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
+ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/cpm ./cmd/cpm \
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/cpm ./cmd/cpm \
     && mkdir -p /out/data
 
 FROM gcr.io/distroless/static:nonroot
