@@ -79,7 +79,7 @@
             {{range .Options}}<option value="{{.}}" {{if eq . $cur}}selected{{end}}>{{.}}</option>{{end}}
           </select>
           {{else}}
-          <input type="{{if eq .Type "number"}}number{{else}}text{{end}}" class="form-control" id="{{$plugin}}-{{.Key}}" name="{{.Key}}" value="{{.Value}}" placeholder="{{or .Placeholder .Default}}">
+          <input type="{{if eq .Type "number"}}number{{else}}text{{end}}" class="form-control" id="{{$plugin}}-{{.Key}}" name="{{.Key}}" value="{{or .Value .Default}}" placeholder="{{or .Placeholder .Default}}">
           {{end}}
           {{if .HasHelp}}<small class="form-hint">{{tk "plugin." $plugin ".field." .Key ".help"}}</small>{{end}}
         </div>

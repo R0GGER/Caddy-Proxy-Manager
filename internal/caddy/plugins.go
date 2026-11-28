@@ -323,7 +323,7 @@ var Plugins = []PluginDef{
 		Homepage: "https://github.com/JasonLovesDoggo/caddy-defender",
 		Fields: []PluginField{
 			{Key: "responder", Type: "select", Options: []string{"block", "garbage", "drop", "tarpit"}, Default: "block"},
-			{Key: "ranges", Type: "text", Default: "openai deepseek githubcopilot mistral"},
+			{Key: "ranges", Type: "text", Default: "aws azurepubliccloud deepseek gcloud githubcopilot openai"},
 		},
 		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
 			return []string{fmt.Sprintf("defender %s {\n\tranges %s\n}", def.Value(p, "responder"), strings.Join(words(def.Value(p, "ranges")), " "))}

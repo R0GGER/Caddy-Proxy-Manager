@@ -249,7 +249,7 @@ func TestGenerateExtraPlugins(t *testing.T) {
 		"cache {\n\t\tttl 120s\n\t\totter\n\t}",
 		"allow_countries NL BE",
 		"respond @cpm_geo_blocked 403",
-		"defender block {\n\t\tranges openai deepseek githubcopilot mistral\n\t}",
+		"defender block {\n\t\tranges aws azurepubliccloud deepseek gcloud githubcopilot openai\n\t}",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
