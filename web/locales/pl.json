@@ -308,7 +308,7 @@
     "plugin.defender.field.responder.label":  "Akcja",
     "plugin.defender.field.responder.help":  "block: komunikat 403. garbage: odsyłanie bezsensownych danych. drop: zamknięcie połączenia. tarpit: bardzo powolna odpowiedź.",
     "plugin.defender.field.ranges.label":  "Listy IP",
-    "plugin.defender.field.ranges.help":  "Oddzielone spacjami: nazwy z pluginu (openai deepseek githubcopilot mistral aws gcloud azurepubliccloud vpn ...) lub własne zakresy CIDR.",
+    "plugin.defender.field.ranges.help":  "Oddzielone spacjami: nazwy z pluginu (domyślnie: aws azurepubliccloud deepseek gcloud githubcopilot openai) lub własne zakresy CIDR.",
     "plugin.plausible.description":  "Wysyła odsłony stron do Plausible Analytics z serwera, bez JavaScriptu na Twojej stronie. Można włączyć dla poszczególnych hostów.",
     "plugin.plausible.setup":  "Dodaj witrynę w Plausible, włącz plugin i aktywuj go dla poszczególnych hostów. Żądania plików statycznych (css, js, obrazy, czcionki) i odpowiedzi z błędami nie są liczone.",
     "plugin.plausible.field.base_url.label":  "URL Plausible",

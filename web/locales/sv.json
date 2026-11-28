@@ -308,7 +308,7 @@
     "plugin.defender.field.responder.label":  "Åtgärd",
     "plugin.defender.field.responder.help":  "block: 403-meddelande. garbage: skicka tillbaka nonsens. drop: stäng anslutningen. tarpit: svara mycket långsamt.",
     "plugin.defender.field.ranges.label":  "IP-listor",
-    "plugin.defender.field.ranges.help":  "Separerade med mellanslag: namn från pluginet (openai deepseek githubcopilot mistral aws gcloud azurepubliccloud vpn ...) eller egna CIDR-intervall.",
+    "plugin.defender.field.ranges.help":  "Separerade med mellanslag: namn från pluginet (standard: aws azurepubliccloud deepseek gcloud githubcopilot openai) eller egna CIDR-intervall.",
     "plugin.plausible.description":  "Skickar sidvisningar till Plausible Analytics från servern, utan JavaScript på din webbplats. Kan aktiveras per host.",
     "plugin.plausible.setup":  "Lägg till webbplatsen i Plausible, aktivera pluginet och slå på det per host. Förfrågningar efter statiska filer (css, js, bilder, typsnitt) och felsvar räknas inte.",
     "plugin.plausible.field.base_url.label":  "Plausible-URL",

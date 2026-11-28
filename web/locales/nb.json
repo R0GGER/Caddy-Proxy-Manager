@@ -308,7 +308,7 @@
     "plugin.defender.field.responder.label":  "Handling",
     "plugin.defender.field.responder.help":  "block: 403-melding. garbage: send tilbake tull. drop: lukk tilkoblingen. tarpit: svar svært sakte.",
     "plugin.defender.field.ranges.label":  "IP-lister",
-    "plugin.defender.field.ranges.help":  "Atskilt med mellomrom: navn fra pluginen (openai deepseek githubcopilot mistral aws gcloud azurepubliccloud vpn ...) eller egne CIDR-områder.",
+    "plugin.defender.field.ranges.help":  "Atskilt med mellomrom: navn fra pluginen (standard: aws azurepubliccloud deepseek gcloud githubcopilot openai) eller egne CIDR-områder.",
     "plugin.plausible.description":  "Sender sidevisninger til Plausible Analytics fra serveren, uten JavaScript på nettstedet ditt. Kan aktiveres per host.",
     "plugin.plausible.setup":  "Legg til nettstedet i Plausible, aktiver pluginen og slå den på per host. Forespørsler etter statiske filer (css, js, bilder, skrifter) og feilsvar telles ikke.",
     "plugin.plausible.field.base_url.label":  "Plausible-URL",

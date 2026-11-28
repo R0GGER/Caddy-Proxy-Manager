@@ -308,7 +308,7 @@
     "plugin.defender.field.responder.label":  "Actie",
     "plugin.defender.field.responder.help":  "block: 403-melding. garbage: onzin terugsturen. drop: verbinding sluiten. tarpit: heel traag antwoorden.",
     "plugin.defender.field.ranges.label":  "IP-lijsten",
-    "plugin.defender.field.ranges.help":  "Gescheiden door spaties: namen uit de plugin (openai deepseek githubcopilot mistral aws gcloud azurepubliccloud vpn ...) of eigen CIDR-reeksen.",
+    "plugin.defender.field.ranges.help":  "Gescheiden door spaties: namen uit de plugin (standaard: aws azurepubliccloud deepseek gcloud githubcopilot openai) of eigen CIDR-reeksen.",
     "plugin.plausible.description":  "Stuurt paginaweergaven vanaf de server naar Plausible Analytics, zonder JavaScript op je website. Per host in te schakelen.",
     "plugin.plausible.setup":  "Voeg de site toe in Plausible, schakel de plugin in en activeer hem per host. Verzoeken voor statische bestanden (css, js, afbeeldingen, fonts) en foutantwoorden worden niet geteld.",
     "plugin.plausible.field.base_url.label":  "Plausible-URL",

@@ -308,7 +308,7 @@
     "plugin.defender.field.responder.label":  "Action",
     "plugin.defender.field.responder.help":  "block : message 403. garbage : renvoyer du contenu absurde. drop : fermer la connexion. tarpit : répondre très lentement.",
     "plugin.defender.field.ranges.label":  "Listes d\u0027IP",
-    "plugin.defender.field.ranges.help":  "Séparés par des espaces : noms issus du plugin (openai deepseek githubcopilot mistral aws gcloud azurepubliccloud vpn ...) ou vos propres plages CIDR.",
+    "plugin.defender.field.ranges.help":  "Séparés par des espaces : noms issus du plugin (par défaut : aws azurepubliccloud deepseek gcloud githubcopilot openai) ou vos propres plages CIDR.",
     "plugin.plausible.description":  "Envoie les pages vues à Plausible Analytics depuis le serveur, sans JavaScript sur votre site. Activable par hôte.",
     "plugin.plausible.setup":  "Ajoutez le site dans Plausible, activez le plugin puis activez-le par hôte. Les requêtes de fichiers statiques (css, js, images, polices) et les réponses d\u0027erreur ne sont pas comptées.",
     "plugin.plausible.field.base_url.label":  "URL de Plausible",

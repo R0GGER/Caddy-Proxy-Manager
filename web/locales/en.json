@@ -308,7 +308,7 @@
     "plugin.defender.field.responder.label":  "Action",
     "plugin.defender.field.responder.help":  "block: 403 message. garbage: send back nonsense. drop: close the connection. tarpit: respond very slowly.",
     "plugin.defender.field.ranges.label":  "IP lists",
-    "plugin.defender.field.ranges.help":  "Separated by spaces: names from the plugin (openai deepseek githubcopilot mistral aws gcloud azurepubliccloud vpn ...) or your own CIDR ranges.",
+    "plugin.defender.field.ranges.help":  "Separated by spaces: names from the plugin (default: aws azurepubliccloud deepseek gcloud githubcopilot openai) or your own CIDR ranges.",
     "plugin.plausible.description":  "Sends page views to Plausible Analytics from the server, without JavaScript on your website. Can be enabled per host.",
     "plugin.plausible.setup":  "Add the site in Plausible, enable the plugin and activate it per host. Requests for static files (css, js, images, fonts) and error responses are not counted.",
     "plugin.plausible.field.base_url.label":  "Plausible URL",
