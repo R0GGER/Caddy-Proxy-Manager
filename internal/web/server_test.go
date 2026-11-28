@@ -16,6 +16,7 @@ import (
 
 	"cpm/internal/auth"
 	"cpm/internal/caddy"
+	"cpm/internal/health"
 	"cpm/internal/db"
 	"cpm/internal/logs"
 	"cpm/internal/models"
@@ -112,7 +113,7 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer logStore.Close()
-	h, err := New(store, auth.NewManager([]byte("test-secret-test-secret-test-secret"), store), caddy.NewApplier(store), logStore, false)
+	h, err := New(store, auth.NewManager([]byte("test-secret-test-secret-test-secret"), store), caddy.NewApplier(store), logStore, health.New(store), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +138,7 @@ func TestEndToEnd(t *testing.T) {
 
 	c.get("/", http.StatusSeeOther)
 	for _, p := range []string{"/hosts/proxy", "/hosts/redirect", "/hosts/file", "/headers", "/headers/new", "/snippets", "/snippets/1",
-		"/global", "/plugins", "/logs", "/users", "/hosts/proxy/new/form", "/hosts/redirect/new/form", "/hosts/file/new/form", "/users/new/form", "/users/1/form"} {
+		"/global", "/global/caddyfile", "/global/history", "/plugins", "/logs", "/users", "/hosts/proxy/new/form", "/hosts/redirect/new/form", "/hosts/file/new/form", "/users/new/form", "/users/1/form"} {
 		c.get(p, http.StatusOK)
 	}
 
@@ -345,8 +346,23 @@ func TestEndToEnd(t *testing.T) {
 	c.post("/headers/templates/block_ai_bots/activate", url.Values{}, http.StatusNotFound)
 	c.post("/snippets/templates/nope/activate", url.Values{}, http.StatusNotFound)
 
+	// Extra global options have their own form; the main settings form leaves them alone.
+	if body := c.get("/status", http.StatusOK); !strings.Contains(body, `"Reachable":true`) {
+		t.Fatalf("status endpoint: %s", body)
+	}
+	c.post("/global/extra", url.Values{"global_extra": {"servers {\n\ttrusted_proxies static private_ranges\n}"}}, http.StatusSeeOther)
+	c.post("/global/extra", url.Values{"global_extra": {"servers {"}}, http.StatusUnprocessableEntity)
+	c.post("/global", url.Values{"caddy_admin_url": {caddySrv.URL}, "favicons": {"on"}, "file_server_root": {"/file_server"}}, http.StatusSeeOther)
+	if st, _ := store.GetSettings(); !strings.Contains(st.GlobalExtra, "trusted_proxies") || st.FileServerRoot != "/file_server" {
+		t.Fatalf("settings form changed the extra options or lost the root: extra %q, root %q", st.GlobalExtra, st.FileServerRoot)
+	}
+	if !strings.Contains(fc.loaded, "trusted_proxies static private_ranges") {
+		t.Fatalf("extra options not loaded:\n%s", fc.loaded)
+	}
+	c.post("/global/extra", url.Values{"global_extra": {""}}, http.StatusSeeOther)
+
 	// Caddyfile import: merge adds a proxy host without wiping redirects.
-	c.get("/global", http.StatusOK)
+	c.get("/global/caddyfile", http.StatusOK)
 	c.post("/global/import", url.Values{
 		"mode": {"merge"},
 		"caddyfile": {`merged.example.com {

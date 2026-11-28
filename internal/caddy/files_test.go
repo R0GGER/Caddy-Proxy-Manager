@@ -195,7 +195,7 @@ func TestApplierFileMode(t *testing.T) {
 	if !strings.HasPrefix(fc.loaded, ManagedMarker) || !strings.Contains(fc.loaded, "import /etc/caddy/cpm/sites/*.caddy") {
 		t.Fatalf("main file not loaded:\n%s", fc.loaded)
 	}
-	hist, _ := store.ListHistory(10)
+	hist, _ := store.ListHistoryPage(10, 0)
 	first, _ := store.GetHistory(hist[0].ID)
 	if len(first.Files) == 0 || !strings.Contains(first.Caddyfile, "reverse_proxy 10.0.0.1:80") {
 		t.Fatalf("history: %+v", first)

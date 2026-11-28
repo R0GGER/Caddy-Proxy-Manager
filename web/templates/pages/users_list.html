@@ -1,5 +1,5 @@
 {{define "actions"}}
-<a href="#" class="btn btn-primary" data-modal-url="/users/new/form">{{icon "plus"}}<span class="ms-1">{{t "users.add"}}</span></a>
+<a href="#" class="btn btn-primary" data-modal-url="/users/new/form"><i class="ti ti-plus icon"></i><span class="ms-1">{{t "users.add"}}</span></a>
 {{end}}
 
 {{define "content"}}
@@ -25,11 +25,11 @@
           <td class="text-secondary">{{fmtTime .CreatedAt}}</td>
           <td>
             <div class="btn-list">
-              <a href="#" class="btn btn-icon btn-ghost-primary" title="{{t "common.edit"}}" data-modal-url="/users/{{.ID}}/form">{{icon "pencil"}}</a>
+              <a href="#" class="btn btn-icon btn-ghost-primary" title="{{t "common.edit"}}" data-modal-url="/users/{{.ID}}/form"><i class="ti ti-pencil icon"></i></a>
               {{if ne .ID $.User.ID}}
               <form method="post" action="/users/{{.ID}}/delete">
                 <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-                <button type="submit" class="btn btn-icon btn-ghost-danger" title="{{t "common.delete"}}" data-confirm="{{t "users.confirm_delete" .Email}}">{{icon "trash"}}</button>
+                <button type="submit" class="btn btn-icon btn-ghost-danger" title="{{t "common.delete"}}" data-confirm="{{t "users.confirm_delete" .Email}}"><i class="ti ti-trash icon"></i></button>
               </form>
               {{end}}
             </div>

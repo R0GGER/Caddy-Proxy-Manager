@@ -16,7 +16,7 @@
 <form method="post" action="/error-pages/default-site" class="card mb-3">
   <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
   <div class="card-header">
-    <h3 class="card-title">{{icon "world"}}<span class="ms-2">{{t "errorpages.unknown_hosts"}}</span></h3>
+    <h3 class="card-title"><i class="ti ti-world icon"></i><span class="ms-2">{{t "errorpages.unknown_hosts"}}</span></h3>
   </div>
   <div class="card-body">
     {{template "form-error" .DefaultError}}
@@ -50,14 +50,14 @@
     </div>
   </div>
   <div class="card-footer text-end">
-    <button type="submit" class="btn btn-primary">{{icon "device-floppy"}}<span class="ms-1">{{t "common.save_apply"}}</span></button>
+    <button type="submit" class="btn btn-primary"><i class="ti ti-device-floppy icon"></i><span class="ms-1">{{t "common.save_apply"}}</span></button>
   </div>
 </form>
 
 <form method="post" action="/error-pages" class="card">
   <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
   <div class="card-header">
-    <h3 class="card-title">{{icon "alert-triangle"}}<span class="ms-2">{{t "nav.error_pages"}}</span></h3>
+    <h3 class="card-title"><i class="ti ti-alert-triangle icon"></i><span class="ms-2">{{t "nav.error_pages"}}</span></h3>
   </div>
   <div class="card-body">
     {{template "form-error" .Error}}
@@ -74,7 +74,7 @@
       <div class="col-lg-6">
         <div class="d-flex align-items-center mb-2">
           <label class="form-label mb-0" for="error_page_404">{{t "errorpages.page_404"}}</label>
-          <a href="/error-pages/404" target="_blank" rel="noopener" class="ms-auto small">{{icon "eye"}}<span class="ms-1">{{t "errorpages.preview"}}</span></a>
+          <a href="/error-pages/404" target="_blank" rel="noopener" class="ms-auto small"><i class="ti ti-eye icon"></i><span class="ms-1">{{t "errorpages.preview"}}</span></a>
         </div>
         <textarea id="error_page_404" name="error_page_404" data-editor rows="16">{{.Page404}}</textarea>
         <label class="form-check mt-2">
@@ -85,7 +85,7 @@
       <div class="col-lg-6">
         <div class="d-flex align-items-center mb-2">
           <label class="form-label mb-0" for="error_page_503">{{t "errorpages.page_503"}}</label>
-          <a href="/error-pages/503" target="_blank" rel="noopener" class="ms-auto small">{{icon "eye"}}<span class="ms-1">{{t "errorpages.preview"}}</span></a>
+          <a href="/error-pages/503" target="_blank" rel="noopener" class="ms-auto small"><i class="ti ti-eye icon"></i><span class="ms-1">{{t "errorpages.preview"}}</span></a>
         </div>
         <textarea id="error_page_503" name="error_page_503" data-editor rows="16">{{.Page503}}</textarea>
         <label class="form-check mt-2">
@@ -96,7 +96,7 @@
     </div>
   </div>
   <div class="card-footer text-end">
-    <button type="submit" class="btn btn-primary">{{icon "device-floppy"}}<span class="ms-1">{{t "common.save_apply"}}</span></button>
+    <button type="submit" class="btn btn-primary"><i class="ti ti-device-floppy icon"></i><span class="ms-1">{{t "common.save_apply"}}</span></button>
   </div>
 </form>
 {{end}}

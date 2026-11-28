@@ -2,14 +2,14 @@
 <form method="post" action="/apply" class="d-inline">
   <input type="hidden" name="csrf_token" value="{{.CSRF}}">
   <input type="hidden" name="back" value="/hosts/proxy">
-  <button type="submit" class="btn btn-outline-primary">{{icon "refresh"}}<span class="ms-1">{{t "common.reapply"}}</span></button>
+  <button type="submit" class="btn btn-outline-primary"><i class="ti ti-refresh icon"></i><span class="ms-1">{{t "common.reapply"}}</span></button>
 </form>
-<a href="#" class="btn btn-primary" data-modal-url="/hosts/proxy/new/form">{{icon "plus"}}<span class="ms-1">{{t "proxy.add"}}</span></a>
+<a href="#" class="btn btn-primary" data-modal-url="/hosts/proxy/new/form"><i class="ti ti-plus icon"></i><span class="ms-1">{{t "proxy.add"}}</span></a>
 {{end}}
 
 {{define "content"}}
 <div class="card" data-host-filter>
-  {{if .D.ProxyHosts}}{{template "host-filter"}}{{end}}
+  {{if .D.ProxyHosts}}{{template "host-filter" $}}{{end}}
   <div class="table-responsive">
     <table class="table table-vcenter card-table">
       <thead>
@@ -28,7 +28,8 @@
             {{$proto := "https"}}{{if eq .Scheme "http"}}{{$proto = "http"}}{{end}}
             {{$domains := split .Domains}}
             <div class="d-flex align-items-center gap-2">
-              {{if $.D.ShowFavicons}}{{with $domains}}{{$first := index . 0}}<span class="favicon">{{icon "world"}}<img src="{{faviconSrc $first (index $.D.Favicons $first)}}" alt="" loading="lazy" width="16" height="16"></span>{{end}}{{end}}
+              {{template "health-dot" ($.D.Dot "proxy" .ID "src")}}
+              {{if $.D.ShowFavicons}}{{with $domains}}{{$first := index . 0}}<span class="favicon"><i class="ti ti-world icon"></i><img src="{{faviconSrc $first (index $.D.Favicons $first)}}" alt="" loading="lazy" width="16" height="16"></span>{{end}}{{end}}
               <div class="fit-cell">
                 {{$badges := $.D.Badges .HostLinks}}<div class="fit-line domain-links" data-fit>{{range $i, $d := $domains}}{{if and (eq $i 0) $badges}}<a href="{{$proto}}://{{$d}}" target="_blank" rel="noopener noreferrer" class="source-link"><span class="source-text">{{$d}}</span>{{range $badges}}{{template "set-badge" .}}{{end}}</a>{{else}}<a href="{{$proto}}://{{$d}}" target="_blank" rel="noopener noreferrer">{{$d}}</a>{{end}}{{end}}</div>
                 {{if ne .Scheme "auto"}}<div class="small text-secondary">scheme: {{.Scheme}}</div>{{end}}
@@ -37,6 +38,7 @@
           </td>
           <td data-filter-text>
             <div class="dest-line">
+              {{template "health-dot" ($.D.Dot "proxy" .ID "dst")}}
               <a href="{{.DestinationURL}}" target="_blank" rel="noopener noreferrer" class="dest-link" title="{{.DestinationURL}}">{{.DestinationURL}}</a>
             </div>
           </td>
@@ -49,17 +51,17 @@
           <td class="text-center">{{template "status-badge" .Enabled}}</td>
           <td>
             <div class="dropdown">
-              <button type="button" class="btn btn-icon btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{t "common.actions"}}">{{icon "dots-vertical"}}</button>
+              <button type="button" class="btn btn-icon btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{t "common.actions"}}"><i class="ti ti-dots-vertical icon"></i></button>
               <div class="dropdown-menu dropdown-menu-end">
-                <a href="#" class="dropdown-item" data-modal-url="/hosts/proxy/{{.ID}}/form">{{icon "pencil"}}<span class="ms-2">{{t "common.edit"}}</span></a>
+                <a href="#" class="dropdown-item" data-modal-url="/hosts/proxy/{{.ID}}/form"><i class="ti ti-pencil icon"></i><span class="ms-2">{{t "common.edit"}}</span></a>
                 <form method="post" action="/hosts/proxy/{{.ID}}/toggle">
                   <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-                  <button type="submit" class="dropdown-item {{if .Enabled}}text-warning{{else}}text-success{{end}}">{{icon "power"}}<span class="ms-2">{{if .Enabled}}{{t "common.disable"}}{{else}}{{t "common.enable"}}{{end}}</span></button>
+                  <button type="submit" class="dropdown-item {{if .Enabled}}text-warning{{else}}text-success{{end}}"><i class="ti ti-power icon"></i><span class="ms-2">{{if .Enabled}}{{t "common.disable"}}{{else}}{{t "common.enable"}}{{end}}</span></button>
                 </form>
                 <div class="dropdown-divider"></div>
                 <form method="post" action="/hosts/proxy/{{.ID}}/delete">
                   <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-                  <button type="submit" class="dropdown-item text-danger" data-confirm="{{t "proxy.confirm_delete" .Domains}}">{{icon "trash"}}<span class="ms-2">{{t "common.delete"}}</span></button>
+                  <button type="submit" class="dropdown-item text-danger" data-confirm="{{t "proxy.confirm_delete" .Domains}}"><i class="ti ti-trash icon"></i><span class="ms-2">{{t "common.delete"}}</span></button>
                 </form>
               </div>
             </div>
@@ -68,7 +70,7 @@
       {{else}}
         <tr><td colspan="5" class="text-center text-secondary py-5">
           {{t "proxy.empty"}}<br>
-          <a href="#" class="btn btn-primary mt-3" data-modal-url="/hosts/proxy/new/form">{{icon "plus"}}<span class="ms-1">{{t "proxy.add"}}</span></a>
+          <a href="#" class="btn btn-primary mt-3" data-modal-url="/hosts/proxy/new/form"><i class="ti ti-plus icon"></i><span class="ms-1">{{t "proxy.add"}}</span></a>
         </td></tr>
       {{end}}
         <tr data-filter-empty hidden><td colspan="5" class="text-center text-secondary py-5">{{t "proxy.none_found"}}</td></tr>

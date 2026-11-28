@@ -3,7 +3,7 @@
 {{if not .Enabled}}
 <div class="alert alert-info" role="alert">
   <div class="d-flex">
-    <div class="me-2">{{icon "alert-triangle"}}</div>
+    <div class="me-2"><i class="ti ti-alert-triangle icon"></i></div>
     <div>{{th "logs.not_enabled"}}</div>
   </div>
 </div>
@@ -39,8 +39,8 @@
     </select>
     <div class="ms-auto btn-list">
       <button type="button" class="btn btn-success" data-logs-live aria-pressed="true">{{t "js.logs.live"}}</button>
-      <button type="button" class="btn" data-logs-refresh>{{icon "refresh"}}<span class="ms-1">{{t "logs.refresh"}}</span></button>
-      <a class="btn" href="/logs/download" data-logs-download>{{icon "device-floppy"}}<span class="ms-1">{{t "logs.download"}}</span></a>
+      <button type="button" class="btn" data-logs-refresh><i class="ti ti-refresh icon"></i><span class="ms-1">{{t "logs.refresh"}}</span></button>
+      <a class="btn" href="/logs/download" data-logs-download><i class="ti ti-device-floppy icon"></i><span class="ms-1">{{t "logs.download"}}</span></a>
     </div>
   </div>
   <pre class="logs-console" data-logs-console aria-live="polite"></pre>

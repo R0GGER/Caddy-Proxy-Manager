@@ -159,7 +159,7 @@ func TestMutateCommitsAndRollsBack(t *testing.T) {
 	}
 
 	// Rollback reloads an older version.
-	hist, _ := store.ListHistory(10)
+	hist, _ := store.ListHistoryPage(10, 0)
 	fc.loaded = ""
 	if err := a.Rollback(1, hist[0].ID); err != nil || fc.loaded == "" {
 		t.Fatalf("rollback: %v", err)

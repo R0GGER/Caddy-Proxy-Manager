@@ -16,6 +16,7 @@ import (
 
 	"cpm/internal/auth"
 	"cpm/internal/caddy"
+	"cpm/internal/health"
 	"cpm/internal/db"
 	"cpm/internal/logs"
 	"cpm/internal/models"
@@ -79,7 +80,7 @@ func TestFileBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer logStore.Close()
-	h, err := New(store, auth.NewManager([]byte("test-secret-test-secret-test-secret"), store), caddy.NewApplier(store), logStore, false)
+	h, err := New(store, auth.NewManager([]byte("test-secret-test-secret-test-secret"), store), caddy.NewApplier(store), logStore, health.New(store), false)
 	if err != nil {
 		t.Fatal(err)
 	}

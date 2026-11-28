@@ -16,6 +16,7 @@ import (
 	"cpm/internal/caddy"
 	"cpm/internal/config"
 	"cpm/internal/db"
+	"cpm/internal/health"
 	"cpm/internal/logs"
 	"cpm/internal/models"
 	"cpm/internal/web"
@@ -104,7 +105,8 @@ func run() int {
 		applier.StartupApply()
 	}()
 
-	handler, err := web.New(store, auth.NewManager(cfg.Secret, store), applier, logStore, len(cfg.CaddyRun) > 0)
+	monitor := health.New(store)
+	handler, err := web.New(store, auth.NewManager(cfg.Secret, store), applier, logStore, monitor, len(cfg.CaddyRun) > 0)
 	if err != nil {
 		log.Fatalf("web: %v", err)
 	}
@@ -115,9 +117,11 @@ func run() int {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	srv.RegisterOnShutdown(logStore.Hub.Close)
+	srv.RegisterOnShutdown(monitor.Close)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go monitor.Start(ctx)
 
 	go func() {
 		log.Printf("Caddy Proxy Manager listening on %s (data: %s)", cfg.Addr, cfg.DataDir)

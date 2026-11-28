@@ -1,0 +1,85 @@
+{{define "actions"}}{{template "settings-actions" .}}{{end}}
+
+{{define "content"}}
+{{with .D}}
+{{$open := "preview"}}{{if .ImportError}}{{$open = "import"}}{{else if .ExtraError}}{{$open = "extra"}}{{end}}
+<div class="accordion accordion-inverted plugin-accordion" id="caddyfile-accordion">
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button{{if ne $open "import"}} collapsed{{end}}" type="button" data-bs-toggle="collapse" data-bs-target="#acc-import" aria-expanded="{{eq $open "import"}}" aria-controls="acc-import">
+          <span class="accordion-button-toggle"><i class="ti ti-chevron-down icon"></i></span>
+          <span class="d-flex align-items-center gap-2 w-100 me-3"><span class="plugin-icon"><i class="ti ti-upload icon"></i></span><span class="plugin-name">{{t "global.import"}}</span></span>
+        </button>
+      </h2>
+      <div id="acc-import" class="accordion-collapse collapse{{if eq $open "import"}} show{{end}}" data-bs-parent="#caddyfile-accordion">
+        <div class="accordion-body">
+          <form method="post" action="/global/import" id="caddyfile-import-form" data-confirm-replace="{{t "global.import_replace_confirm"}}">
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+            {{template "form-error" .ImportError}}
+            <p class="text-secondary small">{{th "global.import_intro"}}</p>
+            <div class="mb-3">
+              <textarea id="import_caddyfile" name="caddyfile" data-editor rows="16" placeholder="(sec_headers) {&#10;&#9;header { ... }&#10;}&#10;&#10;app.example.com {&#10;&#9;import sec_headers&#10;&#9;reverse_proxy 192.168.1.10:3000&#10;}">{{.ImportText}}</textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">{{t "global.import_mode"}}</label>
+              <label class="form-check">
+                <input class="form-check-input" type="radio" name="mode" value="merge" {{if ne .ImportMode "replace"}}checked{{end}}>
+                <span class="form-check-label">{{th "global.import_merge"}}</span>
+              </label>
+              <label class="form-check">
+                <input class="form-check-input" type="radio" name="mode" value="replace" {{if eq .ImportMode "replace"}}checked{{end}}>
+                <span class="form-check-label">{{th "global.import_replace"}}</span>
+              </label>
+            </div>
+            <div class="text-end">
+              <button type="submit" class="btn btn-primary"><i class="ti ti-device-floppy icon"></i><span class="ms-1">{{t "global.import_submit"}}</span></button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button{{if ne $open "extra"}} collapsed{{end}}" type="button" data-bs-toggle="collapse" data-bs-target="#acc-extra" aria-expanded="{{eq $open "extra"}}" aria-controls="acc-extra">
+          <span class="accordion-button-toggle"><i class="ti ti-chevron-down icon"></i></span>
+          <span class="d-flex align-items-center gap-2 w-100 me-3"><span class="plugin-icon"><i class="ti ti-settings icon"></i></span><span class="plugin-name">{{t "global.extra"}}</span></span>
+        </button>
+      </h2>
+      <div id="acc-extra" class="accordion-collapse collapse{{if eq $open "extra"}} show{{end}}" data-bs-parent="#caddyfile-accordion">
+        <div class="accordion-body">
+          <form method="post" action="/global/extra">
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+            {{template "form-error" .ExtraError}}
+            <textarea id="global_extra" name="global_extra" data-editor rows="8">{{.Settings.GlobalExtra}}</textarea>
+            <small class="form-hint mb-3">{{th "global.extra_hint"}}</small>
+            <div class="text-end">
+              <button type="submit" class="btn btn-primary"><i class="ti ti-device-floppy icon"></i><span class="ms-1">{{t "common.save_apply"}}</span></button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <h2 class="accordion-header">
+        <button class="accordion-button{{if ne $open "preview"}} collapsed{{end}}" type="button" data-bs-toggle="collapse" data-bs-target="#acc-preview" aria-expanded="{{eq $open "preview"}}" aria-controls="acc-preview">
+          <span class="accordion-button-toggle"><i class="ti ti-chevron-down icon"></i></span>
+          <span class="d-flex align-items-center gap-2 w-100 me-3"><span class="plugin-icon"><i class="ti ti-eye icon"></i></span><span class="plugin-name">{{t "global.preview"}}</span><span class="plugin-desc ms-auto d-none d-md-block">{{t "global.preview_hint"}}</span></span>
+        </button>
+      </h2>
+      <div id="acc-preview" class="accordion-collapse collapse{{if eq $open "preview"}} show{{end}}" data-bs-parent="#caddyfile-accordion">
+        <div class="accordion-body">
+          {{if .PreviewErr}}
+          {{template "form-error" .PreviewErr}}
+          {{else}}
+          <div class="cm-tall">
+            <textarea data-editor="readonly">{{.Preview}}</textarea>
+          </div>
+          {{end}}
+        </div>
+      </div>
+    </div>
+</div>
+{{end}}
+{{end}}

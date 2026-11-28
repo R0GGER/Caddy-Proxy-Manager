@@ -1,9 +1,12 @@
 package models
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -30,6 +33,15 @@ const (
 	KeyCaddyConfigDir     = "caddy_config_dir"
 	KeyFaviconsDisabled   = "favicons_disabled"
 	KeyFileServerRoot     = "file_server_root"
+	KeyHealthDisabled     = "health_disabled"
+	KeyHealthInterval     = "health_interval"
+)
+
+// Bounds and default of Settings.HealthInterval, in seconds.
+const (
+	HealthIntervalMin     = 10
+	HealthIntervalMax     = 3600
+	HealthIntervalDefault = 30
 )
 
 // DefaultFileServerRoot is the file server root when none is set.
@@ -74,9 +86,26 @@ type Settings struct {
 	// FileServerRoot is the directory, as Caddy sees it, that holds the
 	// folders of the file server hosts.
 	FileServerRoot string
+	// HealthDisabled switches off the up/down checks of the hosts.
+	HealthDisabled bool
+	// HealthInterval is the time between two up/down checks in seconds;
+	// 0 means the default.
+	HealthInterval int
 }
 
 func (s Settings) FileMode() bool { return s.ConfigMode == ConfigModeFile }
+
+// HealthSeconds returns the up/down check interval, or the default when unset.
+func (s Settings) HealthSeconds() int {
+	if s.HealthInterval < HealthIntervalMin || s.HealthInterval > HealthIntervalMax {
+		return HealthIntervalDefault
+	}
+	return s.HealthInterval
+}
+
+func (s Settings) HealthEvery() time.Duration {
+	return time.Duration(s.HealthSeconds()) * time.Second
+}
 
 // FileRoot returns the file server root without trailing slash, so the
 // filesystem root "/" yields "".
@@ -145,6 +174,7 @@ func (s *Store) GetSettings() (Settings, error) {
 		kv[k] = v
 	}
 	last, _ := strconv.ParseInt(kv[KeyLastApplyAt], 10, 64)
+	healthInterval, _ := strconv.Atoi(kv[KeyHealthInterval])
 	return Settings{
 		CaddyAdminURL:      kv[KeyCaddyAdminURL],
 		AdminListen:        kv[KeyAdminListen],
@@ -171,6 +201,8 @@ func (s *Store) GetSettings() (Settings, error) {
 		CaddyConfigDir: kv[KeyCaddyConfigDir],
 		FaviconsDisabled: kv[KeyFaviconsDisabled] == "1",
 		FileServerRoot:   kv[KeyFileServerRoot],
+		HealthDisabled:   kv[KeyHealthDisabled] == "1",
+		HealthInterval:   healthInterval,
 	}, rows.Err()
 }
 
@@ -190,15 +222,23 @@ func (s *Store) SaveStorage(mode, dir, caddyDir string) error {
 
 // SaveGlobalSettings stores the user editable settings.
 func (s *Store) SaveGlobalSettings(st Settings) error {
-	dryRun, noFavicons := "", ""
+	dryRun, noFavicons, noHealth, healthInterval := "", "", "", ""
 	if st.DryRun {
 		dryRun = "1"
 	}
 	if st.FaviconsDisabled {
 		noFavicons = "1"
 	}
+	if st.HealthDisabled {
+		noHealth = "1"
+	}
+	if st.HealthInterval > 0 {
+		healthInterval = strconv.Itoa(st.HealthInterval)
+	}
 	for k, v := range map[string]string{
 		KeyFaviconsDisabled:   noFavicons,
+		KeyHealthDisabled:     noHealth,
+		KeyHealthInterval:     healthInterval,
 		KeyCaddyAdminURL:      st.CaddyAdminURL,
 		KeyAdminListen:        st.AdminListen,
 		KeyACMEEmail:          st.ACMEEmail,
@@ -347,25 +387,79 @@ func (s *Store) AddHistory(caddyfile string, files []ConfigFile, note string, us
 	if userID > 0 {
 		uid = userID
 	}
-	rawFiles := ""
-	if len(files) > 0 {
-		b, err := json.Marshal(files)
-		if err != nil {
-			return err
-		}
-		rawFiles = string(b)
+	rawFiles, err := marshalFiles(files)
+	if err != nil {
+		return err
 	}
 	if _, err := s.q.Exec(`INSERT INTO config_history (caddyfile, files, note, user_id, created_at) VALUES (?, ?, ?, ?, ?)`,
 		caddyfile, rawFiles, note, uid, now()); err != nil {
 		return err
 	}
-	_, err := s.q.Exec(`DELETE FROM config_history WHERE id NOT IN (SELECT id FROM config_history ORDER BY id DESC LIMIT ?)`, historyKeep)
+	_, err = s.q.Exec(`DELETE FROM config_history WHERE id NOT IN (SELECT id FROM config_history ORDER BY id DESC LIMIT ?)`, historyKeep)
 	return err
 }
 
-func (s *Store) ListHistory(limit int) ([]HistoryEntry, error) {
-	rows, err := s.q.Query(`SELECT h.id, h.note, COALESCE(h.user_id, 0), COALESCE(u.email, ''), h.created_at
-		FROM config_history h LEFT JOIN users u ON u.id = h.user_id ORDER BY h.id DESC LIMIT ?`, limit)
+func marshalFiles(files []ConfigFile) (string, error) {
+	if len(files) == 0 {
+		return "", nil
+	}
+	b, err := json.Marshal(files)
+	return string(b), err
+}
+
+// HistoryUnchanged reports whether the latest history entry holds exactly
+// this config.
+func (s *Store) HistoryUnchanged(caddyfile string, files []ConfigFile) (bool, error) {
+	rawFiles, err := marshalFiles(files)
+	if err != nil {
+		return false, err
+	}
+	var lastCaddyfile, lastFiles string
+	err = s.q.QueryRow(`SELECT caddyfile, files FROM config_history ORDER BY id DESC LIMIT 1`).Scan(&lastCaddyfile, &lastFiles)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil && lastCaddyfile == caddyfile && lastFiles == rawFiles, err
+}
+
+// DeleteUnchangedHistory removes entries whose config equals the entry before
+// them, except those for which keep returns true; it returns the number removed.
+func (s *Store) DeleteUnchangedHistory(keep func(note string) bool) (int, error) {
+	rows, err := s.q.Query(`SELECT h.id, h.note FROM config_history h JOIN config_history p
+			ON p.id = (SELECT MAX(x.id) FROM config_history x WHERE x.id < h.id)
+		WHERE p.caddyfile = h.caddyfile AND p.files = h.files`)
+	if err != nil {
+		return 0, err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		var note string
+		if err := rows.Scan(&id, &note); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if !keep(note) {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	for _, id := range ids {
+		if _, err := s.q.Exec(`DELETE FROM config_history WHERE id = ?`, id); err != nil {
+			return 0, err
+		}
+	}
+	return len(ids), nil
+}
+
+// ListHistoryPage returns history entries newest first, including the
+// Caddyfile but not the files.
+func (s *Store) ListHistoryPage(limit, offset int) ([]HistoryEntry, error) {
+	rows, err := s.q.Query(`SELECT h.id, h.caddyfile, h.note, COALESCE(h.user_id, 0), COALESCE(u.email, ''), h.created_at
+		FROM config_history h LEFT JOIN users u ON u.id = h.user_id ORDER BY h.id DESC LIMIT ? OFFSET ?`, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -373,12 +467,21 @@ func (s *Store) ListHistory(limit int) ([]HistoryEntry, error) {
 	var out []HistoryEntry
 	for rows.Next() {
 		var e HistoryEntry
-		if err := rows.Scan(&e.ID, &e.Note, &e.UserID, &e.UserEmail, &e.CreatedAt); err != nil {
+		if err := rows.Scan(&e.ID, &e.Caddyfile, &e.Note, &e.UserID, &e.UserEmail, &e.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, e)
 	}
 	return out, rows.Err()
+}
+
+// PreviousHistory returns the newest entry older than id, without files.
+func (s *Store) PreviousHistory(id int64) (HistoryEntry, error) {
+	var e HistoryEntry
+	err := s.q.QueryRow(`SELECT h.id, h.caddyfile, h.note, COALESCE(h.user_id, 0), COALESCE(u.email, ''), h.created_at
+		FROM config_history h LEFT JOIN users u ON u.id = h.user_id WHERE h.id < ? ORDER BY h.id DESC LIMIT 1`, id).
+		Scan(&e.ID, &e.Caddyfile, &e.Note, &e.UserID, &e.UserEmail, &e.CreatedAt)
+	return e, notFound(err)
 }
 
 func (s *Store) GetHistory(id int64) (HistoryEntry, error) {

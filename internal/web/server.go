@@ -8,6 +8,7 @@ import (
 
 	"cpm/internal/auth"
 	"cpm/internal/caddy"
+	"cpm/internal/health"
 	"cpm/internal/logs"
 	"cpm/internal/models"
 	assets "cpm/web"
@@ -18,18 +19,19 @@ type Server struct {
 	auth     *auth.Manager
 	applier  *caddy.Applier
 	logs     *logs.Store
+	health   *health.Monitor
 	r        *renderer
 	favicons *faviconCache
 	// bundledCaddy is true when CPM runs Caddy itself (all-in-one image).
 	bundledCaddy bool
 }
 
-func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore *logs.Store, bundledCaddy bool) (http.Handler, error) {
+func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore *logs.Store, monitor *health.Monitor, bundledCaddy bool) (http.Handler, error) {
 	r, err := newRenderer(assets.FS)
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{store: store, auth: am, applier: applier, logs: logStore, r: r, favicons: newFaviconCache(), bundledCaddy: bundledCaddy}
+	s := &Server{store: store, auth: am, applier: applier, logs: logStore, health: monitor, r: r, favicons: newFaviconCache(), bundledCaddy: bundledCaddy}
 
 	staticFS, err := fs.Sub(assets.FS, "static")
 	if err != nil {
@@ -59,6 +61,8 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 		http.Redirect(w, r, "/hosts/proxy", http.StatusSeeOther)
 	})
 	user("GET /favicon/{domain}", s.favicon)
+	user("GET /hosts/health/stream", s.hostHealthStream)
+	user("POST /hosts/health/toggle", s.hostHealthToggle)
 
 	user("GET /hosts/proxy", s.proxyList)
 	user("GET /hosts/proxy/{id}/form", s.proxyForm)
@@ -91,11 +95,14 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 		user("POST "+k.Path+"/templates/{name}/activate", s.setActivate(k))
 	}
 
-	user("GET /global", s.globalPage)
+	user("GET /global", s.settingsPage(pageGlobal))
 	user("POST /global", s.globalSave)
+	user("GET /global/caddyfile", s.settingsPage(pageCaddyfile))
+	user("GET /global/history", s.settingsPage(pageHistory))
+	user("POST /global/extra", s.globalExtraSave)
 	user("POST /global/import", s.globalImport)
 	user("POST /global/test", s.globalTest)
-	user("POST /global/storage", s.globalStorageSave)
+	user("GET /status", s.caddyStatus)
 	user("POST /global/storage/test", s.globalStorageTest)
 
 	user("GET /error-pages", s.errorPagesPage)

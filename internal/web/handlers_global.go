@@ -13,51 +13,150 @@ import (
 	"cpm/internal/models"
 )
 
-const historyVisible = 5
+const historyPerPage = 10
+
+// historyItem is one row of the audit log with what changed compared to the
+// version before it.
+type historyItem struct {
+	models.HistoryEntry
+	Changes caddy.Changes
+}
+
+// historySitesShown is the number of changed sites listed per audit log row.
+const historySitesShown = 5
+
+func (h historyItem) ShownSites() []caddy.SiteChange {
+	return h.Changes.Sites[:min(len(h.Changes.Sites), historySitesShown)]
+}
+
+func (h historyItem) MoreSites() int {
+	return max(len(h.Changes.Sites)-historySitesShown, 0)
+}
+
+// historyDetail is the data of the history detail page.
+type historyDetail struct {
+	models.HistoryEntry
+	Changes caddy.Changes
+	Hunks   []caddy.Hunk
+	PrevID  int64
+}
 
 type globalData struct {
-	Settings    models.Settings
-	HasToken    bool
-	Preview     string
-	PreviewErr  string
-	History     []models.HistoryEntry
-	HistoryShow int
-	HistoryMore int
-	Status      caddy.Status
-	Error       string
+	Settings     models.Settings
+	HasToken     bool
+	Preview      string
+	PreviewErr   string
+	History      []historyItem
+	HistoryPager pager
+	Error        string
 	ImportText  string
 	ImportMode  string
 	ImportError string
+	ExtraError  string
+	// Path is the URL of the settings page, to return to after a re-apply.
+	Path string
 	// Files is the generated file set in file mode.
 	Files        []caddy.File
 	StorageError string
 }
 
-func (s *Server) globalData(r *http.Request, st models.Settings) globalData {
+// settingsView is one page of the Settings menu.
+type settingsView struct {
+	template, active, title, path string
+}
+
+var (
+	pageCaddyfile = settingsView{"settings_caddyfile", "settings-caddyfile", "nav.settings_caddyfile", "/global/caddyfile"}
+	pageGlobal    = settingsView{"global", "settings-global", "nav.settings_global", "/global"}
+	pageHistory   = settingsView{"settings_history", "audit", "nav.audit_logs", "/global/history"}
+)
+
+func (s *Server) globalData(st models.Settings) globalData {
 	d := globalData{Settings: st, HasToken: st.CloudflareAPIToken != ""}
 	d.Settings.CloudflareAPIToken = ""
-	var err error
-	if d.Preview, err = s.applier.Preview(); err != nil {
-		d.PreviewErr = s.errText(r, err)
-	} else {
-		d.Files, _ = s.applier.Files()
-	}
-	d.History, _ = s.store.ListHistory(50)
-	d.HistoryShow = historyVisible
-	if n := len(d.History) - historyVisible; n > 0 {
-		d.HistoryMore = n
-	}
-	d.Status = s.applier.Status()
 	return d
 }
 
-func (s *Server) globalPage(w http.ResponseWriter, r *http.Request) {
-	st, err := s.store.GetSettings()
-	if err != nil {
-		s.serverError(w, r, err)
-		return
+// renderSettings loads what only some pages show and renders page v.
+func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status int, v settingsView, d globalData) {
+	d.Path = v.path
+	switch v {
+	case pageCaddyfile:
+		var err error
+		if d.Preview, err = s.applier.Preview(); err != nil {
+			d.PreviewErr = s.errText(r, err)
+		}
+	case pageGlobal:
+		d.Files, _ = s.applier.Files()
+	case pageHistory:
+		s.loadHistoryPage(r, &d)
 	}
-	s.page(w, r, http.StatusOK, "global", s.T(r, "nav.settings"), "global", s.globalData(r, st))
+	s.page(w, r, status, v.template, s.T(r, v.title), v.active, d)
+}
+
+// pager is a server-side page navigation; Links holds page numbers with 0
+// for a gap, like the client-side pager in app.js.
+type pager struct {
+	Page, Pages, Prev, Next int
+	First, Last, Total      int
+	Links                   []int
+}
+
+func newPager(r *http.Request, total, size int) pager {
+	p := pager{Total: total, Pages: max((total+size-1)/size, 1)}
+	p.Page, _ = strconv.Atoi(r.URL.Query().Get("page"))
+	p.Page = min(max(p.Page, 1), p.Pages)
+	p.Prev, p.Next = p.Page-1, p.Page+1
+	if p.Next > p.Pages {
+		p.Next = 0
+	}
+	p.First, p.Last = (p.Page-1)*size+1, min(p.Page*size, total)
+	for i := 1; i <= p.Pages; i++ {
+		if i == 1 || i == p.Pages || abs(i-p.Page) <= 1 {
+			p.Links = append(p.Links, i)
+		} else if abs(i-p.Page) == 2 {
+			p.Links = append(p.Links, 0)
+		}
+	}
+	return p
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}
+
+// loadHistoryPage fills the audit log page selected by ?page=.
+func (s *Server) loadHistoryPage(r *http.Request, d *globalData) {
+	total, _ := s.store.CountHistory()
+	d.HistoryPager = newPager(r, total, historyPerPage)
+	// One extra entry so the last row on the page has a version to compare with.
+	entries, _ := s.store.ListHistoryPage(historyPerPage+1, (d.HistoryPager.Page-1)*historyPerPage)
+	for i, e := range entries {
+		if i == historyPerPage {
+			break
+		}
+		item := historyItem{HistoryEntry: e}
+		if i+1 < len(entries) {
+			item.Changes = caddy.CompareConfigs(entries[i+1].Caddyfile, e.Caddyfile)
+		} else {
+			item.Changes.Initial = true
+		}
+		d.History = append(d.History, item)
+	}
+}
+
+func (s *Server) settingsPage(v settingsView) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		st, err := s.store.GetSettings()
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		s.renderSettings(w, r, http.StatusOK, v, s.globalData(st))
+	}
 }
 
 func normalizeAdminURL(raw string) (string, error) {
@@ -83,8 +182,12 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 	st.ACMEEmail = strings.TrimSpace(r.PostFormValue("acme_email"))
 	st.DryRun = r.PostFormValue("dry_run") == "on"
 	st.FaviconsDisabled = r.PostFormValue("favicons") != "on"
-	st.FileServerRoot = strings.TrimSpace(r.PostFormValue("file_server_root"))
-	st.GlobalExtra = strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("global_extra"), "\r\n", "\n"))
+	st.HealthDisabled = r.PostFormValue("health") != "on"
+	healthInterval := strings.TrimSpace(r.PostFormValue("health_interval"))
+	// The interval field is disabled, and so not posted, while checks are off.
+	if _, posted := r.PostForm["health_interval"]; posted {
+		st.HealthInterval, _ = strconv.Atoi(healthInterval)
+	}
 	if token := strings.TrimSpace(r.PostFormValue("cloudflare_api_token")); token != "" {
 		st.CloudflareAPIToken = token
 	} else if r.PostFormValue("clear_cloudflare_token") == "on" {
@@ -100,34 +203,79 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 			err = i18n.Errorf("global.err.log_address")
 		}
 	}
-	if err == nil && st.FileServerRoot != "" && (!isAbsAnyOS(st.FileServerRoot) || strings.ContainsAny(st.FileServerRoot, "{}\"\n\r")) {
-		err = i18n.Errorf("global.err.file_root")
-	}
 	if err == nil && strings.ContainsAny(st.AdminListen, " \t{}") {
 		err = i18n.Errorf("global.err.admin_listen")
 	}
-	if err == nil && strings.Count(st.GlobalExtra, "{") != strings.Count(st.GlobalExtra, "}") {
+	if err == nil && healthInterval != "" && (st.HealthInterval < models.HealthIntervalMin || st.HealthInterval > models.HealthIntervalMax) {
+		err = i18n.Errorf("global.err.health_interval", models.HealthIntervalMin, models.HealthIntervalMax)
+	}
+
+	f, storageErr := parseStorageForm(r)
+	st.ConfigMode, st.ConfigDir, st.CaddyConfigDir = f.Mode, f.Dir, f.CaddyDir
+	st.FileServerRoot = strings.TrimSpace(r.PostFormValue("file_server_root"))
+	if storageErr == nil && st.FileServerRoot != "" && (!isAbsAnyOS(st.FileServerRoot) || strings.ContainsAny(st.FileServerRoot, "{}\"\n\r")) {
+		storageErr = i18n.Errorf("global.err.file_root")
+	}
+	if err == nil && storageErr == nil && f.Mode == models.ConfigModeFile {
+		storageErr = s.applier.Probe(st.CaddyAdminURL, f.Dir, f.CaddyDir)
+	}
+
+	var warning error
+	if err == nil && storageErr == nil {
+		warning, err = s.applier.Mutate(currentUserID(r), s.T(r, "note.settings_saved"), func(tx *models.Store) error {
+			if err := tx.SaveGlobalSettings(st); err != nil {
+				return err
+			}
+			return tx.SaveStorage(f.Mode, f.Dir, f.CaddyDir)
+		})
+	}
+	if err != nil || storageErr != nil {
+		if st.CaddyAdminURL == "" {
+			st.CaddyAdminURL = r.PostFormValue("caddy_admin_url")
+		}
+		d := s.globalData(current)
+		d.Settings = st
+		d.Settings.CloudflareAPIToken = ""
+		if err != nil {
+			d.Error = s.errText(r, err)
+		}
+		if storageErr != nil {
+			d.StorageError = s.errText(r, storageErr)
+		}
+		s.renderSettings(w, r, http.StatusUnprocessableEntity, pageGlobal, d)
+		return
+	}
+	s.health.Kick()
+	s.flashResult(w, r, s.T(r, "flash.settings_saved"), warning)
+	http.Redirect(w, r, pageGlobal.path, http.StatusSeeOther)
+}
+
+func (s *Server) globalExtraSave(w http.ResponseWriter, r *http.Request) {
+	current, err := s.store.GetSettings()
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	st := current
+	st.GlobalExtra = strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("global_extra"), "\r\n", "\n"))
+	if strings.Count(st.GlobalExtra, "{") != strings.Count(st.GlobalExtra, "}") {
 		err = i18n.Errorf("global.err.extra_braces")
 	}
 	var warning error
 	if err == nil {
-		warning, err = s.applier.Mutate(currentUserID(r), s.T(r, "note.settings_saved"), func(tx *models.Store) error {
-			return tx.SaveGlobalSettings(st)
+		warning, err = s.applier.Mutate(currentUserID(r), s.T(r, "note.global_extra_saved"), func(tx *models.Store) error {
+			return tx.SetSetting(models.KeyGlobalExtra, st.GlobalExtra)
 		})
 	}
 	if err != nil {
-		if st.CaddyAdminURL == "" {
-			st.CaddyAdminURL = r.PostFormValue("caddy_admin_url")
-		}
-		d := s.globalData(r, current)
-		d.Settings = st
-		d.Settings.CloudflareAPIToken = ""
-		d.Error = s.errText(r, err)
-		s.page(w, r, http.StatusUnprocessableEntity, "global", s.T(r, "nav.settings"), "global", d)
+		d := s.globalData(current)
+		d.Settings.GlobalExtra = st.GlobalExtra
+		d.ExtraError = s.errText(r, err)
+		s.renderSettings(w, r, http.StatusUnprocessableEntity, pageCaddyfile, d)
 		return
 	}
-	s.flashResult(w, r, s.T(r, "flash.settings_saved"), warning)
-	http.Redirect(w, r, "/global", http.StatusSeeOther)
+	s.flashResult(w, r, s.T(r, "flash.global_extra_saved"), warning)
+	http.Redirect(w, r, pageCaddyfile.path, http.StatusSeeOther)
 }
 
 func (s *Server) globalImport(w http.ResponseWriter, r *http.Request) {
@@ -143,11 +291,11 @@ func (s *Server) globalImport(w http.ResponseWriter, r *http.Request) {
 	}
 
 	renderErr := func(err error) {
-		d := s.globalData(r, st)
+		d := s.globalData(st)
 		d.ImportText = raw
 		d.ImportMode = string(mode)
 		d.ImportError = s.errText(r, err)
-		s.page(w, r, http.StatusUnprocessableEntity, "global", s.T(r, "nav.settings"), "global", d)
+		s.renderSettings(w, r, http.StatusUnprocessableEntity, pageCaddyfile, d)
 	}
 
 	parsed, err := caddy.ParseCaddyfile(raw)
@@ -171,7 +319,7 @@ func (s *Server) globalImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.flashResult(w, r, s.T(r, "flash.imported", mode, stats.Proxies, stats.Redirects, stats.Headers, stats.Snippets), warning)
-	http.Redirect(w, r, "/global", http.StatusSeeOther)
+	http.Redirect(w, r, pageCaddyfile.path, http.StatusSeeOther)
 }
 
 func (s *Server) globalTest(w http.ResponseWriter, r *http.Request) {
@@ -222,31 +370,10 @@ func isAbsAnyOS(p string) bool {
 		(len(p) > 2 && p[1] == ':' && (p[2] == '/' || p[2] == '\\'))
 }
 
-func (s *Server) globalStorageSave(w http.ResponseWriter, r *http.Request) {
-	current, err := s.store.GetSettings()
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	f, err := parseStorageForm(r)
-	if err == nil && f.Mode == models.ConfigModeFile {
-		err = s.applier.Probe(current.CaddyAdminURL, f.Dir, f.CaddyDir)
-	}
-	var warning error
-	if err == nil {
-		warning, err = s.applier.Mutate(currentUserID(r), s.T(r, "note.storage_changed"), func(tx *models.Store) error {
-			return tx.SaveStorage(f.Mode, f.Dir, f.CaddyDir)
-		})
-	}
-	if err != nil {
-		d := s.globalData(r, current)
-		d.Settings.ConfigMode, d.Settings.ConfigDir, d.Settings.CaddyConfigDir = f.Mode, f.Dir, f.CaddyDir
-		d.StorageError = s.errText(r, err)
-		s.page(w, r, http.StatusUnprocessableEntity, "global", s.T(r, "nav.settings"), "global", d)
-		return
-	}
-	s.flashResult(w, r, s.T(r, "flash.storage_saved"), warning)
-	http.Redirect(w, r, "/global", http.StatusSeeOther)
+// caddyStatus feeds the Caddy status on the Settings pages; it is fetched after the
+// page has loaded because an unreachable Caddy takes seconds to time out.
+func (s *Server) caddyStatus(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, struct{ Reachable bool }{s.applier.Status().Reachable})
 }
 
 type connectionTestResult struct {
@@ -295,7 +422,15 @@ func (s *Server) historyView(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.page(w, r, http.StatusOK, "history_view", s.T(r, "history.title", id), "global", e)
+	d := historyDetail{HistoryEntry: e}
+	if prev, err := s.store.PreviousHistory(id); err == nil {
+		d.PrevID = prev.ID
+		d.Changes = caddy.CompareConfigs(prev.Caddyfile, e.Caddyfile)
+		d.Hunks = caddy.DiffLines(prev.Caddyfile, e.Caddyfile)
+	} else {
+		d.Changes.Initial = true
+	}
+	s.page(w, r, http.StatusOK, "history_view", s.T(r, "history.title", id), pageHistory.active, d)
 }
 
 func (s *Server) historyRollback(w http.ResponseWriter, r *http.Request) {
@@ -309,5 +444,5 @@ func (s *Server) historyRollback(w http.ResponseWriter, r *http.Request) {
 	} else {
 		setFlash(w, "success", s.T(r, "flash.rollback_ok", id))
 	}
-	http.Redirect(w, r, "/global", http.StatusSeeOther)
+	http.Redirect(w, r, pageHistory.path, http.StatusSeeOther)
 }

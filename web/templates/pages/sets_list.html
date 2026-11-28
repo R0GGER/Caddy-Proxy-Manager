@@ -1,5 +1,5 @@
 {{define "actions"}}
-<a href="{{.D.Kind.Path}}/new" class="btn btn-primary">{{icon "plus"}}<span class="ms-1">{{t "sets.add" (t .D.Kind.Singular)}}</span></a>
+<a href="{{.D.Kind.Path}}/new" class="btn btn-primary"><i class="ti ti-plus icon"></i><span class="ms-1">{{t "sets.add" (t .D.Kind.Singular)}}</span></a>
 {{end}}
 
 {{define "content"}}
@@ -20,10 +20,10 @@
         <pre class="mb-0 small" style="max-height: 10rem; overflow: auto">{{.Body}}</pre>
       </div>
       <div class="card-footer d-flex">
-        <a href="{{$.D.Kind.Path}}/{{.ID}}" class="btn btn-sm btn-outline-primary">{{icon "pencil"}}<span class="ms-1">{{t "common.edit"}}</span></a>
+        <a href="{{$.D.Kind.Path}}/{{.ID}}" class="btn btn-sm btn-outline-primary"><i class="ti ti-pencil icon"></i><span class="ms-1">{{t "common.edit"}}</span></a>
         <form method="post" action="{{$.D.Kind.Path}}/{{.ID}}/delete" class="ms-auto">
           <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-          <button type="submit" class="btn btn-sm btn-ghost-danger" data-confirm="{{t "sets.confirm_delete" .Name}}">{{icon "trash"}}<span class="ms-1">{{t "common.delete"}}</span></button>
+          <button type="submit" class="btn btn-sm btn-ghost-danger" data-confirm="{{t "sets.confirm_delete" .Name}}"><i class="ti ti-trash icon"></i><span class="ms-1">{{t "common.delete"}}</span></button>
         </form>
       </div>
     </div>
@@ -32,14 +32,14 @@
   <div class="col-12">
     <div class="card"><div class="card-body text-center text-secondary py-5">
       {{t "sets.empty" (t .Kind.Title)}}<br>
-      <a href="{{.Kind.Path}}/new" class="btn btn-primary mt-3">{{icon "plus"}}<span class="ms-1">{{t "sets.add" (t .Kind.Singular)}}</span></a>
+      <a href="{{.Kind.Path}}/new" class="btn btn-primary mt-3"><i class="ti ti-plus icon"></i><span class="ms-1">{{t "sets.add" (t .Kind.Singular)}}</span></a>
     </div></div>
   </div>
   {{end}}
 </div>
 {{if .Templates}}
 <details class="card mt-5 set-collapse">
-  <summary class="card-header"><span class="set-collapse-toggle">{{icon "chevron-down"}}</span><h3 class="card-title">{{icon "list-details"}}<span class="ms-1">{{t "sets.tpl.title"}}</span></h3></summary>
+  <summary class="card-header"><span class="set-collapse-toggle"><i class="ti ti-chevron-down icon"></i></span><h3 class="card-title"><i class="ti ti-list-details icon"></i><span class="ms-1">{{t "sets.tpl.title"}}</span></h3></summary>
   <div class="card-body">
 <p class="text-secondary">{{t "sets.tpl.intro"}}</p>
 <div class="row row-cards">
@@ -60,7 +60,7 @@
       <div class="card-footer d-flex">
         <form method="post" action="{{$.D.Kind.Path}}/templates/{{.Name}}/activate">
           <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-          <button type="submit" class="btn btn-sm btn-outline-primary">{{icon "plus"}}<span class="ms-1">{{t "sets.tpl.activate"}}</span></button>
+          <button type="submit" class="btn btn-sm btn-outline-primary"><i class="ti ti-plus icon"></i><span class="ms-1">{{t "sets.tpl.activate"}}</span></button>
         </form>
       </div>
       {{end}}

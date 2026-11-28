@@ -1,7 +1,7 @@
 /*
  * NPM-look: standaard Tabler-palet, één kleur per pagina.
- * Proxy = groen, Redirect = oranje, Options (Headers, Snippets, Global) = blauw,
- * Plugins = paars, Users = rood.
+ * Proxy = groen, Redirect = oranje, File Servers = roze, Options (Headers, Snippets) = blauw,
+ * Plugins = paars, Audit Logs = indigo, Logs = teal, Settings (Global, Caddyfile, Users) = rood.
  */
 :root,
 [data-bs-theme="light"] {
@@ -12,6 +12,8 @@
   --npm-azure: #45aaf2;
   --npm-purple: #a55eea;
   --npm-red: #cd201f;
+  --npm-pink: #f66d9b;
+  --npm-indigo: #6610f2;
 
   --npm-ink: #495057;
   --npm-muted: #9aa0ac;
@@ -48,12 +50,15 @@
 
 body.page-proxy    { --accent: var(--npm-green);  --accent-rgb: 47, 179, 68; }
 body.page-redirect { --accent: var(--npm-orange); --accent-rgb: 245, 159, 0; }
+body.page-file     { --accent: var(--npm-pink);   --accent-rgb: 246, 109, 155; }
 body.page-headers,
-body.page-snippets,
-body.page-global   { --accent: var(--npm-blue);   --accent-rgb: 70, 127, 207; }
+body.page-snippets { --accent: var(--npm-blue);   --accent-rgb: 70, 127, 207; }
 body.page-plugins  { --accent: var(--npm-purple); --accent-rgb: 165, 94, 234; }
+body.page-audit    { --accent: var(--npm-indigo); --accent-rgb: 102, 16, 242; }
+body.page-logs     { --accent: var(--npm-teal);   --accent-rgb: 43, 203, 186; }
+body.page-settings-global,
+body.page-settings-caddyfile,
 body.page-users    { --accent: var(--npm-red);    --accent-rgb: 205, 32, 31; }
-body.page-logs     { --accent: var(--npm-purple); --accent-rgb: 165, 94, 234; }
 
 body {
   background: var(--npm-page);
@@ -152,8 +157,7 @@ body {
 }
 
 .app-footer-link .icon {
-  width: 1rem;
-  height: 1rem;
+  --tblr-icon-size: 1rem;
 }
 
 .table thead th {
@@ -269,7 +273,8 @@ a {
   font-weight: 600;
 }
 
-.status::before {
+.status-on::before,
+.status-off::before {
   content: "";
   width: .5rem;
   height: .5rem;
@@ -286,6 +291,20 @@ a {
   background: rgba(205, 32, 31, .1);
   color: var(--npm-red);
 }
+
+.health-dot {
+  display: inline-block;
+  flex: 0 0 .5rem;
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: var(--npm-muted);
+  transition: background-color .3s, box-shadow .3s;
+}
+.dest-line > .health-dot { margin-right: .15rem; }
+.health-up { background: var(--npm-green); box-shadow: 0 0 0 2px rgba(47, 179, 68, .2); }
+.health-down { background: var(--npm-red); box-shadow: 0 0 0 2px rgba(205, 32, 31, .2); }
+.health-unknown { background: var(--npm-muted); }
 
 code {
   background: var(--npm-chip);
@@ -320,24 +339,6 @@ code {
   max-height: 60rem;
 }
 
-/* Editor vult de kaart; de hoogte komt van de buurkaart in dezelfde rij. */
-.cm-fill {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 20rem;
-}
-
-.cm-fill .CodeMirror {
-  position: absolute;
-  inset: 0;
-  height: auto;
-}
-
-.cm-fill .CodeMirror-scroll {
-  min-height: 0;
-  max-height: none;
-}
-
 .btn .icon {
   margin: 0;
 }
@@ -364,8 +365,7 @@ code {
   color: var(--tblr-secondary);
 }
 .favicon .icon {
-  width: 16px;
-  height: 16px;
+  --tblr-icon-size: 16px;
   margin: 0;
 }
 .favicon img {
@@ -484,7 +484,7 @@ code {
   color: var(--npm-ink, inherit);
   box-shadow: none;
 }
-.plugin-accordion .accordion-button-toggle .icon { width: 100%; height: 100%; }
+.plugin-accordion .accordion-button-toggle .icon { --tblr-icon-size: var(--tblr-accordion-btn-toggle-width); }
 .plugin-accordion .plugin-head {
   display: grid;
   grid-template-columns: 1.5rem 11rem 3rem minmax(0, 1fr);
@@ -553,6 +553,25 @@ code {
   color: var(--tblr-secondary);
   transition: transform .2s;
 }
-.set-collapse-toggle .icon { width: 100%; height: 100%; }
+.set-collapse-toggle .icon { --tblr-icon-size: 1rem; }
 .set-collapse[open] > summary .set-collapse-toggle { transform: rotate(-180deg); }
 .set-collapse:not([open]) > summary { border-bottom: 0; }
+
+.history-diff {
+  max-height: 32rem;
+  overflow: auto;
+  padding: .5rem 0;
+  background: transparent;
+  color: inherit;
+  tab-size: 4;
+}
+.history-diff > span { display: block; padding-right: 1rem; white-space: pre; }
+.history-diff-no {
+  display: inline-block;
+  width: 3rem;
+  padding-right: .5rem;
+  text-align: right;
+  color: var(--tblr-secondary);
+  user-select: none;
+}
+.history-diff-sep { color: var(--tblr-secondary); padding-left: 6.5rem; }

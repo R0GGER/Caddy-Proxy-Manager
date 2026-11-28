@@ -10,7 +10,6 @@ import (
 	"log"
 	"net/http"
 	"path"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -46,33 +45,22 @@ func (d *PageData) OptionsActive() bool {
 	return false
 }
 
+// SettingsActive reports whether the Settings dropdown should be highlighted.
+func (d *PageData) SettingsActive() bool {
+	return strings.HasPrefix(d.Active, "settings-") || d.Active == "users"
+}
+
 // renderer holds one parsed template set per language, so the t function
 // is bound to the language and works in every template and sub-template.
 type renderer struct {
 	pages map[string]map[string]*template.Template
 }
 
-var svgSpace = regexp.MustCompile(`>\s+<`)
-
 func newRenderer(fsys fs.FS) (*renderer, error) {
-	icons := map[string]template.HTML{}
-	files, err := fs.Glob(fsys, "static/icons/*.svg")
-	if err != nil {
-		return nil, err
-	}
-	for _, f := range files {
-		b, err := fs.ReadFile(fsys, f)
-		if err != nil {
-			return nil, err
-		}
-		svg := svgSpace.ReplaceAllString(strings.Join(strings.Fields(string(b)), " "), "><")
-		icons[strings.TrimSuffix(path.Base(f), ".svg")] = template.HTML(svg)
-	}
-
 	assetVersion := strconv.FormatInt(time.Now().Unix(), 36)
 	r := &renderer{pages: map[string]map[string]*template.Template{}}
 	for _, l := range i18n.Languages {
-		pages, err := parsePages(fsys, langFuncs(l.Code, icons, assetVersion))
+		pages, err := parsePages(fsys, langFuncs(l.Code, assetVersion))
 		if err != nil {
 			return nil, err
 		}
@@ -81,16 +69,10 @@ func newRenderer(fsys fs.FS) (*renderer, error) {
 	return r, nil
 }
 
-func langFuncs(lang string, icons map[string]template.HTML, assetVersion string) template.FuncMap {
+func langFuncs(lang string, assetVersion string) template.FuncMap {
 	dateFormat := i18n.T(lang, "fmt.datetime")
 	return template.FuncMap{
 		"asset": func(p string) string { return "/static/" + p + "?v=" + assetVersion },
-		"icon": func(name string) template.HTML {
-			if svg, ok := icons[name]; ok {
-				return svg
-			}
-			return template.HTML("")
-		},
 		"t":  func(key string, args ...any) string { return i18n.T(lang, key, args...) },
 		"th": func(key string, args ...any) template.HTML { return i18n.HTML(lang, key, args...) },
 		// tk translates a key built from parts, e.g. tk "plugin." .Key ".description".

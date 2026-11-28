@@ -1,8 +1,8 @@
 {{define "actions"}}
-<a href="/global" class="btn btn-outline-secondary">{{icon "arrow-back-up"}}<span class="ms-1">{{t "common.back"}}</span></a>
+<a href="/global/history" class="btn btn-outline-secondary"><i class="ti ti-arrow-back-up icon"></i><span class="ms-1">{{t "common.back"}}</span></a>
 <form method="post" action="/global/history/{{.D.ID}}/rollback" class="d-inline">
   <input type="hidden" name="csrf_token" value="{{.CSRF}}">
-  <button type="submit" class="btn btn-primary" data-confirm="{{t "history.confirm_load" .D.ID}}">{{icon "refresh"}}<span class="ms-1">{{t "history.load"}}</span></button>
+  <button type="submit" class="btn btn-primary" data-confirm="{{t "history.confirm_load" .D.ID}}"><i class="ti ti-refresh icon"></i><span class="ms-1">{{t "history.load"}}</span></button>
 </form>
 {{end}}
 
@@ -15,6 +15,23 @@
       <div class="text-secondary small">{{fmtTime .CreatedAt}}{{if .UserEmail}} &middot; {{.UserEmail}}{{end}}</div>
     </div>
   </div>
+  <div class="card-body">
+    <h4 class="subheader mb-2">{{t "history.changes"}}{{if .PrevID}} <span class="text-secondary fw-normal">&middot; {{t "history.compared_to" .PrevID}}</span>{{end}}</h4>
+    <div class="d-flex flex-wrap gap-1">
+      {{range .Changes.Sites}}{{template "history-site" .}}{{end}}
+      {{template "history-other" .Changes}}
+    </div>
+  </div>
+  {{if .Hunks}}
+  <div class="card-body border-top p-0">
+    <pre class="history-diff m-0 small">{{range $i, $h := .Hunks}}{{if $i}}<span class="history-diff-sep">&hellip;</span>{{end}}{{range $h}}<span class="{{if eq .Op "+"}}bg-success-lt{{else if eq .Op "-"}}bg-danger-lt{{end}}"><span class="history-diff-no">{{if .OldNo}}{{.OldNo}}{{end}}</span><span class="history-diff-no">{{if .NewNo}}{{.NewNo}}{{end}}</span>{{.Op}} {{.Text}}</span>{{end}}{{end}}</pre>
+  </div>
+  {{end}}
+</div>
+<div class="card mt-3">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-file-code icon"></i><span class="ms-2">Caddyfile</span></h3>
+  </div>
   <div class="card-body cm-tall">
     <textarea data-editor="readonly" rows="30">{{.Caddyfile}}</textarea>
   </div>
@@ -22,7 +39,7 @@
 {{if .Files}}
 <div class="card mt-3">
   <div class="card-header">
-    <h3 class="card-title">{{icon "file-text"}}<span class="ms-2">{{t "global.files_title"}}</span></h3>
+    <h3 class="card-title"><i class="ti ti-file-text icon"></i><span class="ms-2">{{t "global.files_title"}}</span></h3>
     <div class="card-actions text-secondary small">{{t "history.files_count" (len .Files)}}</div>
   </div>
   {{template "config-files" .Files}}

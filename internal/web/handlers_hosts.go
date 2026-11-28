@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"cpm/internal/caddy"
+	"cpm/internal/health"
 	"cpm/internal/i18n"
 	"cpm/internal/models"
 )
@@ -39,6 +40,29 @@ type hostListData struct {
 	Favicons      map[string]string
 	// Always holds the header sets, snippets and plugins applied to all hosts.
 	Always []hostTag
+	// HealthEnabled shows the up/down dots, with Health as their first state.
+	HealthEnabled bool
+	Health        map[string]health.Pair
+}
+
+// healthDot is the up/down dot of one side ("src" or "dst") of a host.
+type healthDot struct {
+	Key, Side, State string
+}
+
+// Dot returns the dot of one side of a host, or nil when checks are off.
+func (d hostListData) Dot(hostType string, id int64, side string) *healthDot {
+	if !d.HealthEnabled {
+		return nil
+	}
+	dot := &healthDot{Key: health.Key(hostType, id), Side: side, State: health.StateUnknown}
+	if p, ok := d.Health[dot.Key]; ok {
+		dot.State = p.Dst.State
+		if side == "src" {
+			dot.State = p.Src.State
+		}
+	}
+	return dot
 }
 
 // hostTag is one header set, snippet or plugin shown on a row of a host list.
@@ -164,6 +188,9 @@ func (s *Server) hostListData() (hostListData, error) {
 	}
 	if d.Settings, err = s.store.GetSettings(); err != nil {
 		return d, err
+	}
+	if d.HealthEnabled = !d.Settings.HealthDisabled; d.HealthEnabled {
+		d.Health = s.health.Snapshot()
 	}
 	if d.ShowFavicons = !d.Settings.FaviconsDisabled; !d.ShowFavicons {
 		return d, nil
@@ -437,6 +464,7 @@ func (s *Server) proxySave(w http.ResponseWriter, r *http.Request) {
 		s.fragment(w, r, http.StatusUnprocessableEntity, "proxy_form", d)
 		return
 	}
+	s.health.Kick()
 	s.flashResult(w, r, s.T(r, "flash.proxy_saved", h.Domains), warning)
 	ajaxRedirect(w, "/hosts/proxy")
 }
@@ -456,6 +484,7 @@ func (s *Server) proxyToggle(w http.ResponseWriter, r *http.Request) {
 		setFlash(w, "danger", s.errText(r, err))
 	} else {
 		s.flashResult(w, r, s.T(r, "flash.proxy_"+state, h.Domains), warning)
+		s.health.Kick()
 	}
 	http.Redirect(w, r, localPath(r.PostFormValue("back"), "/hosts/proxy"), http.StatusSeeOther)
 }

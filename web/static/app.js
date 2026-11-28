@@ -476,8 +476,19 @@
     }
   }, true);
 
-  // CodeMirror cannot measure itself while hidden in a tab or modal.
+  // CodeMirror cannot measure itself while hidden in a tab, collapse or modal.
   document.addEventListener('shown.bs.tab', () => refreshEditors(document));
+  document.addEventListener('shown.bs.collapse', (e) => refreshEditors(e.target));
+
+  if (document.querySelector('[data-caddy-status]')) {
+    fetch('/status', { headers: { Accept: 'application/json' } })
+      .then((r) => r.json())
+      .then((s) => {
+        const state = s.Reachable ? 'online' : 'offline';
+        document.querySelector(`[data-caddy-status="${state}"]`)?.classList.remove('d-none');
+      })
+      .catch(() => {});
+  }
   modalEl?.addEventListener('shown.bs.modal', () => refreshEditors(modalEl));
 
   function initLogs(root) {
@@ -715,9 +726,60 @@
     show(1);
   }
 
+  // Up/down dots of the host lists follow the live state from the server.
+  function initHealth() {
+    if (!document.querySelector('[data-health]') || !window.EventSource) return;
+    const dots = () => document.querySelectorAll('[data-health]');
+    const timeFmt = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { timeStyle: 'medium' });
+    const labels = { up: t('js.health.up'), down: t('js.health.down'), unknown: t('js.health.unknown') };
+
+    const apply = (dot, res) => {
+      const state = labels[res?.state] ? res.state : 'unknown';
+      dot.classList.remove('health-up', 'health-down', 'health-unknown');
+      dot.classList.add('health-' + state);
+      const side = t(dot.dataset.healthSide === 'src' ? 'js.health.source' : 'js.health.destination');
+      const parts = [side + ': ' + labels[state]];
+      if (res?.code) parts.push(String(res.code));
+      if (res?.error) parts.push(res.error);
+      if (res?.ms && !res.error) parts.push(res.ms + ' ms');
+      if (res?.checked) parts.push(t('js.health.checked', timeFmt.format(new Date(res.checked * 1000))));
+      dot.title = parts.join(' - ');
+      dot.setAttribute('aria-label', dot.title);
+    };
+
+    const stream = new EventSource('/hosts/health/stream');
+    stream.onmessage = (msg) => {
+      const e = JSON.parse(msg.data);
+      if (e.type === 'reset') {
+        dots().forEach((dot) => dot.remove());
+        stream.close();
+        return;
+      }
+      const hosts = e.hosts || {};
+      dots().forEach((dot) => {
+        const pair = hosts[dot.dataset.health];
+        if (!pair && e.type !== 'snapshot') return;
+        apply(dot, pair?.[dot.dataset.healthSide]);
+      });
+    };
+    window.addEventListener('pagehide', () => stream.close());
+  }
+
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('[data-submit-on-change]')) e.target.form?.requestSubmit();
+  });
+
+  // The interval field only matters while the up/down checks are on.
+  document.querySelectorAll('[data-health-switch]').forEach((sw) => {
+    const field = sw.form?.querySelector('[data-health-interval]');
+    if (!field) return;
+    sw.addEventListener('change', () => { field.disabled = !sw.checked; });
+  });
+
   initEditors(document);
   syncShowWhen();
   document.querySelectorAll('[data-paginate]').forEach(initPaginate);
   initLogs(document.querySelector('[data-logs]'));
   initHostFilter(document.querySelector('[data-host-filter]'));
+  initHealth();
 })();

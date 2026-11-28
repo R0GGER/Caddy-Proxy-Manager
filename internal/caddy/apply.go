@@ -129,7 +129,7 @@ func (a *Applier) Mutate(userID int64, note string, fn func(tx *models.Store) er
 		_ = a.store.RecordApply(time.Now().Unix(), unreachable.Error())
 		return i18n.Errorf("caddy.saved_not_applied", unreachable), nil
 	}
-	if err := a.load(client, cfg, userID, note); err != nil {
+	if err := a.load(client, cfg, userID, note, true); err != nil {
 		return i18n.Errorf("caddy.saved_load_failed", err), nil
 	}
 	return nil, nil
@@ -137,6 +137,12 @@ func (a *Applier) Mutate(userID int64, note string, fn func(tx *models.Store) er
 
 // Apply pushes the current database state to Caddy.
 func (a *Applier) Apply(userID int64, note string) error {
+	return a.apply(userID, note, false)
+}
+
+// apply pushes the current database state to Caddy; with skipUnchanged no
+// history entry is added when the config equals the latest one.
+func (a *Applier) apply(userID int64, note string, skipUnchanged bool) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
@@ -158,7 +164,7 @@ func (a *Applier) Apply(userID int64, note string) error {
 		_ = a.store.RecordApply(time.Now().Unix(), err.Error())
 		return err
 	}
-	return a.load(client, cfg, userID, note)
+	return a.load(client, cfg, userID, note, skipUnchanged)
 }
 
 // Rollback loads a Caddyfile from the history into Caddy. The database is not
@@ -183,12 +189,12 @@ func (a *Applier) Rollback(userID, historyID int64) error {
 		}
 	}
 	return a.load(NewClient(settings.CaddyAdminURL), cfg, userID,
-		i18n.T(i18n.Default, "note.rollback", historyID))
+		i18n.T(i18n.Default, "note.rollback", historyID), false)
 }
 
 // load writes the files (file mode) and loads the config into Caddy. In file
 // mode Caddy gets the main Caddyfile and reads the imports from disk itself.
-func (a *Applier) load(client *Client, cfg config, userID int64, note string) error {
+func (a *Applier) load(client *Client, cfg config, userID int64, note string, skipUnchanged bool) error {
 	fail := func(err error) error {
 		_ = a.store.RecordApply(time.Now().Unix(), err.Error())
 		return err
@@ -207,8 +213,17 @@ func (a *Applier) load(client *Client, cfg config, userID int64, note string) er
 		}
 		return fail(err)
 	}
-	if err := a.store.AddHistory(cfg.flat, cfg.files, note, userID); err != nil {
-		return err
+	unchanged := false
+	if skipUnchanged {
+		var err error
+		if unchanged, err = a.store.HistoryUnchanged(cfg.flat, cfg.files); err != nil {
+			return err
+		}
+	}
+	if !unchanged {
+		if err := a.store.AddHistory(cfg.flat, cfg.files, note, userID); err != nil {
+			return err
+		}
 	}
 	return a.store.RecordApply(time.Now().Unix(), "")
 }
@@ -247,8 +262,13 @@ func (a *Applier) StartupApply() {
 	if err != nil || n == 0 {
 		return
 	}
+	if removed, err := a.store.DeleteUnchangedHistory(deliberateNote); err != nil {
+		log.Printf("caddy: opschonen geschiedenis mislukt: %v", err)
+	} else if removed > 0 {
+		log.Printf("caddy: %d ongewijzigde versies uit de geschiedenis verwijderd", removed)
+	}
 	for attempt := 1; attempt <= 5; attempt++ {
-		err := a.Apply(0, i18n.T(i18n.Default, "note.startup_apply"))
+		err := a.apply(0, i18n.T(i18n.Default, "note.startup_apply"), true)
 		if err == nil {
 			log.Printf("caddy: configuratie toegepast bij opstarten")
 			return
@@ -261,6 +281,22 @@ func (a *Applier) StartupApply() {
 		log.Printf("caddy: poging %d mislukt: %v", attempt, err)
 		time.Sleep(time.Duration(attempt) * 5 * time.Second)
 	}
+}
+
+// deliberateNote reports whether a history note is a manual re-apply or a
+// rollback, which stay in the history even when the config did not change.
+// Notes are stored in the language of the user, so all languages are checked.
+func deliberateNote(note string) bool {
+	for _, l := range i18n.Languages {
+		if note == i18n.T(l.Code, "note.reapplied") {
+			return true
+		}
+		prefix, _, _ := strings.Cut(i18n.T(l.Code, "note.rollback"), "{0}")
+		if prefix != "" && strings.HasPrefix(note, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // WaitReachable polls the Caddy Admin API until it answers or timeout passes.

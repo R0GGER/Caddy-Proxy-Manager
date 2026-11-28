@@ -14,6 +14,7 @@ import (
 
 	"cpm/internal/auth"
 	"cpm/internal/caddy"
+	"cpm/internal/health"
 	"cpm/internal/db"
 	"cpm/internal/logs"
 	"cpm/internal/models"
@@ -36,7 +37,7 @@ func TestStorageFileMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer logStore.Close()
-	h, err := New(store, auth.NewManager([]byte("test-secret-test-secret-test-secret"), store), caddy.NewApplier(store), logStore, false)
+	h, err := New(store, auth.NewManager([]byte("test-secret-test-secret-test-secret"), store), caddy.NewApplier(store), logStore, health.New(store), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,11 +53,16 @@ func TestStorageFileMode(t *testing.T) {
 
 	dir := t.TempDir()
 	mode := func() string { st, _ := store.GetSettings(); return st.ConfigMode }
+	// The storage fields are part of the Global form, which also posts the Admin URL.
+	save := func(v url.Values, status int) {
+		v.Set("caddy_admin_url", caddySrv.URL)
+		c.post("/global", v, status)
+	}
 
 	// Validation and a failing probe keep the current mode.
-	c.post("/global/storage", url.Values{"config_mode": {"file"}, "config_dir": {"relatief/pad"}}, http.StatusUnprocessableEntity)
+	save(url.Values{"config_mode": {"file"}, "config_dir": {"relatief/pad"}}, http.StatusUnprocessableEntity)
 	fc.reject = ".probe.caddy"
-	c.post("/global/storage", url.Values{"config_mode": {"file"}, "config_dir": {dir}, "caddy_config_dir": {"/etc/caddy"}}, http.StatusUnprocessableEntity)
+	save(url.Values{"config_mode": {"file"}, "config_dir": {dir}, "caddy_config_dir": {"/etc/caddy"}}, http.StatusUnprocessableEntity)
 	if mode() == models.ConfigModeFile {
 		t.Fatal("file mode saved despite failing probe")
 	}
@@ -75,7 +81,7 @@ func TestStorageFileMode(t *testing.T) {
 
 	// Probe succeeds: files are written and the main Caddyfile is loaded.
 	fc.reject = ""
-	c.post("/global/storage", url.Values{"config_mode": {"file"}, "config_dir": {dir}}, http.StatusSeeOther)
+	save(url.Values{"config_mode": {"file"}, "config_dir": {dir}}, http.StatusSeeOther)
 	if mode() != models.ConfigModeFile {
 		t.Fatal("file mode not saved")
 	}
@@ -91,8 +97,18 @@ func TestStorageFileMode(t *testing.T) {
 	c.get("/global/history/1", http.StatusOK)
 
 	// Back to memory: the flat Caddyfile is loaded again.
-	c.post("/global/storage", url.Values{"config_mode": {"memory"}}, http.StatusSeeOther)
+	save(url.Values{"config_mode": {"memory"}, "file_server_root": {"/file_server"}}, http.StatusSeeOther)
 	if mode() != models.ConfigModeMemory || strings.HasPrefix(fc.loaded, caddy.ManagedMarker) {
 		t.Fatalf("memory mode not applied: %q\n%s", mode(), fc.loaded)
+	}
+
+	// The file server root is saved with the Global form and validated there.
+	root := func() string { st, _ := store.GetSettings(); return st.FileServerRoot }
+	if root() != "/file_server" {
+		t.Fatalf("file server root not saved: %q", root())
+	}
+	save(url.Values{"config_mode": {"memory"}, "file_server_root": {"relative"}}, http.StatusUnprocessableEntity)
+	if root() != "/file_server" {
+		t.Fatalf("invalid file server root saved: %q", root())
 	}
 }

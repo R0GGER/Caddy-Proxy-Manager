@@ -1,0 +1,37 @@
+{{define "actions"}}{{template "settings-actions" .}}{{end}}
+
+{{define "content"}}
+{{with .D}}
+<p class="text-secondary">{{t "history.intro"}}</p>
+<p class="text-secondary">{{t "history.intro_hidden"}}</p>
+<div class="card">
+  <div class="list-group list-group-flush">
+    {{range .History}}
+    <div class="list-group-item">
+      <div class="row align-items-center">
+        <div class="col">
+          <a href="/global/history/{{.ID}}" class="text-reset fw-bold">#{{.ID}} {{.Note}}</a>
+          <div class="small text-secondary">{{fmtTime .CreatedAt}}{{if .UserEmail}} &middot; {{.UserEmail}}{{end}}</div>
+          <div class="d-flex flex-wrap gap-1 mt-1">
+            {{range .ShownSites}}{{template "history-site" .}}{{end}}
+            {{if .MoreSites}}<a href="/global/history/{{.ID}}" class="badge bg-secondary-lt">{{t "history.more_sites" .MoreSites}}</a>{{end}}
+            {{template "history-other" .Changes}}
+          </div>
+        </div>
+        <div class="col-auto d-flex align-items-center gap-1">
+          <a href="/global/history/{{.ID}}" class="btn btn-sm btn-ghost-secondary">{{t "history.details"}}</a>
+          <form method="post" action="/global/history/{{.ID}}/rollback">
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+            <button type="submit" class="btn btn-sm btn-ghost-secondary" title="{{t "history.load_title"}}" data-confirm="{{t "history.confirm_load" .ID}}"><i class="ti ti-arrow-back-up icon"></i></button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {{else}}
+    <div class="list-group-item text-secondary">{{t "global.history_empty"}}</div>
+    {{end}}
+  </div>
+  {{template "pager" .HistoryPager}}
+</div>
+{{end}}
+{{end}}

@@ -3,6 +3,7 @@ package models_test
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"cpm/internal/db"
@@ -185,5 +186,40 @@ func TestSetSettingIfFresh(t *testing.T) {
 	}
 	if st, _ := s.GetSettings(); st.AdminListen != "localhost:2019" {
 		t.Fatalf("managed install: admin listen = %q", st.AdminListen)
+	}
+}
+
+func TestUnchangedHistory(t *testing.T) {
+	s := newStore(t)
+	if same, err := s.HistoryUnchanged("a\n", nil); err != nil || same {
+		t.Fatalf("empty history: same=%v err=%v", same, err)
+	}
+	for _, e := range []struct{ caddyfile, note string }{
+		{"a\n", "saved"}, {"a\n", "startup"}, {"a\n", "startup"}, {"b\n", "startup"}, {"b\n", "manual"}, {"b\n", "startup"},
+	} {
+		if err := s.AddHistory(e.caddyfile, nil, e.note, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if same, _ := s.HistoryUnchanged("b\n", nil); !same {
+		t.Fatal("identical config not detected")
+	}
+	if same, _ := s.HistoryUnchanged("b\n", []models.ConfigFile{{Path: "Caddyfile", Content: "b"}}); same {
+		t.Fatal("different files reported as unchanged")
+	}
+	if err := s.AddHistory("b\n", nil, "saved", 0); err != nil {
+		t.Fatal(err)
+	}
+	n, err := s.DeleteUnchangedHistory(func(note string) bool { return note == "manual" })
+	if err != nil || n != 4 {
+		t.Fatalf("deleted %d, err %v; want 4", n, err)
+	}
+	hist, _ := s.ListHistoryPage(10, 0)
+	var notes []string
+	for _, h := range hist {
+		notes = append(notes, h.Note+":"+h.Caddyfile)
+	}
+	if got := strings.Join(notes, ","); got != "manual:b\n,startup:b\n,saved:a\n" {
+		t.Fatalf("remaining = %q", got)
 	}
 }

@@ -132,7 +132,17 @@ Caddy itself saves every loaded config to `autosave.json` (in `/config`), but on
 - **Caddyfile import** — paste an existing Caddyfile (merge or replace)
 - **Plugins** — DNS providers, Dynamic DNS, CrowdSec, rate limit, GeoIP, cache, Defender, and more (must be in your Caddy build)
 - **Logs** — system and per-host access logs over TCP (`9514`); never expose that port publicly
+- **Up/down status** — a live dot per source and destination in the proxy host list (see below)
 - **Users** — admin-managed accounts
+
+### Up/down status
+
+CPM checks the source (first domain) and the destination (upstream) of every enabled proxy host with an HTTP request every 30 seconds. Any 2xx, 3xx or 4xx response counts as up. A 5xx response, a timeout (5 s) or a connection or certificate error counts as down. Wildcard domains are not checked and show a grey dot. Changes appear in the open proxy host list right away. The checks can be switched off with the **Up/down** button above the list or on **Settings**, where the interval can also be changed (10–3600 s).
+
+The checks run from the CPM container, so it must be able to reach the hosts:
+
+- With `cpm-app`, `localhost` means the CPM container itself; use an address that is reachable from it.
+- The source check requests your own public domains from inside your network. Without hairpin NAT on the router, the source dot is red while the site works fine from outside. A local DNS entry for the domain solves this.
 
 ### File servers
 
