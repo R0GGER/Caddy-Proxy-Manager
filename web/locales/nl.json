@@ -232,6 +232,8 @@
     "plugins.restore_native":  "Zonder Docker ongedaan maken (originele Caddy herstellen)",
     "plugins.restore_native_hint":  "Verwijdert de zelfgebouwde Caddy en herstelt de meegeleverde Caddy. Go blijft geïnstalleerd.",
     "plugin_options.intro":  "Geactiveerde per-host plugins. Zet er hier een aan voor alle hosts, of laat hem uit en schakel hem per host in bij Proxy Hosts en Redirect Hosts. Activeer en configureer plugins op de pagina \u003ca href=\"/plugins\"\u003ePlugins\u003c/a\u003e.",
+    "plugin_options.global":  "Actieve globale plugins",
+    "plugin_options.global_hint":  "Deze plugins gelden automatisch voor alle hosts en zijn niet per host aan of uit te zetten.",
     "plugin.cloudflare.description":  "ACME DNS-challenge via Cloudflare, nodig voor wildcardcertificaten en hosts die niet publiek bereikbaar zijn. Gebruikt het Cloudflare API-token van de Instellingen-pagina.",
     "plugin.cloudflare.setup":  "Vul het Cloudflare API-token in op de Instellingen-pagina (rechten: Zone:DNS:Edit en Zone:Zone:Read) en schakel de plugin hieronder in. Er kan maar één DNS-plugin tegelijk aan staan.",
     "plugin.transip.description":  "ACME DNS-challenge via TransIP, voor wildcardcertificaten en hosts die niet publiek bereikbaar zijn.",

@@ -232,6 +232,8 @@
     "plugins.restore_native":  "Cofnij bez Dockera (przywróć oryginalny Caddy)",
     "plugins.restore_native_hint":  "Usuwa samodzielnie zbudowany Caddy i przywraca Caddy z pakietu. Go pozostaje zainstalowane.",
     "plugin_options.intro":  "Aktywowane pluginy per host. Wlacz jeden tutaj dla wszystkich hostow albo zostaw wylaczony i wlaczaj go per host w Proxy Hosts i Redirect Hosts. Aktywuj i konfiguruj pluginy na stronie \u003ca href=\"/plugins\"\u003ePlugins\u003c/a\u003e.",
+    "plugin_options.global":  "Aktywne pluginy globalne",
+    "plugin_options.global_hint":  "Te pluginy dzialaja automatycznie dla wszystkich hostow i nie mozna ich wlaczac ani wylaczac per host.",
     "plugin.cloudflare.description":  "Wyzwanie DNS ACME przez Cloudflare, potrzebne do certyfikatów wildcard i hostów niedostępnych publicznie. Używa tokenu API Cloudflare ze strony Ustawienia.",
     "plugin.cloudflare.setup":  "Wprowadź token API Cloudflare na stronie Ustawienia (uprawnienia: Zone:DNS:Edit i Zone:Zone:Read) i włącz plugin poniżej. Jednocześnie może być włączony tylko jeden plugin DNS.",
     "plugin.transip.description":  "Wyzwanie DNS ACME przez TransIP, do certyfikatów wildcard i hostów niedostępnych publicznie.",

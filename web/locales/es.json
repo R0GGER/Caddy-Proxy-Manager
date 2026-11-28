@@ -232,6 +232,8 @@
     "plugins.restore_native":  "Deshacer sin Docker (restaurar el Caddy original)",
     "plugins.restore_native_hint":  "Elimina el Caddy compilado a medida y restaura el Caddy del paquete. Go sigue instalado.",
     "plugin_options.intro":  "Plugins por host activados. Activa uno aqui para todos los hosts, o dejalos desactivado y activalo por host en Proxy Hosts y Redirect Hosts. Activa y configura plugins en la pagina \u003ca href=\"/plugins\"\u003ePlugins\u003c/a\u003e.",
+    "plugin_options.global":  "Plugins globales activos",
+    "plugin_options.global_hint":  "Estos plugins se aplican automaticamente a todos los hosts y no se pueden activar o desactivar por host.",
     "plugin.cloudflare.description":  "Desafío DNS de ACME mediante Cloudflare, necesario para certificados comodín y hosts no accesibles públicamente. Usa el token de API de Cloudflare de la página Ajustes.",
     "plugin.cloudflare.setup":  "Introduce el token de API de Cloudflare en la página Ajustes (permisos: Zone:DNS:Edit y Zone:Zone:Read) y activa el plugin abajo. Solo puede haber un plugin DNS activo a la vez.",
     "plugin.transip.description":  "Desafío DNS de ACME mediante TransIP, para certificados comodín y hosts no accesibles públicamente.",

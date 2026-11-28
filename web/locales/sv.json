@@ -232,6 +232,8 @@
     "plugins.restore_native":  "Ångra utan Docker (återställ den ursprungliga Caddy)",
     "plugins.restore_native_hint":  "Tar bort den egenbyggda Caddy och återställer den paketerade Caddy. Go förblir installerat.",
     "plugin_options.intro":  "Aktiverade per-host-plugins. Sla pa ett har for alla hosts, eller lamna det avstangt och aktivera det per host under Proxy Hosts och Redirect Hosts. Aktivera och konfigurera plugins pa sidan \u003ca href=\"/plugins\"\u003ePlugins\u003c/a\u003e.",
+    "plugin_options.global":  "Aktiva globala plugins",
+    "plugin_options.global_hint":  "Dessa plugins galler automatiskt for alla hosts och kan inte slas pa eller av per host.",
     "plugin.cloudflare.description":  "ACME DNS-utmaning via Cloudflare, behövs för wildcard-certifikat och hosts som inte är nåbara publikt. Använder Cloudflare API-token från sidan Inställningar.",
     "plugin.cloudflare.setup":  "Ange Cloudflare API-token på sidan Inställningar (behörigheter: Zone:DNS:Edit och Zone:Zone:Read) och aktivera pluginet nedan. Bara ett DNS-plugin kan vara aktivt åt gången.",
     "plugin.transip.description":  "ACME DNS-utmaning via TransIP, för wildcard-certifikat och hosts som inte är nåbara publikt.",

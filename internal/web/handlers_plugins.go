@@ -71,6 +71,7 @@ type pluginOptionsCard struct {
 
 type pluginOptionsData struct {
 	Plugins []pluginOptionsCard
+	Global  []caddy.PluginDef
 }
 
 func (s *Server) enabledPerHostPlugins() ([]pluginOptionsCard, error) {
@@ -94,7 +95,18 @@ func (s *Server) pluginOptionsPage(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.page(w, r, http.StatusOK, "plugin_options", s.T(r, "nav.plugins"), "option-plugins", pluginOptionsData{Plugins: cards})
+	plugins, err := s.store.ListPlugins()
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d := pluginOptionsData{Plugins: cards}
+	for _, def := range caddy.Plugins {
+		if !def.PerHost && plugins[def.Key].Enabled {
+			d.Global = append(d.Global, def)
+		}
+	}
+	s.page(w, r, http.StatusOK, "plugin_options", s.T(r, "nav.plugins"), "option-plugins", d)
 }
 
 func (s *Server) pluginOptionsSave(w http.ResponseWriter, r *http.Request) {

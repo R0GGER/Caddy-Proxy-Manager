@@ -232,6 +232,8 @@
     "plugins.restore_native":  "Undo without Docker (restore the original Caddy)",
     "plugins.restore_native_hint":  "Removes the custom-built Caddy and restores the packaged Caddy. Go stays installed.",
     "plugin_options.intro":  "Activated per-host plugins. Turn one on for every host here, or leave it off and enable it per host under Proxy Hosts and Redirect Hosts. Activate and configure plugins on the \u003ca href=\"/plugins\"\u003ePlugins\u003c/a\u003e page.",
+    "plugin_options.global":  "Active global plugins",
+    "plugin_options.global_hint":  "These plugins apply to every host automatically and cannot be turned on or off per host.",
     "plugin.cloudflare.description":  "ACME DNS challenge via Cloudflare, needed for wildcard certificates and hosts that are not publicly reachable. Uses the Cloudflare API token from the Settings page.",
     "plugin.cloudflare.setup":  "Enter the Cloudflare API token on the Settings page (permissions: Zone:DNS:Edit and Zone:Zone:Read) and enable the plugin below. Only one DNS plugin can be enabled at a time.",
     "plugin.transip.description":  "ACME DNS challenge via TransIP, for wildcard certificates and hosts that are not publicly reachable.",

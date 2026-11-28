@@ -232,6 +232,8 @@
     "plugins.restore_native":  "Annuler sans Docker (restaurer le Caddy d\u0027origine)",
     "plugins.restore_native_hint":  "Supprime le Caddy construit sur mesure et restaure le Caddy fourni par le paquet. Go reste installé.",
     "plugin_options.intro":  "Plugins par hote actives. Activez-en un ici pour tous les hotes, ou laissez-le desactive et activez-le par hote sous Proxy Hosts et Redirect Hosts. Activez et configurez les plugins sur la page \u003ca href=\"/plugins\"\u003ePlugins\u003c/a\u003e.",
+    "plugin_options.global":  "Plugins globaux actifs",
+    "plugin_options.global_hint":  "Ces plugins s'appliquent automatiquement a tous les hotes et ne peuvent pas etre actives ou desactives par hote.",
     "plugin.cloudflare.description":  "Challenge DNS ACME via Cloudflare, nécessaire pour les certificats wildcard et les hôtes non accessibles publiquement. Utilise le jeton API Cloudflare de la page Paramètres.",
     "plugin.cloudflare.setup":  "Saisissez le jeton API Cloudflare sur la page Paramètres (autorisations : Zone:DNS:Edit et Zone:Zone:Read) et activez le plugin ci-dessous. Un seul plugin DNS peut être actif à la fois.",
     "plugin.transip.description":  "Challenge DNS ACME via TransIP, pour les certificats wildcard et les hôtes non accessibles publiquement.",
