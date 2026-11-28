@@ -81,6 +81,40 @@ func TestHostExclusions(t *testing.T) {
 	}
 }
 
+func TestSetBadge(t *testing.T) {
+	s := newStore(t)
+	snippets, _ := s.ListSets(models.KindSnippets)
+	st := snippets[0]
+	st.BadgeText, st.BadgeBG, st.BadgeFG, st.BadgeStyle = "SSO", "bg-blue", "text-white-fg", models.BadgeNotification
+	if err := s.SaveSet(models.KindSnippets, &st); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetSet(models.KindSnippets, st.ID)
+	if err != nil || got.BadgeText != "SSO" || got.BadgeBG != "bg-blue" || got.BadgeFG != "text-white-fg" {
+		t.Fatalf("badge not saved: %v %+v", err, got)
+	}
+	if c := got.BadgeClass(); c != "badge bg-blue text-white-fg badge-notification" {
+		t.Fatalf("badge class: %q", c)
+	}
+	got.BadgeStyle = models.BadgeInline
+	if c := got.BadgeClass(); c != "badge bg-blue text-white-fg" {
+		t.Fatalf("inline badge class: %q", c)
+	}
+
+	got.BadgeType, got.BadgeText, got.BadgeDotColor, got.BadgeDotAnimated = models.BadgeTypeDot, "", "green", true
+	if err := s.SaveSet(models.KindSnippets, &got); err != nil {
+		t.Fatal(err)
+	}
+	dot, _ := s.GetSet(models.KindSnippets, st.ID)
+	if !dot.IsDot() || !dot.HasBadge() || dot.BadgeClass() != "status-dot status-green status-dot-animated" {
+		t.Fatalf("dot badge: %+v %q", dot, dot.BadgeClass())
+	}
+	dot.BadgeDotColor = ""
+	if dot.HasBadge() {
+		t.Fatal("dot without colour should not show")
+	}
+}
+
 func TestPluginApplyAll(t *testing.T) {
 	s := newStore(t)
 	p := models.Plugin{Key: "crowdsec", Enabled: true, ApplyAll: true, Settings: map[string]string{"api_key": "k"}}

@@ -423,6 +423,29 @@ code {
 .domain-links { gap: .75rem; }
 .domain-links a { font-weight: 500; text-decoration: none; }
 .domain-links a:hover { text-decoration: underline; }
+/* Snippet badges on a source link. The fit-line clips overflow, so a
+   notification badge stays in flow at the top-right of the text instead of
+   Tabler's absolute position. */
+.source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  min-width: 0;
+  vertical-align: middle;
+}
+.source-link .source-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.source-link .badge,
+.source-link .status-dot { flex: 0 0 auto; margin: 0; text-decoration: none; }
+/* The animated pulse (::before, inset: 0) needs the dot as its containing block. */
+.source-link .status-dot.badge-notification { position: relative !important; margin-top: .15rem; }
+.source-link .badge-notification {
+  position: static !important;
+  transform: none;
+  align-self: flex-start;
+  margin-left: -.15rem;
+  font-size: .625rem;
+}
+.badge-preview { padding: .5rem .75rem; border: 1px dashed var(--tblr-border-color); border-radius: var(--tblr-border-radius); }
 .favicon-label { max-width: 50%; }
 .favicon-results {
   position: absolute;

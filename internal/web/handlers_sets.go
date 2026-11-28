@@ -3,8 +3,10 @@ package web
 import (
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"cpm/internal/caddy"
 	"cpm/internal/i18n"
@@ -45,6 +47,8 @@ var (
 
 var setNameRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
+const maxBadgeText = 20
+
 type setListData struct {
 	Kind      setKind
 	Sets      []models.Set
@@ -62,6 +66,13 @@ type setEditData struct {
 	IsNew bool
 	Error string
 }
+
+func (setEditData) BadgeBGClasses() []string { return models.BadgeBGClasses }
+func (setEditData) BadgeFGClasses() []string { return models.BadgeFGClasses }
+func (setEditData) BadgeColors() []string    { return models.BadgeColors }
+
+// SupportsBadge reports whether the kind supports a badge.
+func (d setEditData) SupportsBadge() bool { return d.Kind.Kind == models.KindSnippets }
 
 func (s *Server) setList(k setKind) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -146,6 +157,19 @@ func (s *Server) setSave(k setKind) http.HandlerFunc {
 			Name:        strings.TrimSpace(r.PostFormValue("name")),
 			Description: strings.TrimSpace(r.PostFormValue("description")),
 			ApplyAll:    r.PostFormValue("apply_all") == "on",
+			BadgeType:        r.PostFormValue("badge_type"),
+			BadgeText:        strings.TrimSpace(r.PostFormValue("badge_text")),
+			BadgeBG:          r.PostFormValue("badge_bg"),
+			BadgeFG:          r.PostFormValue("badge_fg"),
+			BadgeStyle:       r.PostFormValue("badge_style"),
+			BadgeDotColor:    r.PostFormValue("badge_dot_color"),
+			BadgeDotAnimated: r.PostFormValue("badge_dot_animated") == "on",
+		}
+		if st.BadgeType == "" {
+			st.BadgeType = models.BadgeTypeText
+		}
+		if st.BadgeStyle == "" {
+			st.BadgeStyle = models.BadgeNotification
 		}
 		body, wrapped, desc := caddy.NormalizeSetBody(r.PostFormValue("body"))
 		st.Body = body
@@ -197,6 +221,14 @@ func validateSet(st models.Set) error {
 	}
 	if strings.Count(st.Body, "{") != strings.Count(st.Body, "}") {
 		return i18n.Errorf("sets.err.braces")
+	}
+	if utf8.RuneCountInString(st.BadgeText) > maxBadgeText ||
+		(st.BadgeBG != "" && !slices.Contains(models.BadgeBGClasses, st.BadgeBG)) ||
+		(st.BadgeFG != "" && !slices.Contains(models.BadgeFGClasses, st.BadgeFG)) ||
+		(st.BadgeStyle != "" && st.BadgeStyle != models.BadgeNotification && st.BadgeStyle != models.BadgeInline) ||
+		(st.BadgeType != "" && st.BadgeType != models.BadgeTypeText && st.BadgeType != models.BadgeTypeDot) ||
+		(st.BadgeDotColor != "" && !slices.Contains(models.BadgeColors, st.BadgeDotColor)) {
+		return i18n.Errorf("sets.err.badge", maxBadgeText)
 	}
 	return nil
 }

@@ -34,6 +34,7 @@ type hostListData struct {
 	Settings      models.Settings
 	HeaderNames   map[int64]string
 	SnippetNames  map[int64]string
+	Snippets      []models.Set
 	ShowFavicons  bool
 	Favicons      map[string]string
 	// Always holds the header sets, snippets and plugins applied to all hosts.
@@ -86,6 +87,17 @@ func (d hostListData) Tags(l models.HostLinks) []hostTag {
 	return out
 }
 
+// Badges lists the snippets with a badge that are active on the host.
+func (d hostListData) Badges(l models.HostLinks) []models.Set {
+	var out []models.Set
+	for _, st := range d.Snippets {
+		if st.HasBadge() && l.UsesSnippet(st) {
+			out = append(out, st)
+		}
+	}
+	return out
+}
+
 // faviconField is one row of the custom favicon fields in a host form.
 type faviconField struct {
 	Domain, URL string
@@ -134,6 +146,7 @@ func (s *Server) hostListData() (hostListData, error) {
 	if err != nil {
 		return d, err
 	}
+	d.Snippets = snippets
 	for _, st := range snippets {
 		d.SnippetNames[st.ID] = st.Name
 		if st.ApplyAll {

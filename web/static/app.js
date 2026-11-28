@@ -242,6 +242,27 @@
     if (e.target.matches('input[type="radio"], input[type="checkbox"]')) syncShowWhen();
   });
 
+  // The badge preview in the snippet form follows its text, colours and style.
+  function syncBadgePreview(form) {
+    const preview = form.querySelector('[data-badge-preview]');
+    const val = (name) => form.querySelector('[name="' + name + '"]:is(select, input[type="text"], :checked)')?.value || '';
+    const text = val('badge_text').trim();
+    const dot = val('badge_type') === 'dot';
+    const color = val('badge_dot_color');
+    const cls = dot
+      ? ['status-dot', color && 'status-' + color, form.querySelector('[name="badge_dot_animated"]').checked && 'status-dot-animated']
+      : ['badge', val('badge_bg'), val('badge_fg')];
+    if (val('badge_style') !== 'inline') cls.push('badge-notification');
+    preview.className = cls.filter(Boolean).join(' ');
+    preview.textContent = dot ? '' : text;
+    preview.title = dot ? text : '';
+    preview.hidden = dot ? color === '' : text === '';
+  }
+  ['input', 'change'].forEach((type) => document.addEventListener(type, (e) => {
+    const form = e.target.closest('[data-badge-form]');
+    if (form) syncBadgePreview(form);
+  }));
+
   // data-fit keeps a row of items on one line: items that do not fit are
   // hidden and a "+N" tag lists them in its tooltip.
   function fitLine(el) {

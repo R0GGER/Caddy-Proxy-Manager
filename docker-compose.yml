@@ -1,7 +1,7 @@
 services:
   cpm:
-    build:
-      context: .
+    #build:
+      #context: .
       # All CPM plugins are built in by default (see Dockerfile).
       # args:
       #   CADDY_PLUGINS: ""                # official Caddy without plugins
@@ -9,7 +9,7 @@ services:
       #     github.com/caddy-dns/cloudflare
       #   CADDY_IMAGE: my-caddy:latest     # or: use your own Caddy image as base
       # After a change: docker compose up -d --build
-    #image: ghcr.io/r0gger/cpm:latest
+    image: ghcr.io/r0gger/cpm:latest
     container_name: cpm
     restart: unless-stopped
     ports:

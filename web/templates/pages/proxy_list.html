@@ -30,7 +30,7 @@
             <div class="d-flex align-items-center gap-2">
               {{if $.D.ShowFavicons}}{{with $domains}}{{$first := index . 0}}<span class="favicon">{{icon "world"}}<img src="{{faviconSrc $first (index $.D.Favicons $first)}}" alt="" loading="lazy" width="16" height="16"></span>{{end}}{{end}}
               <div class="fit-cell">
-                <div class="fit-line domain-links" data-fit>{{range $domains}}<a href="{{$proto}}://{{.}}" target="_blank" rel="noopener noreferrer">{{.}}</a>{{end}}</div>
+                {{$badges := $.D.Badges .HostLinks}}<div class="fit-line domain-links" data-fit>{{range $i, $d := $domains}}{{if and (eq $i 0) $badges}}<a href="{{$proto}}://{{$d}}" target="_blank" rel="noopener noreferrer" class="source-link"><span class="source-text">{{$d}}</span>{{range $badges}}{{template "set-badge" .}}{{end}}</a>{{else}}<a href="{{$proto}}://{{$d}}" target="_blank" rel="noopener noreferrer">{{$d}}</a>{{end}}{{end}}</div>
                 {{if ne .Scheme "auto"}}<div class="small text-secondary">scheme: {{.Scheme}}</div>{{end}}
               </div>
             </div>

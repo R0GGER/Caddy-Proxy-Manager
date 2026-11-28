@@ -10,7 +10,7 @@
   <div class="col-md-6">
     <div class="card h-100">
       <div class="card-header">
-        <h3 class="card-title"><code>({{.Name}})</code></h3>
+        <h3 class="card-title"><code>({{.Name}})</code>{{if .HasBadge}}<span class="source-link ms-2">{{template "set-badge" .}}</span>{{end}}</h3>
         <div class="card-actions">
           {{if .ApplyAll}}<span class="tag tag-snippet">{{t "sets.all_hosts"}}</span>{{else}}<span class="tag tag-meta">{{t "sets.usage" .UsageCount}}</span>{{end}}
         </div>

@@ -102,10 +102,16 @@ CPM_DATA_DIR=./data CPM_CADDY_ADMIN_URL=http://localhost:2019 ./cpm
 
 ### Config storage
 
-| Mode | Behavior | After Caddy restart |
+The database (in `CPM_DATA_DIR`) is always the source of truth: every setting, host and snippet lives there, in both modes. When CPM starts and has managed Caddy before, it loads the config from the database into Caddy again. So recreating the container keeps everything, as long as the `/data` volume is kept.
+
+The storage mode only decides what happens when **Caddy restarts on its own** while CPM keeps running, for example `systemctl restart caddy` or a separate Caddy container.
+
+| Mode | Behavior | After a Caddy-only restart |
 |---|---|---|
-| **Memory** (default for app-only) | Load via Admin API only | Gone unless Caddy uses `--resume` |
-| **File + load** (default for all-in-one) | Write Caddyfile + imports, then load | Caddy reads the same files |
+| **Memory** (default for app-only) | Load via Admin API only | Empty until **Re-apply** or the next change, unless Caddy runs with `--resume` |
+| **File + load** (default for all-in-one) | Also write Caddyfile + imports to disk, then load | Caddy reads the same files, even when CPM is not running |
+
+Caddy itself saves every loaded config to `autosave.json` (in `/config`), but only reads it back with `--resume`.
 
 ### Setup by scenario
 

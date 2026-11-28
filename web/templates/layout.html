@@ -238,6 +238,7 @@
 {{end}}
 {{end}}
 
+{{define "set-badge"}}{{if .IsDot}}<span class="{{.BadgeClass}}"{{with .BadgeText}} title="{{.}}"{{end}}></span>{{else}}<span class="{{.BadgeClass}}">{{.BadgeText}}</span>{{end}}{{end}}
 {{define "host-tags"}}{{range .}}<span class="tag tag-{{.Kind}}" data-tag="{{.Kind}}"{{if .Always}} title="{{t "hosttabs.always_active"}}"{{end}}>{{.Name}}</span>{{end}}{{end}}
 
 {{define "host-filter"}}

@@ -10,7 +10,16 @@
   <div class="row row-cards">
     <div class="col-lg-4">
       <div class="card">
-        <div class="card-body">
+        {{if .SupportsBadge}}
+        <div class="card-header">
+          <ul class="nav nav-tabs card-header-tabs" role="tablist">
+            <li class="nav-item" role="presentation"><a href="#tab-set-general" class="nav-link active" data-bs-toggle="tab" role="tab">{{t "sets.tab_general"}}</a></li>
+            <li class="nav-item" role="presentation"><a href="#tab-set-badge" class="nav-link" data-bs-toggle="tab" role="tab">{{t "sets.badge"}}</a></li>
+          </ul>
+        </div>
+        {{end}}
+        <div class="card-body tab-content">
+          <div class="tab-pane active show" id="tab-set-general" role="tabpanel">
           <div class="mb-3">
             <label class="form-label required" for="name">{{t "sets.name"}}</label>
             <div class="input-group">
@@ -28,6 +37,69 @@
             <span class="form-check-label">{{t "sets.apply_all"}}</span>
             <span class="form-check-description">{{t "sets.apply_all_hint"}}</span>
           </label>
+          </div>
+          {{if .SupportsBadge}}
+          <fieldset class="tab-pane" id="tab-set-badge" role="tabpanel" data-badge-form>
+            <div class="mb-3">
+              <div class="form-label">{{t "sets.badge_type"}}</div>
+              <label class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="badge_type" value="text" {{if not .Set.IsDot}}checked{{end}}>
+                <span class="form-check-label">{{t "sets.badge_type.text"}}</span>
+              </label>
+              <label class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="badge_type" value="dot" {{if .Set.IsDot}}checked{{end}}>
+                <span class="form-check-label">{{t "sets.badge_type.dot"}}</span>
+              </label>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="badge_text">{{t "sets.badge_text"}}</label>
+              <input type="text" class="form-control" id="badge_text" name="badge_text" value="{{.Set.BadgeText}}" maxlength="20" placeholder="SSO">
+              <small class="form-hint" data-show-when="badge_type=text">{{t "sets.badge_hint"}}</small>
+              <small class="form-hint" data-show-when="badge_type=dot">{{t "sets.badge_dot_hint"}}</small>
+            </div>
+            <div class="mb-3" data-show-when="badge_type=dot">
+              <label class="form-label" for="badge_dot_color">{{t "sets.badge_dot_color"}}</label>
+              <select class="form-select mb-2" id="badge_dot_color" name="badge_dot_color">
+                <option value="">-</option>
+                {{range .BadgeColors}}<option value="{{.}}" {{if eq . $.D.Set.BadgeDotColor}}selected{{end}}>{{.}}</option>{{end}}
+              </select>
+              <label class="form-check">
+                <input class="form-check-input" type="checkbox" name="badge_dot_animated" {{if .Set.BadgeDotAnimated}}checked{{end}}>
+                <span class="form-check-label">{{t "sets.badge_dot_animated"}}</span>
+              </label>
+            </div>
+            <div class="row g-2 mb-3" data-show-when="badge_type=text">
+              <div class="col-6">
+                <label class="form-label" for="badge_bg">{{t "sets.badge_bg"}}</label>
+                <select class="form-select" id="badge_bg" name="badge_bg">
+                  <option value="">-</option>
+                  {{range .BadgeBGClasses}}<option value="{{.}}" {{if eq . $.D.Set.BadgeBG}}selected{{end}}>{{.}}</option>{{end}}
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label" for="badge_fg">{{t "sets.badge_fg"}}</label>
+                <select class="form-select" id="badge_fg" name="badge_fg">
+                  <option value="">-</option>
+                  {{range .BadgeFGClasses}}<option value="{{.}}" {{if eq . $.D.Set.BadgeFG}}selected{{end}}>{{.}}</option>{{end}}
+                </select>
+              </div>
+            </div>
+            <div class="mb-3">
+              <div class="form-label">{{t "sets.badge_style"}}</div>
+              <label class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="badge_style" value="notification" {{if ne .Set.BadgeStyle "inline"}}checked{{end}}>
+                <span class="form-check-label">{{t "sets.badge_style.notification"}}</span>
+              </label>
+              <label class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="badge_style" value="inline" {{if eq .Set.BadgeStyle "inline"}}checked{{end}}>
+                <span class="form-check-label">{{t "sets.badge_style.inline"}}</span>
+              </label>
+            </div>
+            <div class="badge-preview">
+              <span class="source-link"><span class="source-text">example.com</span><span class="{{.Set.BadgeClass}}" data-badge-preview {{if not .Set.HasBadge}}hidden{{end}}>{{if not .Set.IsDot}}{{.Set.BadgeText}}{{end}}</span></span>
+            </div>
+          </fieldset>
+          {{end}}
         </div>
         <div class="card-footer text-end">
           <button type="submit" class="btn btn-primary">{{icon "device-floppy"}}<span class="ms-1">{{t "common.save"}}</span></button>
