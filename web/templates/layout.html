@@ -38,10 +38,41 @@
         <img src="{{asset "logo.svg"}}" width="32" height="32" alt="" class="navbar-brand-image">
         <span>Caddy Proxy Manager</span>
       </a>
-      <div class="navbar-nav flex-row order-md-last">
+      <div class="navbar-nav flex-row order-md-last align-items-center">
+        {{$theme := .User.Theme}}
+        <div class="nav-item dropdown me-2">
+          <a href="#" class="nav-link px-2" data-bs-toggle="dropdown" title="{{t "nav.theme"}}" aria-label="{{t "nav.theme"}}">
+            <i class="ti {{if eq $theme "light"}}ti-sun{{else if eq $theme "dark"}}ti-moon{{else}}ti-sun-moon{{end}} icon"></i>
+          </a>
+          <div class="dropdown-menu dropdown-menu-end dropdown-menu-arrow">
+            <span class="dropdown-header">{{t "nav.theme"}}</span>
+            <form method="post" action="/profile/theme">
+              <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+              <input type="hidden" name="back" value="{{.Path}}">
+              <button class="dropdown-item {{if eq $theme ""}}active{{end}}" type="submit" name="theme" value=""><i class="ti ti-sun-moon icon"></i><span class="ms-2">{{t "theme.auto"}}</span></button>
+              <button class="dropdown-item {{if eq $theme "light"}}active{{end}}" type="submit" name="theme" value="light"><i class="ti ti-sun icon"></i><span class="ms-2">{{t "theme.light"}}</span></button>
+              <button class="dropdown-item {{if eq $theme "dark"}}active{{end}}" type="submit" name="theme" value="dark"><i class="ti ti-moon icon"></i><span class="ms-2">{{t "theme.dark"}}</span></button>
+            </form>
+          </div>
+        </div>
+        {{$cur := .User.Language}}
+        <div class="nav-item dropdown me-3">
+          <a href="#" class="nav-link px-2 text-uppercase" data-bs-toggle="dropdown" title="{{t "nav.language"}}" aria-label="{{t "nav.language"}}">{{lang}}</a>
+          <div class="dropdown-menu dropdown-menu-end dropdown-menu-arrow">
+            <span class="dropdown-header">{{t "nav.language"}}</span>
+            <form method="post" action="/profile/language">
+              <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+              <input type="hidden" name="back" value="{{.Path}}">
+              <button class="dropdown-item {{if eq $cur ""}}active{{end}}" type="submit" name="language" value="">{{t "lang.auto"}}</button>
+              {{range languages}}
+              <button class="dropdown-item {{if eq $cur .Code}}active{{end}}" type="submit" name="language" value="{{.Code}}" lang="{{.Code}}">{{.Name}}</button>
+              {{end}}
+            </form>
+          </div>
+        </div>
         <div class="nav-item dropdown">
           <a href="#" class="nav-link d-flex lh-1 text-reset p-0" data-bs-toggle="dropdown" aria-label="{{t "nav.user_menu"}}">
-            <span class="avatar avatar-sm">{{initials .User}}</span>
+            <span class="avatar avatar-sm">{{initials .User}}<img src="{{gravatar .User}}" alt="" referrerpolicy="no-referrer"></span>
             <div class="d-none d-xl-block ps-2">
               <div>{{if .User.Name}}{{.User.Name}}{{else}}{{.User.Email}}{{end}}</div>
               <div class="mt-1 small text-secondary">{{if .User.IsAdmin}}{{t "role.admin"}}{{else}}{{t "role.user"}}{{end}}</div>
@@ -52,27 +83,6 @@
             <form method="post" action="/logout">
               <input type="hidden" name="csrf_token" value="{{.CSRF}}">
               <button class="dropdown-item" type="submit"><i class="ti ti-logout icon"></i><span class="ms-2">{{t "nav.logout"}}</span></button>
-            </form>
-            <div class="dropdown-divider"></div>
-            <span class="dropdown-header"><i class="ti ti-moon icon"></i><span class="ms-1">{{t "nav.theme"}}</span></span>
-            <form method="post" action="/profile/theme">
-              <input type="hidden" name="csrf_token" value="{{.CSRF}}">
-              <input type="hidden" name="back" value="{{.Path}}">
-              {{$theme := .User.Theme}}
-              <button class="dropdown-item {{if eq $theme ""}}active{{end}}" type="submit" name="theme" value="">{{t "theme.auto"}}</button>
-              <button class="dropdown-item {{if eq $theme "light"}}active{{end}}" type="submit" name="theme" value="light">{{t "theme.light"}}</button>
-              <button class="dropdown-item {{if eq $theme "dark"}}active{{end}}" type="submit" name="theme" value="dark">{{t "theme.dark"}}</button>
-            </form>
-            <div class="dropdown-divider"></div>
-            <span class="dropdown-header"><i class="ti ti-world icon"></i><span class="ms-1">{{t "nav.language"}}</span></span>
-            <form method="post" action="/profile/language">
-              <input type="hidden" name="csrf_token" value="{{.CSRF}}">
-              <input type="hidden" name="back" value="{{.Path}}">
-              {{$cur := .User.Language}}
-              <button class="dropdown-item {{if eq $cur ""}}active{{end}}" type="submit" name="language" value="">{{t "lang.auto"}}</button>
-              {{range languages}}
-              <button class="dropdown-item {{if eq $cur .Code}}active{{end}}" type="submit" name="language" value="{{.Code}}" lang="{{.Code}}">{{.Name}}</button>
-              {{end}}
             </form>
           </div>
         </div>

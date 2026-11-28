@@ -15,6 +15,9 @@ type PluginField struct {
 	Options     []string
 	Default     string
 	Placeholder string
+	// Toggle shows the fixed Default with a checkbox in front, stored as
+	// <key>_enabled ("on"/"off"); a field without a stored state is on.
+	Toggle bool
 }
 
 // PluginDef describes a known Caddy plugin and the Caddyfile it produces.
@@ -113,8 +116,24 @@ func (d PluginDef) Value(p models.Plugin, key string) string {
 	return ""
 }
 
+// FieldOn reports whether the checkbox of a Toggle field is ticked.
+func FieldOn(p models.Plugin, key string) bool {
+	return p.Settings[key+"_enabled"] != "off"
+}
+
 // dnsPlugins indexes the DNS plugins; filled in init to avoid an initialization cycle.
 var dnsPlugins = map[string]PluginDef{}
+
+// spamhausLists returns the URLs of the ticked Spamhaus DROP lists.
+func spamhausLists(def PluginDef, p models.Plugin) []string {
+	var out []string
+	for _, f := range def.Fields {
+		if f.Toggle && FieldOn(p, f.Key) {
+			out = append(out, f.Default)
+		}
+	}
+	return out
+}
 
 // words splits a list separated by spaces or commas.
 func words(s string) []string {
@@ -327,6 +346,34 @@ var Plugins = []PluginDef{
 		},
 		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
 			return []string{fmt.Sprintf("defender %s {\n\tranges %s\n}", def.Value(p, "responder"), strings.Join(words(def.Value(p, "ranges")), " "))}
+		},
+	},
+	{
+		Key:     "spamhaus",
+		Name:    "Spamhaus DROP",
+		Module:  "github.com/aaronfrancis635/caddy-spamhaus",
+		PerHost: true,
+		Fields: []PluginField{
+			{Key: "drop_v4", Type: "text", Toggle: true, Default: "https://www.spamhaus.org/drop/drop_v4.json"},
+			{Key: "drop_v6", Type: "text", Toggle: true, Default: "https://www.spamhaus.org/drop/drop_v6.json"},
+			{Key: "refresh_interval", Type: "text", Default: "24h"},
+		},
+		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
+			if len(spamhausLists(def, p)) == 0 {
+				return nil, i18n.Errorf("plugin.err.spamhaus_lists")
+			}
+			return nil, nil
+		},
+		// The matcher takes a single URL, so every list gets its own named matcher.
+		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
+			var out []string
+			for i, u := range spamhausLists(def, p) {
+				name := fmt.Sprintf("@cpm_spamhaus_%d", i+1)
+				out = append(out,
+					fmt.Sprintf("%s {\n\tspamhaus_drop %s {\n\t\trefresh_interval %s\n\t}\n}", name, quote(u), def.Value(p, "refresh_interval")),
+					"abort "+name)
+			}
+			return out
 		},
 	},
 	{

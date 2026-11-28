@@ -14,7 +14,7 @@
         <tr>
           <td>
             <div class="d-flex align-items-center">
-              <span class="avatar avatar-sm me-2">{{initials .}}</span>
+              <span class="avatar avatar-sm me-2">{{initials .}}<img src="{{gravatar .}}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>
               {{if .Name}}{{.Name}}{{else}}<span class="text-secondary">-</span>{{end}}
               {{if eq .ID $.User.ID}}<span class="tag tag-snippet ms-2">{{t "users.you"}}</span>{{end}}
             </div>

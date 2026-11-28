@@ -290,12 +290,12 @@
     document.fonts?.ready.then(() => document.querySelectorAll('[data-fit]').forEach(fitLine));
   }
 
-  // A favicon that fails to load leaves the placeholder icon visible.
+  // A favicon or Gravatar that fails to load leaves the placeholder visible.
   document.addEventListener('error', (e) => {
-    if (e.target.tagName === 'IMG') e.target.closest('.favicon')?.classList.add('is-missing');
+    if (e.target.tagName === 'IMG') e.target.closest('.favicon, .avatar')?.classList.add('is-missing');
   }, true);
-  document.querySelectorAll('.favicon img').forEach((img) => {
-    if (img.complete && img.naturalWidth === 0) img.closest('.favicon').classList.add('is-missing');
+  document.querySelectorAll('.favicon img, .avatar > img').forEach((img) => {
+    if (img.complete && img.naturalWidth === 0) img.closest('.favicon, .avatar').classList.add('is-missing');
   });
 
   function setFaviconSrc(img, src) {

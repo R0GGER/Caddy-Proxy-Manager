@@ -14,6 +14,7 @@ type pluginField struct {
 	Value   string
 	HasSet  bool
 	HasHelp bool
+	On      bool
 }
 
 type pluginCard struct {
@@ -46,7 +47,7 @@ func (s *Server) pluginsPage(w http.ResponseWriter, r *http.Request) {
 		card := pluginCard{Def: def, Enabled: p.Enabled, Command: def.XcaddyCommand(), DevURL: def.DeveloperURL()}
 		card.NativeCommand = caddy.NativeBuildScript(card.Command)
 		for _, f := range def.Fields {
-			pf := pluginField{PluginField: f, HasSet: p.Settings[f.Key] != "",
+			pf := pluginField{PluginField: f, HasSet: p.Settings[f.Key] != "", On: caddy.FieldOn(p, f.Key),
 				HasHelp: i18n.Has("plugin." + def.Key + ".field." + f.Key + ".help")}
 			if f.Type != "password" {
 				pf.Value = p.Settings[f.Key]
@@ -150,6 +151,10 @@ func (s *Server) pluginSave(w http.ResponseWriter, r *http.Request) {
 	old := plugins[def.Key]
 	p := models.Plugin{Key: def.Key, Enabled: r.PostFormValue("enabled") == "on", ApplyAll: old.ApplyAll, Settings: map[string]string{}}
 	for _, f := range def.Fields {
+		if f.Toggle {
+			p.Settings[f.Key+"_enabled"] = map[bool]string{true: "on", false: "off"}[r.PostFormValue(f.Key+"_enabled") == "on"]
+			continue
+		}
 		v := strings.TrimSpace(r.PostFormValue(f.Key))
 		if f.Type == "password" && v == "" {
 			v = old.Settings[f.Key]

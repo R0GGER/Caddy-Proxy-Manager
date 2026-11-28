@@ -376,6 +376,17 @@ code {
   object-fit: contain;
 }
 .favicon:has(img[src]):not(.is-missing) .icon { visibility: hidden; }
+/* Gravatar covers the initials; app.js marks the avatar missing on a 404. */
+.avatar { position: relative; }
+.avatar > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.avatar.is-missing > img { display: none; }
 .favicon img:not([src]),
 .favicon.is-missing img { display: none; }
 /* One line of items; app.js hides what does not fit and adds a "+N" tag.

@@ -2,7 +2,9 @@ package web
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -90,17 +92,17 @@ func langFuncs(lang string, assetVersion string) template.FuncMap {
 			}
 			return time.Unix(ts, 0).Local().Format(dateFormat)
 		},
+		"gravatar": func(v any) string {
+			u, ok := templateUser(v)
+			if !ok {
+				return ""
+			}
+			sum := sha256.Sum256([]byte(strings.ToLower(strings.TrimSpace(u.Email))))
+			return "https://gravatar.com/avatar/" + hex.EncodeToString(sum[:]) + "?s=80&d=404"
+		},
 		"initials": func(v any) string {
-			var u models.User
-			switch t := v.(type) {
-			case *models.User:
-				if t == nil {
-					return "?"
-				}
-				u = *t
-			case models.User:
-				u = t
-			default:
+			u, ok := templateUser(v)
+			if !ok {
 				return "?"
 			}
 			src := u.Name
@@ -122,6 +124,18 @@ func langFuncs(lang string, assetVersion string) template.FuncMap {
 			return map[string]string{"Value": value, "Label": label, "Hint": hint, "Current": current}
 		},
 	}
+}
+
+func templateUser(v any) (models.User, bool) {
+	switch t := v.(type) {
+	case *models.User:
+		if t != nil {
+			return *t, true
+		}
+	case models.User:
+		return t, true
+	}
+	return models.User{}, false
 }
 
 func parsePages(fsys fs.FS, funcs template.FuncMap) (map[string]*template.Template, error) {

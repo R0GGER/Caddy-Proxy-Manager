@@ -27,6 +27,7 @@ ARG CADDY_PLUGINS="\
     github.com/caddyserver/cache-handler \
     github.com/darkweak/storages/otter/caddy \
     pkg.jsn.cam/caddy-defender \
+    github.com/aaronfrancis635/caddy-spamhaus \
     github.com/muety/caddy-plausible-plugin \
     github.com/jonaharagon/caddy-umami"
 RUN mkdir -p /out && if [ -n "$CADDY_PLUGINS" ]; then \

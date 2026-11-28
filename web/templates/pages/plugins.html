@@ -78,6 +78,13 @@
           <select class="form-select" id="{{$plugin}}-{{.Key}}" name="{{.Key}}">
             {{range .Options}}<option value="{{.}}" {{if eq . $cur}}selected{{end}}>{{.}}</option>{{end}}
           </select>
+          {{else if .Toggle}}
+          <div class="input-group">
+            <span class="input-group-text">
+              <input class="form-check-input m-0" type="checkbox" name="{{.Key}}_enabled" {{if .On}}checked{{end}} aria-label="{{tk "plugin." $plugin ".field." .Key ".label"}}">
+            </span>
+            <input type="text" class="form-control" id="{{$plugin}}-{{.Key}}" value="{{.Default}}" readonly>
+          </div>
           {{else}}
           <input type="{{if eq .Type "number"}}number{{else}}text{{end}}" class="form-control" id="{{$plugin}}-{{.Key}}" name="{{.Key}}" value="{{or .Value .Default}}" placeholder="{{or .Placeholder .Default}}">
           {{end}}

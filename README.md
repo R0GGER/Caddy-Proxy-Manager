@@ -130,7 +130,7 @@ Caddy itself saves every loaded config to `autosave.json` (in `/config`), but on
 - **Headers & snippets** — named reusable sets; apply to all hosts or per host
 - **Error pages** — custom 404/503 HTML; catch-all for unknown hosts
 - **Caddyfile import** — paste an existing Caddyfile (merge or replace)
-- **Plugins** — DNS providers, Dynamic DNS, CrowdSec, rate limit, GeoIP, cache, Defender, and more (must be in your Caddy build)
+- **Plugins** — DNS providers, Dynamic DNS, CrowdSec, rate limit, GeoIP, cache, Defender, Spamhaus DROP, and more (must be in your Caddy build)
 - **Logs** — system and per-host access logs over TCP (`9514`); never expose that port publicly
 - **Up/down status** — a live dot per source and destination in the proxy host list (see below)
 - **Users** — admin-managed accounts

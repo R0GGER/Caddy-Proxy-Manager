@@ -232,10 +232,11 @@ func TestGenerateExtraPlugins(t *testing.T) {
 		"geoip":         {Key: "geoip", Enabled: true, Settings: map[string]string{"allow_countries": "nl, be"}},
 		"cache":         {Key: "cache", Enabled: true},
 		"defender":      {Key: "defender", Enabled: true},
+		"spamhaus":      {Key: "spamhaus", Enabled: true},
 	}
 	in.ProxyHosts = []models.ProxyHost{
 		{ID: 1, Domains: "a.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "app:80", Enabled: true,
-			HostLinks: models.HostLinks{Plugins: []string{"geoip", "cache", "defender"}}},
+			HostLinks: models.HostLinks{Plugins: []string{"geoip", "cache", "defender", "spamhaus"}}},
 	}
 	got, err := Generate(in)
 	if err != nil {
@@ -250,11 +251,29 @@ func TestGenerateExtraPlugins(t *testing.T) {
 		"allow_countries NL BE",
 		"respond @cpm_geo_blocked 403",
 		"defender block {\n\t\tranges aws azurepubliccloud deepseek gcloud githubcopilot openai\n\t}",
+		"@cpm_spamhaus_1 {\n\t\tspamhaus_drop https://www.spamhaus.org/drop/drop_v4.json {\n\t\t\trefresh_interval 24h\n\t\t}\n\t}",
+		"abort @cpm_spamhaus_1",
+		"spamhaus_drop https://www.spamhaus.org/drop/drop_v6.json {",
+		"abort @cpm_spamhaus_2",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
 		}
 	}
+
+	in.Plugins["spamhaus"] = models.Plugin{Key: "spamhaus", Enabled: true, Settings: map[string]string{"drop_v4_enabled": "off"}}
+	got, err = Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "drop_v4.json") || !strings.Contains(got, "@cpm_spamhaus_1 {\n\t\tspamhaus_drop https://www.spamhaus.org/drop/drop_v6.json") {
+		t.Errorf("expected only the IPv6 list in:\n%s", got)
+	}
+	in.Plugins["spamhaus"] = models.Plugin{Key: "spamhaus", Enabled: true, Settings: map[string]string{"drop_v4_enabled": "off", "drop_v6_enabled": "off"}}
+	if _, err := Generate(in); err == nil {
+		t.Error("expected an error when no Spamhaus list is ticked")
+	}
+	delete(in.Plugins, "spamhaus")
 
 	in.Plugins["hetzner"] = models.Plugin{Key: "hetzner", Enabled: true, Settings: map[string]string{"api_token": "h"}}
 	if _, err := Generate(in); err == nil || !strings.Contains(err.Error(), "two DNS plugins") {
