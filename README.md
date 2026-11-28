@@ -145,6 +145,49 @@ The all-in-one Compose file mounts the `file_server` volume on `/file_server` (o
 
 The all-in-one image `ghcr.io/r0gger/cpm:latest` ships with all supported plugins built in. To change the set, override `CADDY_PLUGINS` in Compose `build.args` (space-separated modules, empty = official Caddy without plugins) and rebuild. Or base on your own image with `CADDY_IMAGE`.
 
+### Catch-all for unknown hosts (404)
+
+On **Error Pages**, the catch-all decides what Caddy shows for a domain that points to your server but has no host in CPM: the **404 page**, **No response (444)**, a **Redirect** or **Custom HTML**. By default this only applies to HTTP.
+
+**Also catch HTTPS** extends it to HTTPS. During the TLS handshake Caddy must present a certificate before it knows which site is requested, so you enter a **Catch-all domain**. That domain gets a normal certificate, and Caddy presents it for every unknown name (`fallback_sni`). Caddy never creates certificates for unknown names, so there is no on-demand TLS and no certificate abuse:
+
+```
+{
+	fallback_sni *.example.com
+}
+
+*.example.com {
+	import cpm_default_site
+}
+
+https:// {
+	import cpm_default_site
+}
+```
+
+Which domain to use:
+
+| Catch-all domain | Unknown subdomain (`bla.example.com`) | Other domain or the bare IP |
+|---|---|---|
+| `404.example.com` | Certificate warning (name mismatch), then the catch-all | Certificate warning, then the catch-all |
+| `*.example.com` | Valid certificate, catch-all without warning | Certificate warning, then the catch-all |
+
+Use the wildcard if your domain sends HSTS with `includeSubDomains` (common in security header sets, often with `preload`). Browsers then refuse a certificate warning on every subdomain without the option to continue, so an unknown subdomain needs a valid certificate. Existing hosts below the wildcard keep their own content and may share the wildcard certificate.
+
+#### Wildcard certificate with Cloudflare
+
+Let's Encrypt only issues wildcard certificates through the DNS challenge. For a domain on Cloudflare:
+
+1. In Cloudflare, go to **My Profile → API Tokens → Create Token** and pick the **Edit zone DNS** template. Grant **Zone → DNS → Edit** and **Zone → Zone → Read**, limited to your zone under **Zone Resources**.
+2. In CPM, paste the token on **Settings** in **Cloudflare API token** and save.
+3. On **Plugins**, enable **Cloudflare DNS** (`github.com/caddy-dns/cloudflare`, built into the all-in-one image). CPM adds `acme_dns cloudflare <token>` to the global options.
+4. On **Error Pages**, choose a catch-all response, enable **Also catch HTTPS**, enter `*.example.com` as the catch-all domain and save.
+5. Optional: add a DNS record `*` (A/AAAA to your server) if unknown subdomains should reach the catch-all. The DNS challenge itself does not need it.
+
+`acme_dns` is global: from then on Caddy requests **all** certificates through Cloudflare DNS. Every domain on this Caddy must therefore be in a zone the token can edit, or its certificates can no longer be issued or renewed.
+
+If a domain served a certificate from "Caddy Local Authority" before you switched to this setup (from the old on-demand catch-all), restart Caddy once. The old certificate stays in Caddy's memory until then and blocks the real certificate.
+
 ## Upgrade from SCPM
 
 CPM was formerly SCPM. On upgrade:
