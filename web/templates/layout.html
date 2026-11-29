@@ -205,6 +205,8 @@
 
 {{define "health-dot"}}{{with .}}<span class="health-dot health-{{.State}}" data-health="{{.Key}}" data-health-side="{{.Side}}" title="{{if eq .Side "src"}}{{t "js.health.source"}}{{else}}{{t "js.health.destination"}}{{end}}" role="img" aria-label="{{if eq .Side "src"}}{{t "js.health.source"}}{{else}}{{t "js.health.destination"}}{{end}}"></span>{{end}}{{end}}
 
+{{define "health-bar"}}{{with .}}<span class="health-bar health-{{.State}}" data-health="{{.Key}}" data-health-side="{{.Side}}" title="{{t (print "js.health." .State)}}" role="img" aria-label="{{t (print "js.health." .State)}}"></span>{{end}}{{end}}
+
 {{define "status-badge"}}{{if .}}<span class="status status-on">{{t "status.enabled"}}</span>{{else}}<span class="status status-off">{{t "status.disabled"}}</span>{{end}}{{end}}
 
 {{define "host-tabs-nav"}}

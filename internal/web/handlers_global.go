@@ -188,6 +188,9 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 	if _, posted := r.PostForm["health_interval"]; posted {
 		st.HealthInterval, _ = strconv.Atoi(healthInterval)
 	}
+	if _, posted := r.PostForm["health_style"]; posted {
+		st.HealthStyle = oneOf(r.PostFormValue("health_style"), models.HealthStyleBar, models.HealthStyleDots)
+	}
 	if token := strings.TrimSpace(r.PostFormValue("cloudflare_api_token")); token != "" {
 		st.CloudflareAPIToken = token
 	} else if r.PostFormValue("clear_cloudflare_token") == "on" {

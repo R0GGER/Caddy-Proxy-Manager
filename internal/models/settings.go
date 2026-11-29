@@ -35,6 +35,15 @@ const (
 	KeyFileServerRoot     = "file_server_root"
 	KeyHealthDisabled     = "health_disabled"
 	KeyHealthInterval     = "health_interval"
+	KeyHealthStyle        = "health_style"
+)
+
+// Values of Settings.HealthStyle.
+const (
+	// HealthStyleBar shows one bar at the left edge of the row.
+	HealthStyleBar = ""
+	// HealthStyleDots shows a dot before the source and the destination.
+	HealthStyleDots = "dots"
 )
 
 // Bounds and default of Settings.HealthInterval, in seconds.
@@ -91,6 +100,8 @@ type Settings struct {
 	// HealthInterval is the time between two up/down checks in seconds;
 	// 0 means the default.
 	HealthInterval int
+	// HealthStyle is how the host lists show the up/down state.
+	HealthStyle string
 }
 
 func (s Settings) FileMode() bool { return s.ConfigMode == ConfigModeFile }
@@ -203,6 +214,7 @@ func (s *Store) GetSettings() (Settings, error) {
 		FileServerRoot:   kv[KeyFileServerRoot],
 		HealthDisabled:   kv[KeyHealthDisabled] == "1",
 		HealthInterval:   healthInterval,
+		HealthStyle:      kv[KeyHealthStyle],
 	}, rows.Err()
 }
 
@@ -239,6 +251,7 @@ func (s *Store) SaveGlobalSettings(st Settings) error {
 		KeyFaviconsDisabled:   noFavicons,
 		KeyHealthDisabled:     noHealth,
 		KeyHealthInterval:     healthInterval,
+		KeyHealthStyle:        st.HealthStyle,
 		KeyCaddyAdminURL:      st.CaddyAdminURL,
 		KeyAdminListen:        st.AdminListen,
 		KeyACMEEmail:          st.ACMEEmail,

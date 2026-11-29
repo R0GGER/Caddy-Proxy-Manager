@@ -204,15 +204,6 @@ Let's Encrypt only issues wildcard certificates through the DNS challenge. For a
 
 If a domain served a certificate from "Caddy Local Authority" before you switched to this setup (from the old on-demand catch-all), restart Caddy once. The old certificate stays in Caddy's memory until then and blocks the real certificate.
 
-## Upgrade from SCPM
-
-CPM was formerly SCPM. On upgrade:
-
-- `scpm.db` is renamed to `cpm.db` automatically
-- Old `SCPM_*` env vars still work if the matching `CPM_*` var is unset
-- `docker-compose.app.yml` keeps the `scpm_data` volume name
-- Cookies were renamed — users must log in once
-
 ## Development
 
 ```bash

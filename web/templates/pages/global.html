@@ -78,6 +78,14 @@
                  value="{{if .Settings.HealthInterval}}{{.Settings.HealthInterval}}{{end}}" placeholder="30" data-health-interval{{if .Settings.HealthDisabled}} disabled{{end}}>
           <small class="form-hint">{{t "global.health_interval_hint"}}</small>
         </div>
+        <div class="mt-3 mb-0">
+          <label class="form-label" for="health_style">{{t "global.health_style"}}</label>
+          <select class="form-select" id="health_style" name="health_style" data-health-interval{{if .Settings.HealthDisabled}} disabled{{end}}>
+            <option value="">{{t "global.health_style_bar"}}</option>
+            <option value="dots"{{if eq .Settings.HealthStyle "dots"}} selected{{end}}>{{t "global.health_style_dots"}}</option>
+          </select>
+          <small class="form-hint">{{t "global.health_style_hint"}}</small>
+        </div>
       </div>
 
       <div class="card-body">

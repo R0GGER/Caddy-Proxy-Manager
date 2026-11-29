@@ -50,9 +50,10 @@ type healthDot struct {
 	Key, Side, State string
 }
 
-// Dot returns the dot of one side of a host, or nil when checks are off.
+// Dot returns the dot of one side of a host, or nil when checks are off or
+// the state is shown as a bar.
 func (d hostListData) Dot(hostType string, id int64, side string) *healthDot {
-	if !d.HealthEnabled {
+	if !d.HealthEnabled || d.Settings.HealthStyle == models.HealthStyleBar {
 		return nil
 	}
 	dot := &healthDot{Key: health.Key(hostType, id), Side: side, State: health.StateUnknown}
@@ -63,6 +64,30 @@ func (d hostListData) Dot(hostType string, id int64, side string) *healthDot {
 		}
 	}
 	return dot
+}
+
+// Bar returns the bar with the combined state of both sides of a host, or nil
+// when checks are off or the state is shown as dots.
+func (d hostListData) Bar(hostType string, id int64) *healthDot {
+	if !d.HealthEnabled || d.Settings.HealthStyle != models.HealthStyleBar {
+		return nil
+	}
+	bar := &healthDot{Key: health.Key(hostType, id), Side: "both", State: health.StateUnknown}
+	if p, ok := d.Health[bar.Key]; ok {
+		bar.State = combinedState(p.Src.State, p.Dst.State)
+	}
+	return bar
+}
+
+// combinedState is down when a side is down, else up when a side is up.
+func combinedState(src, dst string) string {
+	switch {
+	case src == health.StateDown || dst == health.StateDown:
+		return health.StateDown
+	case src == health.StateUp || dst == health.StateUp:
+		return health.StateUp
+	}
+	return health.StateUnknown
 }
 
 // hostTag is one header set, snippet or plugin shown on a row of a host list.

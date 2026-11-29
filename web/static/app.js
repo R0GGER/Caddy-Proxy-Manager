@@ -733,18 +733,32 @@
     const timeFmt = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { timeStyle: 'medium' });
     const labels = { up: t('js.health.up'), down: t('js.health.down'), unknown: t('js.health.unknown') };
 
-    const apply = (dot, res) => {
-      const state = labels[res?.state] ? res.state : 'unknown';
-      dot.classList.remove('health-up', 'health-down', 'health-unknown');
-      dot.classList.add('health-' + state);
-      const side = t(dot.dataset.healthSide === 'src' ? 'js.health.source' : 'js.health.destination');
-      const parts = [side + ': ' + labels[state]];
+    const stateOf = (res) => (labels[res?.state] ? res.state : 'unknown');
+    const describe = (side, res) => {
+      const parts = [t(side === 'src' ? 'js.health.source' : 'js.health.destination') + ': ' + labels[stateOf(res)]];
       if (res?.code) parts.push(String(res.code));
       if (res?.error) parts.push(res.error);
       if (res?.ms && !res.error) parts.push(res.ms + ' ms');
       if (res?.checked) parts.push(t('js.health.checked', timeFmt.format(new Date(res.checked * 1000))));
-      dot.title = parts.join(' - ');
-      dot.setAttribute('aria-label', dot.title);
+      return parts.join(' - ');
+    };
+
+    // A bar (side "both") is down when a side is down, else up when a side is up.
+    const apply = (dot, pair) => {
+      let state, title;
+      if (dot.dataset.healthSide === 'both') {
+        const states = [stateOf(pair?.src), stateOf(pair?.dst)];
+        state = states.includes('down') ? 'down' : states.includes('up') ? 'up' : 'unknown';
+        title = describe('src', pair?.src) + '\n' + describe('dst', pair?.dst);
+      } else {
+        const res = pair?.[dot.dataset.healthSide];
+        state = stateOf(res);
+        title = describe(dot.dataset.healthSide, res);
+      }
+      dot.classList.remove('health-up', 'health-down', 'health-unknown');
+      dot.classList.add('health-' + state);
+      dot.title = title;
+      dot.setAttribute('aria-label', title);
     };
 
     const stream = new EventSource('/hosts/health/stream');
@@ -759,7 +773,7 @@
       dots().forEach((dot) => {
         const pair = hosts[dot.dataset.health];
         if (!pair && e.type !== 'snapshot') return;
-        apply(dot, pair?.[dot.dataset.healthSide]);
+        apply(dot, pair);
       });
     };
     window.addEventListener('pagehide', () => stream.close());
@@ -771,9 +785,8 @@
 
   // The interval field only matters while the up/down checks are on.
   document.querySelectorAll('[data-health-switch]').forEach((sw) => {
-    const field = sw.form?.querySelector('[data-health-interval]');
-    if (!field) return;
-    sw.addEventListener('change', () => { field.disabled = !sw.checked; });
+    const fields = sw.form?.querySelectorAll('[data-health-interval]') || [];
+    sw.addEventListener('change', () => fields.forEach((field) => { field.disabled = !sw.checked; }));
   });
 
   initEditors(document);

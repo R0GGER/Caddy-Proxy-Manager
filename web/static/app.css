@@ -302,9 +302,32 @@ a {
   transition: background-color .3s, box-shadow .3s;
 }
 .dest-line > .health-dot { margin-right: .15rem; }
-.health-up { background: var(--npm-green); box-shadow: 0 0 0 2px rgba(47, 179, 68, .2); }
-.health-down { background: var(--npm-red); box-shadow: 0 0 0 2px rgba(205, 32, 31, .2); }
-.health-unknown { background: var(--npm-muted); }
+.health-dot.health-up { background: var(--npm-green); box-shadow: 0 0 0 2px rgba(47, 179, 68, .2); }
+.health-dot.health-down { background: var(--npm-red); box-shadow: 0 0 0 2px rgba(205, 32, 31, .2); }
+.health-dot.health-unknown { background: var(--npm-muted); }
+
+/* The bar is wider than it looks, so its tooltip is easy to hover. */
+td:has(> .health-bar) { position: relative; }
+.health-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: .6rem;
+}
+.health-bar::before {
+  content: "";
+  position: absolute;
+  top: .4rem;
+  bottom: .4rem;
+  left: 0;
+  width: 4px;
+  border-radius: 0 2px 2px 0;
+  background: var(--npm-muted);
+  transition: background-color .3s;
+}
+.health-bar.health-up::before { background: var(--npm-green); }
+.health-bar.health-down::before { background: var(--npm-red); }
 
 code {
   background: var(--npm-chip);

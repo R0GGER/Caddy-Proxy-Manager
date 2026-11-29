@@ -25,6 +25,7 @@
       {{range .D.ProxyHosts}}
         <tr data-filter-row>
           <td class="domain-list" data-filter-text>
+            {{template "health-bar" ($.D.Bar "proxy" .ID)}}
             {{$proto := "https"}}{{if eq .Scheme "http"}}{{$proto = "http"}}{{end}}
             {{$domains := split .Domains}}
             <div class="d-flex align-items-center gap-2">

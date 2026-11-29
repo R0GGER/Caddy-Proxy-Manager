@@ -58,10 +58,8 @@ func TestHostHealth(t *testing.T) {
 	mon.Run(context.Background(), st)
 
 	list := c.get("/hosts/proxy", http.StatusOK)
-	for _, want := range []string{`data-health="proxy:1" data-health-side="src"`, `data-health="proxy:1" data-health-side="dst"`, `health-dot health-up`} {
-		if !strings.Contains(list, want) {
-			t.Errorf("proxy list misses %q", want)
-		}
+	if !strings.Contains(list, `class="health-bar health-up" data-health="proxy:1" data-health-side="both"`) || strings.Contains(list, "health-dot") {
+		t.Error("proxy list does not show one bar by default")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -78,6 +76,21 @@ func TestHostHealth(t *testing.T) {
 	resp.Body.Close()
 	if err != nil || !strings.Contains(line, `"type":"snapshot"`) || !strings.Contains(line, `"proxy:1":{"src":{"state":"up"`) {
 		t.Fatalf("first event: %q %v", line, err)
+	}
+
+	c.post("/global", url.Values{"caddy_admin_url": {caddySrv.URL}, "health": {"on"}, "health_style": {"dots"}}, http.StatusSeeOther)
+	list = c.get("/hosts/proxy", http.StatusOK)
+	for _, want := range []string{`data-health="proxy:1" data-health-side="src"`, `data-health="proxy:1" data-health-side="dst"`, `health-dot health-up`} {
+		if !strings.Contains(list, want) {
+			t.Errorf("dots style misses %q", want)
+		}
+	}
+	if strings.Contains(list, "health-bar") {
+		t.Error("dots style still shows the bar")
+	}
+	c.post("/global", url.Values{"caddy_admin_url": {caddySrv.URL}, "health": {"on"}, "health_style": {""}}, http.StatusSeeOther)
+	if st, _ := store.GetSettings(); st.HealthStyle != models.HealthStyleBar {
+		t.Fatalf("health style: %q", st.HealthStyle)
 	}
 
 	c.post("/global", url.Values{"caddy_admin_url": {caddySrv.URL}, "health": {"on"}, "health_interval": {"5"}}, http.StatusUnprocessableEntity)
