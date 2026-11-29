@@ -4,7 +4,7 @@ Caddy Proxy Manager (CPM) is a proxy manager for homelabs - similar to NGINX Pro
 
 CPM talks to Caddy via the **Admin API**, stores everything in SQLite, and generates a Caddyfile that it pushes to Caddy.
 
-![Caddy Proxy Manager](cpm.gif)
+![Caddy Proxy Manager](screencast.gif)
 
 [More screenshots](screenshots/)
 
@@ -72,7 +72,7 @@ docker compose up -d
 
 ## Documentation
 
-Full guides live in [`docs/`](docs/README.md):
+Full guides in [`docs/`](docs/README.md):
 
 - [Installation](docs/installation.md)
 - [Configuration](docs/configuration.md)
@@ -83,4 +83,4 @@ Full guides live in [`docs/`](docs/README.md):
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Bundled components keep their own licenses (Caddy Apache-2.0, Tabler/CodeMirror MIT).
+MIT - see [LICENSE](LICENSE). Bundled components keep their own licenses (Caddy Apache-2.0, Tabler/CodeMirror MIT).
