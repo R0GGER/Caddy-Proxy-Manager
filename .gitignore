@@ -2,6 +2,8 @@
 /data/
 /config/
 /caddy/
+/file_server/
+docker-compose_test.yml
 *.db
 *.db-wal
 *.db-shm
