@@ -121,12 +121,12 @@
         {{template "form-error" .StorageError}}
         <div class="mb-3">
           <label class="form-check">
-            <input class="form-check-input" type="radio" name="config_mode" value="memory" {{if not .Settings.FileMode}}checked{{end}}>
-            <span class="form-check-label">{{th "global.storage_memory"}}</span>
+            <input class="form-check-input" type="radio" name="config_mode" value="file" {{if .Settings.FileMode}}checked{{end}}>
+            <span class="form-check-label">{{th "global.storage_file"}} <span class="badge bg-blue-lt ms-1">{{t "global.recommended"}}</span></span>
           </label>
           <label class="form-check">
-            <input class="form-check-input" type="radio" name="config_mode" value="file" {{if .Settings.FileMode}}checked{{end}}>
-            <span class="form-check-label">{{th "global.storage_file"}}</span>
+            <input class="form-check-input" type="radio" name="config_mode" value="memory" {{if not .Settings.FileMode}}checked{{end}}>
+            <span class="form-check-label">{{th "global.storage_memory"}}</span>
           </label>
         </div>
         <div data-show-when="config_mode=file">

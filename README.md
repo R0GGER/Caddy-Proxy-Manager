@@ -85,7 +85,7 @@ CPM_DATA_DIR=./data CPM_CADDY_ADMIN_URL=http://localhost:2019 ./cpm
 | `CPM_SECRET` | auto-generated | Session cookie key |
 | `CPM_LOG_LISTEN` | `:9514` | TCP address for Caddy logs |
 | `CPM_LOG_ALLOW` | — (anyone) | Allowed log source IPs/CIDRs |
-| `CPM_CONFIG_MODE` | `memory` | Initial storage: `memory` or `file` |
+| `CPM_CONFIG_MODE` | `file` (all-in-one), `memory` (otherwise) | Initial storage: `memory` or `file` |
 | `CPM_CONFIG_DIR` | — | Dir where CPM writes the Caddyfile |
 | `CPM_CADDY_CONFIG_DIR` | same as `CPM_CONFIG_DIR` | Same dir as Caddy sees it |
 | `CPM_LOG_ADDRESS` | — | Initial “Logs to CPM” address |

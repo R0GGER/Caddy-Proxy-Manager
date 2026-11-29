@@ -9,18 +9,18 @@
     <table class="table table-vcenter card-table">
       <thead>
         <tr>
-          <th class="col-source">{{t "hosts.source"}}</th>
-          <th class="col-dest">{{t "hosts.destination"}}</th>
-          <th>{{t "redirect.code"}}</th>
-          <th class="col-links">{{t "hosts.col_links"}}</th>
-          <th class="w-1 text-center">{{t "hosts.status"}}</th>
+          <th class="col-source" data-sort>{{t "hosts.source"}}</th>
+          <th class="col-dest" data-sort>{{t "hosts.destination"}}</th>
+          <th data-sort="num">{{t "redirect.code"}}</th>
+          <th class="col-links" data-sort>{{t "hosts.col_links"}}</th>
+          <th class="w-1 text-center" data-sort="num">{{t "hosts.status"}}</th>
           <th class="w-1"></th>
         </tr>
       </thead>
       <tbody>
       {{range .D.RedirectHosts}}
         <tr data-filter-row>
-          <td class="domain-list" data-filter-text>
+          <td class="domain-list" data-filter-text data-sort-value="{{.Domains}}">
             {{$proto := "https"}}{{if eq .Scheme "http"}}{{$proto = "http"}}{{end}}
             {{$domains := split .Domains}}
             <div class="d-flex align-items-center gap-2">
@@ -47,7 +47,7 @@
               {{template "host-tags" ($.D.Tags .HostLinks)}}
             </div>
           </td>
-          <td class="text-center">{{template "status-badge" .Enabled}}</td>
+          <td class="text-center" data-sort-value="{{if .Enabled}}1{{else}}0{{end}}">{{template "status-badge" .Enabled}}</td>
           <td>
             <div class="dropdown">
               <button type="button" class="btn btn-icon btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{t "common.actions"}}"><i class="ti ti-dots-vertical icon"></i></button>

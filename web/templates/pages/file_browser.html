@@ -68,15 +68,15 @@
     <table class="table table-vcenter card-table">
       <thead>
         <tr>
-          <th>{{t "files.name"}}</th>
-          <th class="w-1 text-end">{{t "files.size"}}</th>
-          <th class="w-1">{{t "files.modified"}}</th>
+          <th data-sort>{{t "files.name"}}</th>
+          <th class="w-1 text-end text-nowrap" data-sort="num">{{t "files.size"}}</th>
+          <th class="w-1 text-nowrap" data-sort="num">{{t "files.modified"}}</th>
           <th class="w-1"></th>
         </tr>
       </thead>
       <tbody>
       {{range .Entries}}
-        <tr>
+        <tr data-sort-group="{{if .Dir}}0{{else}}1{{end}}">
           <td class="text-break">
             {{if .Dir}}
             <a href="/hosts/file/{{$id}}/files?path={{.Path}}" class="d-inline-flex align-items-center gap-2"><i class="ti ti-folder icon"></i><span>{{.Name}}</span></a>
@@ -84,8 +84,8 @@
             <a href="/hosts/file/{{$id}}/files/download?path={{.Path}}" class="d-inline-flex align-items-center gap-2 text-reset"><i class="ti ti-file-text icon"></i><span>{{.Name}}</span></a>
             {{end}}
           </td>
-          <td class="text-end text-secondary text-nowrap">{{.Size}}</td>
-          <td class="text-secondary text-nowrap">{{fmtTime .ModTime}}</td>
+          <td class="text-end text-secondary text-nowrap" data-sort-value="{{.Bytes}}">{{.Size}}</td>
+          <td class="text-secondary text-nowrap" data-sort-value="{{.ModTime}}">{{fmtTime .ModTime}}</td>
           <td>
             <div class="btn-list flex-nowrap">
               <a href="/hosts/file/{{$id}}/files/download?path={{.Path}}" class="btn btn-icon btn-ghost-secondary" title="{{if .Dir}}{{t "files.download_zip"}}{{else}}{{t "files.download"}}{{end}}"><i class="ti ti-download icon"></i></a>

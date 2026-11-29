@@ -33,6 +33,7 @@ type fileEntry struct {
 	Name, Path string
 	Dir        bool
 	Size       string
+	Bytes      int64
 	ModTime    int64
 }
 
@@ -169,7 +170,8 @@ func (s *Server) fileBrowser(w http.ResponseWriter, r *http.Request) {
 		}
 		fe := fileEntry{Name: e.Name(), Path: path.Join(d.Dir, e.Name()), Dir: e.IsDir(), ModTime: info.ModTime().Unix()}
 		if !fe.Dir {
-			fe.Size = formatSize(info.Size())
+			fe.Bytes = info.Size()
+			fe.Size = formatSize(fe.Bytes)
 		}
 		d.Entries = append(d.Entries, fe)
 	}

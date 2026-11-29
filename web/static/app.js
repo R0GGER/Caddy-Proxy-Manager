@@ -677,6 +677,76 @@
     apply();
   }
 
+  // th[data-sort] makes a table column sortable; clicks cycle ascending,
+  // descending and the original order. A cell's data-sort-value replaces its
+  // text, data-sort="num" compares numbers and a row's data-sort-group keeps
+  // lower groups on top in both directions. Rows with a colspan stay last.
+  function initSortable(table, n) {
+    const tbody = table.tBodies[0];
+    const headers = Array.from(table.querySelectorAll('thead th[data-sort]'));
+    if (!tbody || !headers.length) return;
+    const all = Array.from(tbody.rows);
+    const rows = all.filter((r) => !r.querySelector(':scope > td[colspan]'));
+    const fixed = all.filter((r) => !rows.includes(r));
+    if (rows.length < 2) return;
+    const storageKey = 'table-sort:' + location.pathname + ':' + n;
+    const collator = new Intl.Collator(document.documentElement.lang || undefined, { numeric: true, sensitivity: 'base' });
+
+    const valueOf = (row, col) => {
+      const cell = row.cells[col];
+      return cell?.dataset.sortValue ?? cell?.textContent.trim().replace(/\s+/g, ' ') ?? '';
+    };
+    const numOf = (v) => {
+      const f = parseFloat(v);
+      return isNaN(f) ? -Infinity : f;
+    };
+
+    const buttons = headers.map((th) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'table-sort';
+      btn.append(...th.childNodes);
+      th.append(btn);
+      return btn;
+    });
+
+    function sort(col, dir) {
+      headers.forEach((th, i) => {
+        const on = dir && th.cellIndex === col;
+        buttons[i].classList.toggle('asc', on && dir === 'asc');
+        buttons[i].classList.toggle('desc', on && dir === 'desc');
+        if (on) th.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending');
+        else th.removeAttribute('aria-sort');
+      });
+      let sorted = rows;
+      if (dir) {
+        const num = headers.find((th) => th.cellIndex === col)?.dataset.sort === 'num';
+        const sign = dir === 'asc' ? 1 : -1;
+        sorted = rows.slice().sort((a, b) => {
+          const group = (parseInt(a.dataset.sortGroup, 10) || 0) - (parseInt(b.dataset.sortGroup, 10) || 0);
+          if (group) return group;
+          const va = valueOf(a, col), vb = valueOf(b, col);
+          return sign * (num ? numOf(va) - numOf(vb) : collator.compare(va, vb));
+        });
+      }
+      tbody.append(...sorted, ...fixed);
+      try {
+        if (dir) sessionStorage.setItem(storageKey, JSON.stringify({ col, dir }));
+        else sessionStorage.removeItem(storageKey);
+      } catch (_) { /* storage unavailable */ }
+    }
+
+    headers.forEach((th, i) => buttons[i].addEventListener('click', () => {
+      const cur = buttons[i].classList.contains('asc') ? 'asc' : buttons[i].classList.contains('desc') ? 'desc' : '';
+      sort(th.cellIndex, cur === '' ? 'asc' : cur === 'asc' ? 'desc' : '');
+    }));
+
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+      if (saved && headers.some((th) => th.cellIndex === saved.col)) sort(saved.col, saved.dir);
+    } catch (_) { /* ignore corrupt state */ }
+  }
+
   // data-paginate="N" shows N [data-page-item] children per page with a pager below.
   function initPaginate(list) {
     const size = parseInt(list.dataset.paginate, 10) || 10;
@@ -779,6 +849,237 @@
     window.addEventListener('pagehide', () => stream.close());
   }
 
+  // Highlights the table of contents entry of the section being read.
+  function initDocsToc(toc) {
+    if (!toc) return;
+    const links = [...toc.querySelectorAll('a[href^="#"]')];
+    const targets = links.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))));
+    if (!targets.length || targets.includes(null)) return;
+    const update = () => {
+      let current = 0;
+      targets.forEach((t, i) => { if (t.getBoundingClientRect().top <= 96) current = i; });
+      // At the bottom the last sections cannot reach the top: prefer the
+      // section from the URL when it is visible, else the last one.
+      const root = document.documentElement;
+      if (window.innerHeight + window.scrollY >= root.scrollHeight - 2) {
+        const hashed = targets.findIndex((t) => '#' + t.id === decodeURIComponent(location.hash));
+        const top = hashed >= 0 ? targets[hashed].getBoundingClientRect().top : -1;
+        current = top >= 0 && top < window.innerHeight ? hashed : targets.length - 1;
+      }
+      links.forEach((a, i) => a.classList.toggle('active', i === current));
+    };
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('hashchange', update);
+    update();
+  }
+
+  // Searches the docs index that the docs page embeds as JSON, in a modal
+  // that also lists the recently opened results.
+  function initDocsSearch(box) {
+    const Modal = window.tabler?.Modal || window.tabler?.bootstrap?.Modal || window.bootstrap?.Modal;
+    if (!box || !Modal) return;
+    let index = [];
+    try {
+      index = JSON.parse(document.getElementById('docs-index')?.textContent || '[]') || [];
+    } catch (_) { return; }
+    document.body.appendChild(box);
+    const dialog = Modal.getOrCreateInstance(box);
+    const input = box.querySelector('[data-docs-search]');
+    const results = box.querySelector('[data-docs-results]');
+    const recentLabel = box.querySelector('[data-docs-recent-label]');
+    const hint = box.querySelector('[data-docs-hint]');
+    const scroller = box.querySelector('.docs-search-body');
+    const root = document.querySelector('[data-docs-search-open]')?.dataset.root || '';
+    const norm = (s) => s.toLowerCase();
+    const byHref = new Map(index.map((s) => [s.href, s]));
+
+    const recentKey = 'cpm.docs.recent';
+    const loadRecent = () => {
+      try {
+        const list = JSON.parse(localStorage.getItem(recentKey) || '[]');
+        return Array.isArray(list) ? list.filter((h) => byHref.has(h)) : [];
+      } catch (_) { return []; }
+    };
+    const saveRecent = (list) => {
+      try { localStorage.setItem(recentKey, JSON.stringify(list.slice(0, 7))); } catch (_) { /* private mode */ }
+    };
+    const remember = (href) => saveRecent([href, ...loadRecent().filter((h) => h !== href)]);
+    index.forEach((s) => { s.hay = norm(s.page + ' ' + s.heading + ' ' + s.text); });
+
+    // mark appends text to el with every term wrapped in <mark>.
+    const mark = (el, text, terms) => {
+      const lower = norm(text);
+      let i = 0;
+      while (i < text.length) {
+        let best = -1, len = 0;
+        terms.forEach((t) => {
+          const at = lower.indexOf(t, i);
+          if (at >= 0 && (best < 0 || at < best)) { best = at; len = t.length; }
+        });
+        if (best < 0) { el.append(text.slice(i)); break; }
+        el.append(text.slice(i, best));
+        const m = document.createElement('mark');
+        m.textContent = text.slice(best, best + len);
+        el.append(m);
+        i = best + len;
+      }
+    };
+
+    const snippet = (text, terms) => {
+      const lower = norm(text);
+      const at = Math.min(...terms.map((t) => { const i = lower.indexOf(t); return i < 0 ? Infinity : i; }));
+      if (!isFinite(at)) return text.slice(0, 80);
+      const start = Math.max(0, at - 25);
+      return (start > 0 ? '…' : '') + text.slice(start, start + 90) + (start + 90 < text.length ? '…' : '');
+    };
+
+    const el = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
+    let items = [];
+    let active = -1;
+
+    const select = (i) => {
+      active = i;
+      items.forEach((item, j) => {
+        item.classList.toggle('active', j === i);
+        item.setAttribute('aria-selected', j === i ? 'true' : 'false');
+      });
+      if (items[i]) {
+        input.setAttribute('aria-activedescendant', items[i].id);
+        // scrollIntoView would also scroll the page behind the modal.
+        const view = scroller.getBoundingClientRect();
+        const row = items[i].getBoundingClientRect();
+        if (row.top < view.top) scroller.scrollTop -= view.top - row.top + 8;
+        else if (row.bottom > view.bottom) scroller.scrollTop += row.bottom - view.bottom + 8;
+      } else input.removeAttribute('aria-activedescendant');
+    };
+
+    const open = (href) => {
+      remember(href);
+      dialog.hide();
+      location.href = href;
+    };
+
+    // item builds one result: the section title, the page it is on and,
+    // while searching, a snippet with the terms marked.
+    const item = (s, terms, removable) => {
+      const row = el('div', 'docs-result');
+      row.id = 'docs-option-' + items.length;
+      row.setAttribute('role', 'option');
+      const link = el('a', 'docs-result-link');
+      link.href = s.href;
+      link.tabIndex = -1;
+      const icon = el('i', 'ti icon docs-result-icon ' + (s.heading ? 'ti-hash' : 'ti-file-text'));
+      const main = el('span', 'docs-result-main');
+      const title = el('span', 'docs-result-title');
+      mark(title, s.heading || s.page, terms);
+      const path = el('span', 'docs-result-path');
+      mark(path, s.heading ? root + ' › ' + s.page : root, terms);
+      main.append(title, path);
+      if (terms.length) {
+        const text = el('span', 'docs-result-text');
+        mark(text, snippet(s.text, terms), terms);
+        main.append(text);
+      }
+      link.append(icon, main);
+      link.addEventListener('click', (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        open(s.href);
+      });
+      row.append(link);
+      if (removable) {
+        const remove = el('button', 'docs-result-remove');
+        remove.type = 'button';
+        remove.tabIndex = -1;
+        remove.setAttribute('aria-label', t('js.docs.remove'));
+        remove.title = t('js.docs.remove');
+        remove.append(el('i', 'ti ti-x icon'));
+        remove.addEventListener('click', () => {
+          saveRecent(loadRecent().filter((h) => h !== s.href));
+          render();
+          input.focus();
+        });
+        row.append(remove);
+      }
+      row.addEventListener('mousemove', () => { if (items[active] !== row) select(items.indexOf(row)); });
+      items.push(row);
+      return row;
+    };
+
+    const render = () => {
+      const terms = norm(input.value).split(/\s+/).filter(Boolean);
+      items = [];
+      results.replaceChildren();
+      let list;
+      if (terms.length) {
+        list = index
+          .filter((s) => terms.every((t) => s.hay.includes(t)))
+          .map((s) => {
+            const head = norm(s.page + ' ' + s.heading);
+            return { s, score: terms.filter((t) => head.includes(t)).length };
+          })
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 12)
+          .map(({ s }) => s);
+      } else {
+        list = loadRecent().map((h) => byHref.get(h));
+      }
+      list.forEach((s) => results.append(item(s, terms, !terms.length)));
+      recentLabel.hidden = terms.length > 0 || !list.length;
+      hint.hidden = list.length > 0;
+      hint.textContent = terms.length ? t('js.docs.no_results') : hint.dataset.text;
+      select(list.length ? 0 : -1);
+    };
+    hint.dataset.text = hint.textContent;
+
+    input.addEventListener('input', render);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (items.length) select((active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length);
+      }
+      else if (e.key === 'Enter' && items[active]) {
+        e.preventDefault();
+        open(items[active].querySelector('a').getAttribute('href'));
+      }
+    });
+    box.addEventListener('show.bs.modal', render);
+    box.addEventListener('shown.bs.modal', () => { input.focus(); input.select(); });
+    document.querySelectorAll('[data-docs-search-open]').forEach((btn) => btn.addEventListener('click', () => dialog.show()));
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (box.classList.contains('show')) input.select();
+        else dialog.show();
+      }
+    });
+  }
+
+  // Opens images in the docs at full size.
+  function initDocsLightbox(box) {
+    const Modal = window.tabler?.Modal || window.tabler?.bootstrap?.Modal || window.bootstrap?.Modal;
+    if (!box || !Modal) return;
+    // A modal inside the page layout can end up below the backdrop.
+    document.body.appendChild(box);
+    const img = box.querySelector('[data-lightbox-img]');
+    const title = box.querySelector('[data-lightbox-title]');
+    document.querySelectorAll('.docs img').forEach((el) => {
+      el.classList.add('docs-zoom');
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      const open = () => {
+        img.src = el.currentSrc || el.src;
+        img.alt = el.alt;
+        title.textContent = el.alt;
+        Modal.getOrCreateInstance(box).show();
+      };
+      el.addEventListener('click', open);
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+      });
+    });
+  }
+
   document.addEventListener('change', (e) => {
     if (e.target.matches('[data-submit-on-change]')) e.target.form?.requestSubmit();
   });
@@ -792,7 +1093,11 @@
   initEditors(document);
   syncShowWhen();
   document.querySelectorAll('[data-paginate]').forEach(initPaginate);
+  document.querySelectorAll('table:has(th[data-sort])').forEach(initSortable);
   initLogs(document.querySelector('[data-logs]'));
   initHostFilter(document.querySelector('[data-host-filter]'));
   initHealth();
+  initDocsToc(document.querySelector('[data-docs-toc]'));
+  initDocsLightbox(document.getElementById('docs-lightbox'));
+  initDocsSearch(document.getElementById('docs-search'));
 })();

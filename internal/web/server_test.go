@@ -138,9 +138,24 @@ func TestEndToEnd(t *testing.T) {
 
 	c.get("/", http.StatusSeeOther)
 	for _, p := range []string{"/hosts/proxy", "/hosts/redirect", "/hosts/file", "/headers", "/headers/new", "/snippets", "/snippets/1",
-		"/global", "/global/caddyfile", "/global/history", "/plugins", "/logs", "/users", "/hosts/proxy/new/form", "/hosts/redirect/new/form", "/hosts/file/new/form", "/users/new/form", "/users/1/form"} {
+		"/global", "/global/caddyfile", "/global/history", "/plugins", "/logs", "/users", "/hosts/proxy/new/form", "/hosts/redirect/new/form", "/hosts/file/new/form", "/users/new/form", "/users/1/form", "/docs", "/docs/installation"} {
 		c.get(p, http.StatusOK)
 	}
+	if body := c.get("/docs", http.StatusOK); !strings.Contains(body, `href="/docs/installation"`) || !strings.Contains(body, "Caddy Proxy Manager documentation") {
+		t.Fatalf("docs index: %s", body)
+	}
+	if body := c.get("/docs/installation", http.StatusOK); !strings.Contains(body, `href="/docs/installation" aria-current="page"`) ||
+		!strings.Contains(body, `href="#2b-app-only-caddy-on-the-host"`) ||
+		!strings.Contains(body, `data-docs-search`) || !strings.Contains(body, `"href":"/docs/using-cpm#catch-all-404-page-with-cloudflare"`) {
+		t.Fatalf("docs sidebar or table of contents missing: %s", body)
+	}
+	if body := c.get("/docs/images/cloudflare-api-token.png", http.StatusOK); !strings.HasPrefix(body, "\x89PNG") {
+		t.Fatalf("docs image not served")
+	}
+	c.get("/docs/images/nope.png", http.StatusNotFound)
+	c.get("/docs/images/..%2Fembed.go", http.StatusNotFound)
+	c.get("/docs/nope", http.StatusNotFound)
+	c.get("/docs/..%2Fgo.mod", http.StatusNotFound)
 
 	// Options → Plugins lists enabled PerHost plugins for apply-to-all.
 	if body := c.get("/options/plugins", http.StatusOK); strings.Contains(body, `name="apply_all_crowdsec"`) {

@@ -117,6 +117,10 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	user("GET /options/plugins", s.pluginOptionsPage)
 	user("POST /options/plugins", s.pluginOptionsSave)
 
+	user("GET /docs", s.docsPage)
+	user("GET /docs/{page}", s.docsPage)
+	user("GET /docs/images/{file}", s.docsImage)
+
 	user("GET /logs", s.logsPage)
 	user("GET /logs/entries", s.logsEntries)
 	user("GET /logs/stream", s.logsStream)

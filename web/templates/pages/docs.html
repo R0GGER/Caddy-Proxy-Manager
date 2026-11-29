@@ -1,0 +1,76 @@
+{{define "content"}}
+{{with .D}}
+<div class="row g-4">
+  <div class="col-lg-3 col-xl-2">
+    <nav class="docs-sidebar" aria-label="{{t "nav.documentation"}}">
+      <button type="button" class="form-control docs-search-open mb-3" aria-label="{{t "docs.search"}}" aria-haspopup="dialog" data-docs-search-open data-root="{{t "nav.documentation"}}">
+        <i class="ti ti-search icon"></i>
+        <span class="docs-search-open-text">{{t "docs.search_placeholder"}}</span>
+        <kbd class="docs-search-kbd" aria-hidden="true">Ctrl K</kbd>
+      </button>
+      <div class="subheader mb-2">{{t "nav.documentation"}}</div>
+      <div class="nav flex-column docs-nav">
+        {{$active := .Active}}
+        {{range .Pages}}<a class="nav-link{{if eq .Name $active}} active{{end}}" href="{{.Href}}"{{if eq .Name $active}} aria-current="page"{{end}}>{{.Title}}</a>
+        {{end}}
+      </div>
+    </nav>
+  </div>
+  <div class="col-lg-9 col-xl-8">
+    <div class="card">
+      <div class="card-body">
+        <div class="markdown docs">{{.HTML}}</div>
+      </div>
+    </div>
+  </div>
+  {{if .TOC}}
+  <div class="col-xl-2 d-none d-xl-block">
+    <nav class="docs-sidebar" aria-label="{{t "docs.on_this_page"}}" data-docs-toc>
+      <div class="subheader mb-2">{{t "docs.on_this_page"}}</div>
+      <div class="nav flex-column docs-toc">
+        {{range .TOC}}<a class="nav-link docs-toc-{{.Level}}" href="#{{.ID}}">{{.Text}}</a>
+        {{end}}
+      </div>
+    </nav>
+  </div>
+  {{end}}
+</div>
+<script type="application/json" id="docs-index">{{.Search}}</script>
+<div class="modal modal-blur fade" id="docs-search" tabindex="-1" aria-label="{{t "docs.search"}}" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="docs-search-head">
+        <div class="docs-search-box">
+          <i class="ti ti-search icon"></i>
+          <input type="search" class="docs-search-input" placeholder="{{t "docs.search"}}" aria-label="{{t "docs.search"}}" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="docs-search-list" data-docs-search>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t "common.close"}}"></button>
+        </div>
+      </div>
+      <div class="docs-search-body">
+        <div class="docs-search-label" data-docs-recent-label hidden><i class="ti ti-history icon"></i>{{t "docs.recent"}}</div>
+        <div class="docs-results" id="docs-search-list" role="listbox" data-docs-results></div>
+        <div class="docs-results-empty" data-docs-hint hidden>{{t "docs.search_hint"}}</div>
+      </div>
+      <div class="docs-search-foot">
+        <span><kbd><i class="ti ti-arrow-down"></i></kbd><kbd><i class="ti ti-arrow-up"></i></kbd>{{t "docs.navigate"}}</span>
+        <span><kbd><i class="ti ti-corner-down-left"></i></kbd>{{t "docs.select"}}</span>
+        <span><kbd>Esc</kbd>{{t "common.close"}}</span>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal modal-blur fade" id="docs-lightbox" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" data-lightbox-title></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t "common.close"}}"></button>
+      </div>
+      <div class="modal-body text-center">
+        <img class="img-fluid" data-lightbox-img alt="">
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+{{end}}

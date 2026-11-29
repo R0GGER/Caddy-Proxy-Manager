@@ -6,3 +6,4 @@ caddy/
 .git/
 .github/
 *.md
+!docs/*.md

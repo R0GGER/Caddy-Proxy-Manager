@@ -3,6 +3,7 @@ module cpm
 go 1.27.4
 
 require (
+	github.com/yuin/goldmark v1.8.7
 	golang.org/x/crypto v0.59.0
 	modernc.org/sqlite v1.63.0
 )

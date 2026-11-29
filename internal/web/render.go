@@ -52,6 +52,11 @@ func (d *PageData) SettingsActive() bool {
 	return strings.HasPrefix(d.Active, "settings-") || d.Active == "users"
 }
 
+// HelpActive reports whether the Help dropdown should be highlighted.
+func (d *PageData) HelpActive() bool {
+	return d.Active == "docs"
+}
+
 // renderer holds one parsed template set per language, so the t function
 // is bound to the language and works in every template and sub-template.
 type renderer struct {
