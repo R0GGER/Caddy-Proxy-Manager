@@ -4,6 +4,10 @@ Caddy Proxy Manager (CPM) is a proxy manager for homelabs - similar to NGINX Pro
 
 CPM talks to Caddy via the **Admin API**, stores everything in SQLite, and generates a Caddyfile that it pushes to Caddy.
 
+![Caddy Proxy Manager](cpm.gif)
+
+[More screenshots](screenshots/)
+
 ## Quick start
 
 | Image | What’s inside | When to use |

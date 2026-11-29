@@ -5,10 +5,10 @@
 <form method="post" action="/global" id="global-form">
 <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
 <div class="row row-cards">
-  <div class="col-xl-6">
+  <div class="col-xl-4">
     <div class="card h-100">
       <div class="card-header">
-        <h3 class="card-title"><i class="ti ti-world icon"></i><span class="ms-2">{{t "nav.settings_global"}}</span></h3>
+        <h3 class="card-title"><i class="ti ti-world icon"></i><span class="ms-2">{{t "global.general_settings"}}</span></h3>
       </div>
       <div class="card-body">
         {{template "form-error" .Error}}
@@ -21,10 +21,28 @@
           </div>
           <small class="form-hint" id="test-result">{{t "global.admin_url_hint"}}</small>
         </div>
-        <div class="mb-0">
+        <div class="mb-3">
           <label class="form-label" for="admin_listen">{{t "global.admin_listen"}}</label>
           <input type="text" class="form-control" id="admin_listen" name="admin_listen" value="{{.Settings.AdminListen}}" placeholder="0.0.0.0:2019">
           <small class="form-hint">{{th "global.admin_listen_hint"}}</small>
+        </div>
+        <div class="mb-0">
+          <label class="form-label" for="log_address">{{t "global.log_address"}}</label>
+          <div class="row g-2">
+            <div class="col">
+              <input type="text" class="form-control" id="log_address" name="log_address" value="{{.Settings.LogAddress}}" placeholder="192.168.1.20:9514">
+            </div>
+            <div class="col-auto">
+              <select class="form-select" name="log_level" aria-label="{{t "global.log_level"}}">
+                {{$lvl := .Settings.LogLevel}}
+                <option value="DEBUG" {{if eq $lvl "DEBUG"}}selected{{end}}>DEBUG</option>
+                <option value="INFO" {{if or (eq $lvl "INFO") (eq $lvl "")}}selected{{end}}>INFO</option>
+                <option value="WARN" {{if eq $lvl "WARN"}}selected{{end}}>WARN</option>
+                <option value="ERROR" {{if eq $lvl "ERROR"}}selected{{end}}>ERROR</option>
+              </select>
+            </div>
+          </div>
+          <small class="form-hint">{{th "global.log_address_hint"}}</small>
         </div>
       </div>
 
@@ -55,22 +73,28 @@
           <small class="form-hint">{{t "global.cloudflare_token_hint"}}</small>
         </div>
       </div>
+    </div>
+  </div>
 
+  <div class="col-xl-4">
+    <div class="card h-100">
+      <div class="card-header">
+        <h3 class="card-title"><i class="ti ti-layout icon"></i><span class="ms-2">{{t "global.section_interface"}}</span></h3>
+      </div>
       <div class="card-body">
-        <h4 class="subheader mb-3">{{t "global.section_interface"}}</h4>
         <div class="mb-0">
-          <label class="form-check form-switch">
-            <input class="form-check-input" type="checkbox" name="favicons" {{if not .Settings.FaviconsDisabled}}checked{{end}}>
-            <span class="form-check-label">{{t "global.favicons"}}</span>
-          </label>
-          <small class="form-hint">{{t "global.favicons_hint"}}</small>
-        </div>
-        <div class="mt-3 mb-0">
           <label class="form-check form-switch">
             <input class="form-check-input" type="checkbox" name="help" {{if not .Settings.HelpDisabled}}checked{{end}}>
             <span class="form-check-label">{{t "global.help"}}</span>
           </label>
           <small class="form-hint">{{t "global.help_hint"}}</small>
+        </div>
+        <div class="mt-3 mb-0">
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="favicons" {{if not .Settings.FaviconsDisabled}}checked{{end}}>
+            <span class="form-check-label">{{t "global.favicons"}}</span>
+          </label>
+          <small class="form-hint">{{t "global.favicons_hint"}}</small>
         </div>
         <div class="mt-3 mb-3">
           <label class="form-check form-switch">
@@ -94,32 +118,10 @@
           <small class="form-hint">{{t "global.health_style_hint"}}</small>
         </div>
       </div>
-
-      <div class="card-body">
-        <h4 class="subheader mb-3">{{t "global.section_logging"}}</h4>
-        <div class="mb-0">
-          <label class="form-label" for="log_address">{{t "global.log_address"}}</label>
-          <div class="row g-2">
-            <div class="col">
-              <input type="text" class="form-control" id="log_address" name="log_address" value="{{.Settings.LogAddress}}" placeholder="192.168.1.20:9514">
-            </div>
-            <div class="col-auto">
-              <select class="form-select" name="log_level" aria-label="{{t "global.log_level"}}">
-                {{$lvl := .Settings.LogLevel}}
-                <option value="DEBUG" {{if eq $lvl "DEBUG"}}selected{{end}}>DEBUG</option>
-                <option value="INFO" {{if or (eq $lvl "INFO") (eq $lvl "")}}selected{{end}}>INFO</option>
-                <option value="WARN" {{if eq $lvl "WARN"}}selected{{end}}>WARN</option>
-                <option value="ERROR" {{if eq $lvl "ERROR"}}selected{{end}}>ERROR</option>
-              </select>
-            </div>
-          </div>
-          <small class="form-hint">{{th "global.log_address_hint"}}</small>
-        </div>
-      </div>
     </div>
   </div>
 
-  <div class="col-xl-6">
+  <div class="col-xl-4">
     <div class="card h-100">
       <div class="card-header">
         <h3 class="card-title"><i class="ti ti-device-floppy icon"></i><span class="ms-2">{{t "global.storage"}}</span></h3>
