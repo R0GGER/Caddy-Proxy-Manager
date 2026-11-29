@@ -65,6 +65,13 @@
           </label>
           <small class="form-hint">{{t "global.favicons_hint"}}</small>
         </div>
+        <div class="mt-3 mb-0">
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="help" {{if not .Settings.HelpDisabled}}checked{{end}}>
+            <span class="form-check-label">{{t "global.help"}}</span>
+          </label>
+          <small class="form-hint">{{t "global.help_hint"}}</small>
+        </div>
         <div class="mt-3 mb-3">
           <label class="form-check form-switch">
             <input class="form-check-input" type="checkbox" name="health" data-health-switch {{if not .Settings.HealthDisabled}}checked{{end}}>

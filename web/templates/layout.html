@@ -133,6 +133,7 @@
                 <a class="dropdown-item {{if eq .Active "settings-caddyfile"}}active{{end}}" href="/global/caddyfile"><i class="ti ti-code icon"></i><span class="ms-2">{{t "nav.settings_caddyfile"}}</span></a>
               </div>
             </li>
+            {{if .ShowHelp}}
             <li class="nav-item dropdown {{if .HelpActive}}active{{end}}">
               <a class="nav-link dropdown-toggle" href="#navbar-help" data-bs-toggle="dropdown" data-bs-auto-close="outside" role="button" aria-expanded="false">
                 <span class="nav-link-icon"><i class="ti ti-help icon"></i></span><span class="nav-link-title">{{t "nav.help"}}</span>
@@ -142,6 +143,7 @@
                 <a class="dropdown-item" href="https://github.com/R0GGER/Caddy-Proxy-Manager" target="_blank" rel="noopener noreferrer"><i class="ti ti-brand-github icon"></i><span class="ms-2">{{t "nav.source_code"}}</span></a>
               </div>
             </li>
+            {{end}}
           </ul>
         </div>
       </div>

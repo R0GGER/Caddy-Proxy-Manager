@@ -32,6 +32,7 @@ const (
 	KeyConfigDir          = "config_dir"
 	KeyCaddyConfigDir     = "caddy_config_dir"
 	KeyFaviconsDisabled   = "favicons_disabled"
+	KeyHelpDisabled       = "help_disabled"
 	KeyFileServerRoot     = "file_server_root"
 	KeyHealthDisabled     = "health_disabled"
 	KeyHealthInterval     = "health_interval"
@@ -92,6 +93,8 @@ type Settings struct {
 	CaddyConfigDir string
 	// FaviconsDisabled hides the favicons in the host lists and forms.
 	FaviconsDisabled bool
+	// HelpDisabled hides the Help menu in the navigation.
+	HelpDisabled bool
 	// FileServerRoot is the directory, as Caddy sees it, that holds the
 	// folders of the file server hosts.
 	FileServerRoot string
@@ -211,6 +214,7 @@ func (s *Store) GetSettings() (Settings, error) {
 		ConfigDir:      kv[KeyConfigDir],
 		CaddyConfigDir: kv[KeyCaddyConfigDir],
 		FaviconsDisabled: kv[KeyFaviconsDisabled] == "1",
+		HelpDisabled:     kv[KeyHelpDisabled] == "1",
 		FileServerRoot:   kv[KeyFileServerRoot],
 		HealthDisabled:   kv[KeyHealthDisabled] == "1",
 		HealthInterval:   healthInterval,
@@ -234,12 +238,15 @@ func (s *Store) SaveStorage(mode, dir, caddyDir string) error {
 
 // SaveGlobalSettings stores the user editable settings.
 func (s *Store) SaveGlobalSettings(st Settings) error {
-	dryRun, noFavicons, noHealth, healthInterval := "", "", "", ""
+	dryRun, noFavicons, noHelp, noHealth, healthInterval := "", "", "", "", ""
 	if st.DryRun {
 		dryRun = "1"
 	}
 	if st.FaviconsDisabled {
 		noFavicons = "1"
+	}
+	if st.HelpDisabled {
+		noHelp = "1"
 	}
 	if st.HealthDisabled {
 		noHealth = "1"
@@ -249,6 +256,7 @@ func (s *Store) SaveGlobalSettings(st Settings) error {
 	}
 	for k, v := range map[string]string{
 		KeyFaviconsDisabled:   noFavicons,
+		KeyHelpDisabled:       noHelp,
 		KeyHealthDisabled:     noHealth,
 		KeyHealthInterval:     healthInterval,
 		KeyHealthStyle:        st.HealthStyle,

@@ -156,6 +156,20 @@ func TestEndToEnd(t *testing.T) {
 	c.get("/docs/images/..%2Fembed.go", http.StatusNotFound)
 	c.get("/docs/nope", http.StatusNotFound)
 	c.get("/docs/..%2Fgo.mod", http.StatusNotFound)
+	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `href="#navbar-help"`) {
+		t.Fatal("Help menu missing by default")
+	}
+	c.post("/global", url.Values{"caddy_admin_url": {caddySrv.URL}, "favicons": {"on"}}, http.StatusSeeOther)
+	if body := c.get("/hosts/proxy", http.StatusOK); strings.Contains(body, `href="#navbar-help"`) {
+		t.Fatal("Help menu still shown after disabling it")
+	}
+	if st, _ := store.GetSettings(); !st.HelpDisabled {
+		t.Fatal("HelpDisabled not saved")
+	}
+	c.post("/global", url.Values{"caddy_admin_url": {caddySrv.URL}, "favicons": {"on"}, "help": {"on"}}, http.StatusSeeOther)
+	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `href="#navbar-help"`) {
+		t.Fatal("Help menu missing after enabling it")
+	}
 
 	// Options → Plugins lists enabled PerHost plugins for apply-to-all.
 	if body := c.get("/options/plugins", http.StatusOK); strings.Contains(body, `name="apply_all_crowdsec"`) {

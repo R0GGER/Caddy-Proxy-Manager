@@ -383,6 +383,8 @@
     "global.dry_run":  "Dry-run (ingen ekte sertifikater)",
     "global.favicons":  "Vis favikoner",
     "global.favicons_hint":  "Viser et favikon per vert i vertslistene, hentet via faviconapi.com. Når dette er av, sender CPM ingen forespørsler til faviconapi.com.",
+    "global.help":  "Vis Hjelp-menyen",
+    "global.help_hint":  "Viser Hjelp-menyen med Dokumentasjon og Kildekode. Skru den av for en roligere navigasjonslinje.",
     "global.health":  "Kontroller oppe/nede-status for verter",
     "global.health_hint":  "Kontrollerer jevnlig om kilden og målet for proxyverter svarer, og viser en prikk i listen over proxyverter. Når dette er av, sender CPM ingen kontrollforespørsler.",
     "global.health_interval":  "Kontrollintervall (sekunder)",

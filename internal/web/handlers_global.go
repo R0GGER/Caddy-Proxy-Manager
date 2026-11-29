@@ -182,6 +182,7 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 	st.ACMEEmail = strings.TrimSpace(r.PostFormValue("acme_email"))
 	st.DryRun = r.PostFormValue("dry_run") == "on"
 	st.FaviconsDisabled = r.PostFormValue("favicons") != "on"
+	st.HelpDisabled = r.PostFormValue("help") != "on"
 	st.HealthDisabled = r.PostFormValue("health") != "on"
 	healthInterval := strings.TrimSpace(r.PostFormValue("health_interval"))
 	// The interval field is disabled, and so not posted, while checks are off.

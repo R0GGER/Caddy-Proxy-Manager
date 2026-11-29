@@ -383,6 +383,8 @@
     "global.dry_run":  "Dry-run (sin certificados reales)",
     "global.favicons":  "Mostrar favicons",
     "global.favicons_hint":  "Muestra un favicon por host en las listas, obtenido a través de faviconapi.com. Si está desactivado, CPM no hace solicitudes a faviconapi.com.",
+    "global.help":  "Mostrar el men\u00fa Ayuda",
+    "global.help_hint":  "Muestra el men\u00fa Ayuda con Documentaci\u00f3n y C\u00f3digo fuente. Desact\u00edvalo para una barra de navegaci\u00f3n m\u00e1s sencilla.",
     "global.health":  "Comprobar el estado activo/caído de los hosts",
     "global.health_hint":  "Comprueba periódicamente si el origen y el destino de los hosts proxy responden, y muestra un punto en la lista de hosts proxy. Si está desactivado, CPM no envía solicitudes de comprobación.",
     "global.health_interval":  "Intervalo de comprobación (segundos)",

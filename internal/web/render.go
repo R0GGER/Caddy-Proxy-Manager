@@ -33,6 +33,8 @@ type PageData struct {
 	CSRF   string
 	Flash  *Flash
 	Bare   bool
+	// ShowHelp shows the Help menu in the navigation.
+	ShowHelp bool
 	// Path is the current request URI, to return to after a language switch.
 	Path string
 	D    any
@@ -202,14 +204,19 @@ func (s *Server) errText(r *http.Request, err error) string {
 }
 
 func (s *Server) pageData(w http.ResponseWriter, r *http.Request, title, active string, d any) *PageData {
+	showHelp := true
+	if st, err := s.store.GetSettings(); err == nil {
+		showHelp = !st.HelpDisabled
+	}
 	return &PageData{
-		Title:  title,
-		Active: active,
-		User:   auth.UserFrom(r.Context()),
-		CSRF:   auth.CSRFToken(r.Context()),
-		Flash:  popFlash(w, r),
-		Path:   r.URL.RequestURI(),
-		D:      d,
+		Title:    title,
+		Active:   active,
+		User:     auth.UserFrom(r.Context()),
+		CSRF:     auth.CSRFToken(r.Context()),
+		Flash:    popFlash(w, r),
+		ShowHelp: showHelp,
+		Path:     r.URL.RequestURI(),
+		D:        d,
 	}
 }
 

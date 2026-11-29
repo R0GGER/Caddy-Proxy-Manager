@@ -383,6 +383,8 @@
     "global.dry_run":  "Dry-run (inga riktiga certifikat)",
     "global.favicons":  "Visa favicons",
     "global.favicons_hint":  "Visar en favicon per värd i värdlistorna, hämtad via faviconapi.com. När det är avstängt gör CPM inga anrop till faviconapi.com.",
+    "global.help":  "Visa Hj\u00e4lp-menyn",
+    "global.help_hint":  "Visar Hj\u00e4lp-menyn med Dokumentation och K\u00e4llkod. St\u00e4ng av den f\u00f6r en lugnare navigationsrad.",
     "global.health":  "Kontrollera upp/nere-status för värdar",
     "global.health_hint":  "Kontrollerar regelbundet om källan och målet för proxyvärdar svarar och visar en punkt i listan över proxyvärdar. När det är avstängt skickar CPM inga kontrollförfrågningar.",
     "global.health_interval":  "Kontrollintervall (sekunder)",

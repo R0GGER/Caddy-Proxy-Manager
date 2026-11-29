@@ -383,6 +383,8 @@
     "global.dry_run":  "Dry-run (geen echte certificaten)",
     "global.favicons":  "Favicons tonen",
     "global.favicons_hint":  "Toont per host een favicon in de hostlijsten, opgehaald via faviconapi.com. Staat dit uit, dan doet CPM geen verzoeken naar faviconapi.com.",
+    "global.help":  "Help-menu tonen",
+    "global.help_hint":  "Toont het Help-menu met Documentatie en Broncode. Zet dit uit voor een rustiger navigatiebalk.",
     "global.health":  "Up/down-status van hosts controleren",
     "global.health_hint":  "Controleert periodiek of de bron en bestemming van proxy-hosts reageren en toont een dot in de lijst met proxy-hosts. Staat dit uit, dan doet CPM geen controleverzoeken.",
     "global.health_interval":  "Check-interval (seconden)",
