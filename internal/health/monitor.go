@@ -293,23 +293,26 @@ func (m *Monitor) check(ctx context.Context, p probe) Result {
 	}
 	ctx, cancel := context.WithTimeout(ctx, m.timeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.url, nil)
-	if err != nil {
-		return Result{State: StateDown, Error: err.Error(), CheckedAt: time.Now().Unix()}
-	}
-	req.Header.Set("User-Agent", "CPM-HealthCheck/1.0")
 	client := m.secure
 	if p.insecure {
 		client = m.insecure
 	}
 	start := time.Now()
-	resp, err := client.Do(req)
+	// Prefer HEAD so reverse proxies (Caddy) are not left with an incomplete
+	// response body when the checker closes early. Fall back to GET when the
+	// upstream rejects HEAD; drain the body fully so the proxy can finish.
+	resp, err := m.do(ctx, client, http.MethodHead, p.url)
+	if err == nil && (resp.StatusCode == http.StatusMethodNotAllowed || resp.StatusCode == http.StatusNotImplemented) {
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		resp, err = m.do(ctx, client, http.MethodGet, p.url)
+	}
 	r := Result{LatencyMs: time.Since(start).Milliseconds(), CheckedAt: time.Now().Unix()}
 	if err != nil {
 		r.State, r.Error = StateDown, errText(err)
 		return r
 	}
-	io.CopyN(io.Discard, resp.Body, 4096)
+	io.Copy(io.Discard, resp.Body)
 	resp.Body.Close()
 	r.Code = resp.StatusCode
 	if resp.StatusCode < 500 {
@@ -318,6 +321,15 @@ func (m *Monitor) check(ctx context.Context, p probe) Result {
 		r.State = StateDown
 	}
 	return r
+}
+
+func (m *Monitor) do(ctx context.Context, client *http.Client, method, rawURL string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, method, rawURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "CPM-HealthCheck/1.0")
+	return client.Do(req)
 }
 
 // errText drops the method and URL that net/http puts in front of errors.

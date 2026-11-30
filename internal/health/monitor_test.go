@@ -53,11 +53,49 @@ func TestCheckStatusCodes(t *testing.T) {
 	} {
 		r := m.check(context.Background(), probe{url: statusServer(t, code).URL})
 		if r.State != want || r.Code != code {
-			t.Errorf("%d: got %s (code %d), want %s", code, r.State, r.Code, want)
+			t.Fatalf("%d: got %s (code %d), want %s", code, r.State, r.Code, want)
 		}
 		if r.CheckedAt == 0 {
-			t.Errorf("%d: CheckedAt not set", code)
+			t.Fatalf("%d: CheckedAt not set", code)
 		}
+	}
+}
+
+func TestCheckPrefersHead(t *testing.T) {
+	var got atomic.Value
+	got.Store("")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got.Store(r.Method)
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(strings.Repeat("x", 8192)))
+	}))
+	defer srv.Close()
+
+	r := New(&fakeStore{}).check(context.Background(), probe{url: srv.URL})
+	if r.State != StateUp || got.Load().(string) != http.MethodHead {
+		t.Fatalf("want HEAD/up, got method=%v result=%+v", got.Load(), r)
+	}
+}
+
+func TestCheckFallsBackToGet(t *testing.T) {
+	var methods []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		methods = append(methods, r.Method)
+		if r.Method == http.MethodHead {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(strings.Repeat("x", 8192)))
+	}))
+	defer srv.Close()
+
+	r := New(&fakeStore{}).check(context.Background(), probe{url: srv.URL})
+	if r.State != StateUp || r.Code != http.StatusOK {
+		t.Fatalf("fallback: %+v", r)
+	}
+	if len(methods) != 2 || methods[0] != http.MethodHead || methods[1] != http.MethodGet {
+		t.Fatalf("methods: %v", methods)
 	}
 }
 
@@ -130,16 +168,16 @@ func TestTargetsSkipped(t *testing.T) {
 	}
 
 	if p := got["proxy:1"]; p.src.url != "https://a.example.com" || p.dst.url != "https://10.0.0.1:443" || !p.dst.insecure || p.src.insecure {
-		t.Errorf("proxy:1: %+v", p)
+		t.Fatalf("proxy:1: %+v", p)
 	}
 	if p := got["proxy:2"]; p.src.url != "" || p.dst.url != "" {
-		t.Errorf("disabled host is checked: %+v", p)
+		t.Fatalf("disabled host is checked: %+v", p)
 	}
 	if p := got["proxy:3"]; p.src.url != "" || p.dst.url == "" {
-		t.Errorf("wildcard: %+v", p)
+		t.Fatalf("wildcard: %+v", p)
 	}
 	if len(got) != 3 {
-		t.Errorf("targets: %v", got)
+		t.Fatalf("targets: %v", got)
 	}
 
 	targets, _ = New(store).targets(models.Settings{DryRun: true})
@@ -225,7 +263,7 @@ func TestCloseEndsSubscriptions(t *testing.T) {
 func TestHealthInterval(t *testing.T) {
 	for in, want := range map[int]int{0: 30, 5: 30, 10: 10, 120: 120, 3600: 3600, 4000: 30} {
 		if got := (models.Settings{HealthInterval: in}).HealthSeconds(); got != want {
-			t.Errorf("HealthSeconds(%d) = %d, want %d", in, got, want)
+			t.Fatalf("HealthSeconds(%d) = %d, want %d", in, got, want)
 		}
 	}
 }
