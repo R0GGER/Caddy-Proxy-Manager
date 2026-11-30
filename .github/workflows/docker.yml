@@ -3,6 +3,8 @@ name: Docker images
 on:
   push:
     branches: [master]
+  schedule:
+    - cron: '17 4 * * *'
   workflow_dispatch:
 
 permissions:
@@ -10,16 +12,58 @@ permissions:
   packages: write
 
 jobs:
+  caddy:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.check.outputs.build }}
+      matrix: ${{ steps.check.outputs.matrix }}
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Read CADDY_VERSION from official image
+        id: version
+        run: |
+          version=$(docker buildx imagetools inspect caddy:2-builder-alpine \
+              --format '{{json (index .Image "linux/amd64")}}' \
+            | jq -r '.config.Env[] | select(startswith("CADDY_VERSION=")) | sub("^CADDY_VERSION=v?"; "")')
+          test -n "$version"
+          echo "Caddy $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether this Caddy version is already built
+        id: check
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          build=true
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            if docker buildx imagetools inspect "ghcr.io/r0gger/cpm:caddy-$VERSION" >/dev/null 2>&1; then
+              echo "ghcr.io/r0gger/cpm:caddy-$VERSION already exists"
+              build=false
+            fi
+            matrix='{"include":[{"image":"cpm","file":"Dockerfile"}]}'
+          else
+            matrix='{"include":[{"image":"cpm","file":"Dockerfile"},{"image":"cpm-app","file":"Dockerfile.app"}]}'
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: caddy
+    if: needs.caddy.outputs.build == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - image: cpm
-            file: Dockerfile
-          - image: cpm-app
-            file: Dockerfile.app
+      matrix: ${{ fromJSON(needs.caddy.outputs.matrix) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -41,6 +85,10 @@ jobs:
           file: ${{ matrix.file }}
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/r0gger/${{ matrix.image }}:latest
+          build-args: |
+            CADDY_VERSION=${{ needs.caddy.outputs.version }}
+          tags: |
+            ghcr.io/r0gger/${{ matrix.image }}:latest
+            ${{ matrix.image == 'cpm' && format('ghcr.io/r0gger/cpm:caddy-{0}', needs.caddy.outputs.version) || '' }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,scope=${{ matrix.image }},mode=max

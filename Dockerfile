@@ -1,6 +1,7 @@
 # All-in-one image (CPM + Caddy): ghcr.io/r0gger/cpm:latest
-ARG CADDY_IMAGE=caddy:2-alpine
-ARG CADDY_BUILDER_IMAGE=caddy:2-builder-alpine
+ARG CADDY_VERSION=2.11.9
+ARG CADDY_IMAGE=caddy:${CADDY_VERSION}-alpine
+ARG CADDY_BUILDER_IMAGE=caddy:${CADDY_VERSION}-builder-alpine
 
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG TARGETOS TARGETARCH
@@ -36,6 +37,8 @@ RUN mkdir -p /out && if [ -n "$CADDY_PLUGINS" ]; then \
     fi
 
 FROM ${CADDY_IMAGE}
+ARG CADDY_VERSION
+LABEL io.cpm.caddy.version=${CADDY_VERSION}
 COPY --from=caddy /out/ /usr/local/bin/
 COPY --from=build /out/cpm /usr/bin/cpm
 ENV CPM_DATA_DIR=/data/cpm \
