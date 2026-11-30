@@ -70,7 +70,7 @@ services:
 |---|---|
 | **Caddy connection** | **Caddy Admin URL**, **Admin listen (in Caddy)** |
 | **Certificates** | **ACME email address**, **Dry-run (no real certificates)**, **Cloudflare API token** |
-| **Interface** | **Show favicons**, **Show Help menu**, **Check up/down status of hosts**, **Check interval (seconds)** |
+| **Interface** | **Primary color** (a color per menu item, or one fixed color for every page: blue, azure, indigo, purple, pink, red, orange, yellow, lime, green, teal, cyan or inverted), **Show favicons**, **Show Help menu**, **Check up/down status of hosts**, **Check interval (seconds)** |
 | **Logging** | **Logs to Caddy Proxy Manager** (for example `cpm:9514`), **Minimum log level** |
 | **Configuration storage** | **File + load** (recommended) or **Memory**, folders, **File server root** |
 

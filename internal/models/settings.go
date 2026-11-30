@@ -37,7 +37,14 @@ const (
 	KeyHealthDisabled     = "health_disabled"
 	KeyHealthInterval     = "health_interval"
 	KeyHealthStyle        = "health_style"
+	KeyPrimaryColor       = "primary_color"
 )
+
+// PrimaryColors are the values of Tabler's data-bs-theme-primary attribute.
+var PrimaryColors = []string{
+	"blue", "azure", "indigo", "purple", "pink", "red", "orange",
+	"yellow", "lime", "green", "teal", "cyan", "inverted",
+}
 
 // Values of Settings.HealthStyle.
 const (
@@ -67,9 +74,9 @@ const (
 )
 
 type Settings struct {
-	CaddyAdminURL      string
-	AdminListen        string
-	ACMEEmail          string
+	CaddyAdminURL string
+	AdminListen   string
+	ACMEEmail     string
 	// DryRun signs all certificates with Caddy's local CA instead of
 	// requesting them from an ACME CA, for testing without rate limits.
 	DryRun             bool
@@ -78,9 +85,9 @@ type Settings struct {
 	// LogAddress is the host:port Caddy sends its logs to; empty disables logging.
 	LogAddress string
 	// LogLevel is the minimum level of the system log (DEBUG, INFO, WARN, ERROR).
-	LogLevel       string
-	ErrorPage404   string
-	ErrorPage503   string
+	LogLevel     string
+	ErrorPage404 string
+	ErrorPage503 string
 	// ErrorPageLang is the language of the built-in error pages.
 	ErrorPageLang  string
 	DefaultSite    DefaultSite
@@ -105,6 +112,9 @@ type Settings struct {
 	HealthInterval int
 	// HealthStyle is how the host lists show the up/down state.
 	HealthStyle string
+	// PrimaryColor is one fixed accent color for every page, one of
+	// PrimaryColors; empty gives each menu item its own color.
+	PrimaryColor string
 }
 
 func (s Settings) FileMode() bool { return s.ConfigMode == ConfigModeFile }
@@ -208,17 +218,18 @@ func (s *Store) GetSettings() (Settings, error) {
 			HTTPS:    kv[KeyDefaultHTTPS] == "1",
 			Domain:   kv[KeyDefaultDomain],
 		},
-		LastApplyAt:    last,
-		LastApplyError: kv[KeyLastApplyError],
-		ConfigMode:     kv[KeyConfigMode],
-		ConfigDir:      kv[KeyConfigDir],
-		CaddyConfigDir: kv[KeyCaddyConfigDir],
+		LastApplyAt:      last,
+		LastApplyError:   kv[KeyLastApplyError],
+		ConfigMode:       kv[KeyConfigMode],
+		ConfigDir:        kv[KeyConfigDir],
+		CaddyConfigDir:   kv[KeyCaddyConfigDir],
 		FaviconsDisabled: kv[KeyFaviconsDisabled] == "1",
 		HelpDisabled:     kv[KeyHelpDisabled] == "1",
 		FileServerRoot:   kv[KeyFileServerRoot],
 		HealthDisabled:   kv[KeyHealthDisabled] == "1",
 		HealthInterval:   healthInterval,
 		HealthStyle:      kv[KeyHealthStyle],
+		PrimaryColor:     kv[KeyPrimaryColor],
 	}, rows.Err()
 }
 
@@ -260,6 +271,7 @@ func (s *Store) SaveGlobalSettings(st Settings) error {
 		KeyHealthDisabled:     noHealth,
 		KeyHealthInterval:     healthInterval,
 		KeyHealthStyle:        st.HealthStyle,
+		KeyPrimaryColor:       st.PrimaryColor,
 		KeyCaddyAdminURL:      st.CaddyAdminURL,
 		KeyAdminListen:        st.AdminListen,
 		KeyACMEEmail:          st.ACMEEmail,

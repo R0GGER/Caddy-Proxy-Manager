@@ -82,6 +82,16 @@
         <h3 class="card-title"><i class="ti ti-layout icon"></i><span class="ms-2">{{t "global.section_interface"}}</span></h3>
       </div>
       <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label" for="primary_color">{{t "global.primary_color"}}</label>
+          {{$primary := .Settings.PrimaryColor}}
+          <select class="form-select" id="primary_color" name="primary_color">
+            <option value="">{{t "global.primary_color_per_page"}}</option>
+            {{range primaryColors}}<option value="{{.}}"{{if eq . $primary}} selected{{end}}>{{tk "global.primary_color_" .}}</option>
+            {{end}}
+          </select>
+          <small class="form-hint">{{t "global.primary_color_hint"}}</small>
+        </div>
         <div class="mb-0">
           <label class="form-check form-switch">
             <input class="form-check-input" type="checkbox" name="help" {{if not .Settings.HelpDisabled}}checked{{end}}>

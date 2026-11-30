@@ -189,6 +189,9 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 	if _, posted := r.PostForm["health_interval"]; posted {
 		st.HealthInterval, _ = strconv.Atoi(healthInterval)
 	}
+	if _, posted := r.PostForm["primary_color"]; posted {
+		st.PrimaryColor = oneOf(r.PostFormValue("primary_color"), "", models.PrimaryColors...)
+	}
 	if _, posted := r.PostForm["health_style"]; posted {
 		st.HealthStyle = oneOf(r.PostFormValue("health_style"), models.HealthStyleBar, models.HealthStyleDots)
 	}

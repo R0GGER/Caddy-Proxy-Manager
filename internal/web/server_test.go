@@ -171,6 +171,34 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatal("Help menu missing after enabling it")
 	}
 
+	// A fixed primary color is stored and rendered as data-bs-theme-primary;
+	// without one every menu item keeps its own color.
+	if body := c.get("/hosts/proxy", http.StatusOK); strings.Contains(body, `data-bs-theme-primary`) {
+		t.Fatal("primary color rendered without being set")
+	}
+	c.post("/global", url.Values{"caddy_admin_url": {caddySrv.URL}, "favicons": {"on"}, "help": {"on"}, "primary_color": {"teal"}}, http.StatusSeeOther)
+	if st, _ := store.GetSettings(); st.PrimaryColor != "teal" {
+		t.Fatalf("primary color not saved: %q", st.PrimaryColor)
+	}
+	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `data-bs-theme-primary="teal"`) {
+		t.Fatal("primary color not rendered")
+	}
+	if body := c.get("/global", http.StatusOK); !regexp.MustCompile(`<option value="teal"\s+selected>`).MatchString(body) {
+		t.Fatal("primary color not selected in the form")
+	}
+	c.post("/global", url.Values{"caddy_admin_url": {caddySrv.URL}, "favicons": {"on"}, "help": {"on"}, "primary_color": {"blue"}}, http.StatusSeeOther)
+	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `data-bs-theme-primary="blue"`) {
+		t.Fatal("fixed blue not rendered")
+	}
+	c.post("/global", url.Values{"caddy_admin_url": {caddySrv.URL}, "favicons": {"on"}, "help": {"on"}, "primary_color": {""}}, http.StatusSeeOther)
+	if body := c.get("/hosts/proxy", http.StatusOK); strings.Contains(body, `data-bs-theme-primary`) {
+		t.Fatal("color per menu item not restored")
+	}
+	c.post("/global", url.Values{"caddy_admin_url": {caddySrv.URL}, "favicons": {"on"}, "help": {"on"}, "primary_color": {"x\" onload"}}, http.StatusSeeOther)
+	if st, _ := store.GetSettings(); st.PrimaryColor != "" {
+		t.Fatalf("invalid primary color stored: %q", st.PrimaryColor)
+	}
+
 	// Options → Plugins lists enabled PerHost plugins for apply-to-all.
 	if body := c.get("/options/plugins", http.StatusOK); strings.Contains(body, `name="apply_all_crowdsec"`) {
 		t.Fatalf("empty options plugins page should not list crowdsec: %s", body)

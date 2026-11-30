@@ -1,5 +1,5 @@
 {{define "layout"}}<!doctype html>
-<html lang="{{lang}}"{{if and .User .User.Theme}} data-bs-theme="{{.User.Theme}}"{{end}}>
+<html lang="{{lang}}"{{if and .User .User.Theme}} data-bs-theme="{{.User.Theme}}"{{end}}{{with .PrimaryColor}} data-bs-theme-primary="{{.}}"{{end}}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,6 +8,7 @@
   <link rel="icon" href="{{asset "logo.svg"}}" type="image/svg+xml">
   {{if not (and .User .User.Theme)}}<script>(function(){document.documentElement.setAttribute("data-bs-theme",matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")})()</script>{{end}}
   <link href="{{asset "tabler/tabler.min.css"}}" rel="stylesheet">
+  <link href="{{asset "tabler/tabler-themes.min.css"}}" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css" rel="stylesheet">
   <link href="{{asset "codemirror/codemirror.css"}}" rel="stylesheet">
   <link href="{{asset "app.css"}}" rel="stylesheet">
