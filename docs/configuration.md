@@ -18,8 +18,39 @@ Most settings live in the web UI under **Settings > Global**. Environment variab
 | `CPM_LOG_ADDRESS` | none | First value for **Logs to Caddy Proxy Manager** |
 | `CPM_ADMIN_LISTEN` | `0.0.0.0:2019` | First value for **Admin listen (in Caddy)** |
 | `CPM_CADDY_RUN` | none | Command to start Caddy (all-in-one image only) |
+| `GOMEMLIMIT` | none | Optional soft memory limit for CPM and Caddy, for example `300MiB`. See [Memory limit](#memory-limit-gomemlimit) |
 
-The all-in-one image already sets the right values. Old `SCPM_*` names still work.
+### Memory limit (`GOMEMLIMIT`)
+
+CPM and Caddy are both written in Go. `GOMEMLIMIT` is a standard Go setting, not a CPM option: it is a soft memory limit for the Go runtime. Below the limit nothing changes. Close to the limit, Go cleans up memory more often and gives unused memory back to the system sooner.
+
+```yaml
+services:
+  cpm:
+    environment:
+      GOMEMLIMIT: "300MiB"
+```
+
+In the all-in-one image CPM starts Caddy, and Caddy inherits the environment. The limit applies **to each process separately**: CPM and Caddy each get 300 MiB, so the container can still use more than 300 MiB in total.
+
+Benefits:
+
+- **Lower memory after a peak.** After a busy moment (several video streams, many connections at once) Go normally keeps the freed memory for a while. With a limit it is given back sooner.
+- **Fewer surprises on small machines.** It helps on a Raspberry Pi, a small VM or an LXC container with little RAM.
+- **Nothing breaks.** It is a soft limit. Go never stops or crashes because of it, unlike a hard Docker limit (`mem_limit`), which kills the container when it is reached.
+
+Limits:
+
+- **It cannot free memory that is in use.** If Caddy really needs more than the limit, it keeps using more. It then spends extra CPU on cleaning up (Go caps this at about half the CPU time).
+- **Check what is in use first.** The Caddy Admin API shows it from inside the container:
+  ```bash
+  docker exec cpm wget -qO- http://127.0.0.1:2019/debug/vars | grep -o '"HeapInuse":[0-9]*\|"HeapIdle":[0-9]*'
+  ```
+
+  `HeapIdle` high and `HeapInuse` low: a limit helps. `HeapInuse` close to or above the limit: raise the limit or reduce what uses the memory, and look at `docker stats cpm` for extra CPU use.
+- **Per-host plugins add up.** A plugin set to *Per host* runs once for every host that uses it. **Caddy Defender** loads its IP ranges for each host, and the cloud lists (`aws`, `azurepubliccloud`, `gcloud`) are large. With dozens of hosts this can take several hundred MB. Use Defender only on public hosts, or keep just the small lists (`openai deepseek githubcopilot`).
+
+Pick a limit well above the normal `HeapInuse`, for example 1.5 to 2 times as much. The setting is optional; without it Go manages memory on its own, which is fine for most setups.
 
 ## Configuration storage
 
