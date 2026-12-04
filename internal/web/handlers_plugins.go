@@ -20,6 +20,7 @@ type pluginField struct {
 type pluginCard struct {
 	Def           caddy.PluginDef
 	Enabled       bool
+	ApplyAll      bool
 	Command       string
 	NativeCommand string
 	DevURL        string
@@ -27,6 +28,11 @@ type pluginCard struct {
 }
 
 type pluginsData struct {
+	// Manage selects the "Activate & configure" tab; Open is the plugin to expand there.
+	Manage        bool
+	Open          string
+	PerHost       []pluginCard
+	Global        []caddy.PluginDef
 	Cards         []pluginCard
 	ShowBuild     bool
 	XcaddyBuild   string
@@ -40,11 +46,17 @@ func (s *Server) pluginsPage(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	d := pluginsData{ShowBuild: !s.bundledCaddy}
+	q := r.URL.Query()
+	d := pluginsData{ShowBuild: !s.bundledCaddy, Manage: q.Get("tab") == "manage", Open: q.Get("open")}
 	var mods []string
 	for _, def := range caddy.Plugins {
 		p := plugins[def.Key]
-		card := pluginCard{Def: def, Enabled: p.Enabled, Command: def.XcaddyCommand(), DevURL: def.DeveloperURL()}
+		if p.Enabled && def.PerHost {
+			d.PerHost = append(d.PerHost, pluginCard{Def: def, Enabled: true, ApplyAll: p.ApplyAll})
+		} else if p.Enabled {
+			d.Global = append(d.Global, def)
+		}
+		card := pluginCard{Def: def, Enabled: p.Enabled, ApplyAll: p.ApplyAll, Command: def.XcaddyCommand(), DevURL: def.DeveloperURL()}
 		card.NativeCommand = caddy.NativeBuildScript(card.Command)
 		for _, f := range def.Fields {
 			pf := pluginField{PluginField: f, HasSet: p.Settings[f.Key] != "", On: caddy.FieldOn(p, f.Key),
@@ -62,79 +74,7 @@ func (s *Server) pluginsPage(w http.ResponseWriter, r *http.Request) {
 	d.XcaddyBuild = "xcaddy build \\\n" + strings.Join(mods, " \\\n")
 	d.NativeBuild = caddy.NativeBuildScript(d.XcaddyBuild)
 	d.NativeRestore = caddy.NativeRestoreScript
-	s.page(w, r, http.StatusOK, "plugins", s.T(r, "nav.plugins"), "plugins", d)
-}
-
-type pluginOptionsCard struct {
-	Def      caddy.PluginDef
-	ApplyAll bool
-}
-
-type pluginOptionsData struct {
-	Plugins []pluginOptionsCard
-	Global  []caddy.PluginDef
-}
-
-func (s *Server) enabledPerHostPlugins() ([]pluginOptionsCard, error) {
-	plugins, err := s.store.ListPlugins()
-	if err != nil {
-		return nil, err
-	}
-	var out []pluginOptionsCard
-	for _, def := range caddy.Plugins {
-		p := plugins[def.Key]
-		if def.PerHost && p.Enabled {
-			out = append(out, pluginOptionsCard{Def: def, ApplyAll: p.ApplyAll})
-		}
-	}
-	return out, nil
-}
-
-func (s *Server) pluginOptionsPage(w http.ResponseWriter, r *http.Request) {
-	cards, err := s.enabledPerHostPlugins()
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	plugins, err := s.store.ListPlugins()
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	d := pluginOptionsData{Plugins: cards}
-	for _, def := range caddy.Plugins {
-		if !def.PerHost && plugins[def.Key].Enabled {
-			d.Global = append(d.Global, def)
-		}
-	}
-	s.page(w, r, http.StatusOK, "plugin_options", s.T(r, "nav.plugins"), "option-plugins", d)
-}
-
-func (s *Server) pluginOptionsSave(w http.ResponseWriter, r *http.Request) {
-	plugins, err := s.store.ListPlugins()
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	warning, err := s.applier.Mutate(currentUserID(r), s.T(r, "note.plugin_options"), func(tx *models.Store) error {
-		for _, def := range caddy.Plugins {
-			p := plugins[def.Key]
-			if !def.PerHost || !p.Enabled {
-				continue
-			}
-			p.ApplyAll = r.PostFormValue("apply_all_"+def.Key) == "on"
-			if err := tx.SavePlugin(p); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		setFlash(w, "danger", s.T(r, "flash.plugin_options_failed", s.errText(r, err)))
-	} else {
-		s.flashResult(w, r, s.T(r, "flash.plugin_options"), warning)
-	}
-	http.Redirect(w, r, "/options/plugins", http.StatusSeeOther)
+	s.page(w, r, http.StatusOK, "plugins", s.T(r, "nav.plugins"), "option-plugins", d)
 }
 
 func (s *Server) pluginSave(w http.ResponseWriter, r *http.Request) {
@@ -173,5 +113,32 @@ func (s *Server) pluginSave(w http.ResponseWriter, r *http.Request) {
 	} else {
 		s.flashResult(w, r, s.T(r, "flash.plugin_"+state, def.Name), warning)
 	}
-	http.Redirect(w, r, "/plugins", http.StatusSeeOther)
+	http.Redirect(w, r, "/options/plugins?tab=manage&open="+def.Key+"#plugin-"+def.Key, http.StatusSeeOther)
+}
+
+func (s *Server) pluginOptionsSave(w http.ResponseWriter, r *http.Request) {
+	plugins, err := s.store.ListPlugins()
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	warning, err := s.applier.Mutate(currentUserID(r), s.T(r, "note.plugin_options"), func(tx *models.Store) error {
+		for _, def := range caddy.Plugins {
+			p := plugins[def.Key]
+			if !def.PerHost || !p.Enabled {
+				continue
+			}
+			p.ApplyAll = r.PostFormValue("apply_all_"+def.Key) == "on"
+			if err := tx.SavePlugin(p); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		setFlash(w, "danger", s.T(r, "flash.plugin_options_failed", s.errText(r, err)))
+	} else {
+		s.flashResult(w, r, s.T(r, "flash.plugin_options"), warning)
+	}
+	http.Redirect(w, r, "/options/plugins", http.StatusSeeOther)
 }

@@ -138,7 +138,7 @@ func TestEndToEnd(t *testing.T) {
 
 	c.get("/", http.StatusSeeOther)
 	for _, p := range []string{"/hosts/proxy", "/hosts/redirect", "/hosts/file", "/headers", "/headers/new", "/snippets", "/snippets/1",
-		"/global", "/global/caddyfile", "/global/history", "/plugins", "/logs", "/users", "/hosts/proxy/new/form", "/hosts/redirect/new/form", "/hosts/file/new/form", "/users/new/form", "/users/1/form", "/docs", "/docs/installation"} {
+		"/global", "/global/caddyfile", "/global/history", "/options/plugins", "/logs", "/users", "/hosts/proxy/new/form", "/hosts/redirect/new/form", "/hosts/file/new/form", "/users/new/form", "/users/1/form", "/docs", "/docs/installation"} {
 		c.get(p, http.StatusOK)
 	}
 	if body := c.get("/docs", http.StatusOK); !strings.Contains(body, `href="/docs/installation"`) || !strings.Contains(body, "Caddy Proxy Manager documentation") {
@@ -199,18 +199,23 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("invalid primary color stored: %q", st.PrimaryColor)
 	}
 
-	// Options → Plugins lists enabled PerHost plugins for apply-to-all.
-	if body := c.get("/options/plugins", http.StatusOK); strings.Contains(body, `name="apply_all_crowdsec"`) {
-		t.Fatalf("empty options plugins page should not list crowdsec: %s", body)
+	// Options → Plugins: the Hosts tab lists enabled PerHost plugins for
+	// apply-to-all, the manage tab activates and configures them.
+	if body := c.get("/plugins", http.StatusMovedPermanently); !strings.Contains(body, `href="/options/plugins"`) {
+		t.Fatalf("/plugins should redirect to /options/plugins: %s", body)
 	}
-	c.post("/plugins/crowdsec", url.Values{"enabled": {"on"}, "api_key": {"secret"}}, http.StatusSeeOther)
-	if body := c.get("/options/plugins", http.StatusOK); !strings.Contains(body, `name="apply_all_crowdsec"`) || !strings.Contains(body, "CrowdSec") {
-		t.Fatalf("options plugins page missing crowdsec: %s", body)
+	if body := c.get("/options/plugins", http.StatusOK); strings.Contains(body, `name="apply_all_crowdsec"`) || !strings.Contains(body, `action="/options/plugins/crowdsec"`) {
+		t.Fatalf("hosts tab should not list disabled crowdsec, manage tab should: %s", body)
+	}
+	c.post("/options/plugins/crowdsec", url.Values{"enabled": {"on"}, "api_key": {"secret"}}, http.StatusSeeOther)
+	if body := c.get("/options/plugins?tab=manage&open=crowdsec", http.StatusOK); !strings.Contains(body, `name="apply_all_crowdsec"`) || !strings.Contains(body, `id="plugin-crowdsec" class="accordion-collapse collapse show"`) {
+		t.Fatalf("hosts tab missing crowdsec or manage tab not expanded: %s", body)
 	}
 	c.post("/options/plugins", url.Values{"apply_all_crowdsec": {"on"}}, http.StatusSeeOther)
+	c.post("/options/plugins/crowdsec", url.Values{"enabled": {"on"}}, http.StatusSeeOther)
 	plugins, _ := store.ListPlugins()
-	if !plugins["crowdsec"].ApplyAll {
-		t.Fatalf("apply_all not saved: %+v", plugins["crowdsec"])
+	if !plugins["crowdsec"].Enabled || !plugins["crowdsec"].ApplyAll {
+		t.Fatalf("apply_all not saved or lost when saving the plugin: %+v", plugins["crowdsec"])
 	}
 	if body := c.get("/hosts/proxy/new/form", http.StatusOK); !strings.Contains(body, `name="plugins_all" value="crowdsec"`) ||
 		!regexp.MustCompile(`name="plugins" value="crowdsec"\s+checked`).MatchString(body) {

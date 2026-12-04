@@ -27,16 +27,16 @@ Only **one DNS plugin** can be enabled at a time.
 
 ## How to enable a plugin
 
-1. Open **Plugins**, click the plugin, fill in its fields and switch it **On**. Each plugin shows short setup steps.
+1. Open **Options > Plugins**, go to the **Activate & configure** tab, click the plugin, fill in its fields and switch it **On**. Each plugin shows short setup steps.
 2. **All hosts** plugins work right away.
 3. **Per host** plugins also need to be switched on for hosts:
-   - for every host at once under **Options > Plugins**, or
+   - for every host at once with **Apply to all hosts** on the **Hosts** tab of **Options > Plugins**, or
    - for one host in the **Plugins** tab of that host.
 
 ## Your own Caddy build
 
 - **All-in-one image**: change the list with `CADDY_PLUGINS` in the `build.args` of `docker-compose.yml` and run `docker compose up -d --build`. An empty value gives plain Caddy without plugins.
-- **Caddy on the host**: the **Plugins** page shows ready-to-use `xcaddy` commands and a script that builds Caddy with all plugins. Your original Caddy is kept and can be restored.
+- **Caddy on the host**: the **Activate & configure** tab of **Options > Plugins** shows ready-to-use `xcaddy` commands and a script that builds Caddy with all plugins. Your original Caddy is kept and can be restored.
 
 ## DNS plugins
 

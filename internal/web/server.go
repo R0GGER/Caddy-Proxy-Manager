@@ -93,6 +93,7 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	user("POST /certificates/{id}/delete", s.certificateDelete)
 	user("POST /certificates/storage/renew", s.certificateRenew)
 	user("POST /certificates/storage/delete", s.certificateStorageDelete)
+	user("POST /certificates/storage/cleanup", s.certificateCleanup)
 
 	for _, k := range []setKind{headerKind, snippetKind} {
 		user("GET "+k.Path, s.setList(k))
@@ -119,10 +120,10 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	user("GET /global/history/{id}", s.historyView)
 	user("POST /global/history/{id}/rollback", s.historyRollback)
 
-	user("GET /plugins", s.pluginsPage)
-	user("POST /plugins/{key}", s.pluginSave)
-	user("GET /options/plugins", s.pluginOptionsPage)
+	user("GET /options/plugins", s.pluginsPage)
 	user("POST /options/plugins", s.pluginOptionsSave)
+	user("POST /options/plugins/{key}", s.pluginSave)
+	user("GET /plugins", http.RedirectHandler("/options/plugins", http.StatusMovedPermanently).ServeHTTP)
 
 	user("GET /docs", s.docsPage)
 	user("GET /docs/{page}", s.docsPage)

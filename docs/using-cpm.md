@@ -41,10 +41,27 @@ Serve a static website or a download folder.
 
 The **Certificates** page lists every certificate with its domains, issuer, expiry date and the hosts that use it:
 
-- **Caddy (automatic)**: certificates Caddy obtained itself (Let's Encrypt, ZeroSSL, or the local CA in Dry-run mode). CPM reads them from Caddy's data folder; see [`CPM_CADDY_DATA_DIR`](configuration.md#environment-variables).
-- **Custom**: certificates you uploaded yourself.
+- **Automatic**: certificates Caddy obtained itself (Let's Encrypt, ZeroSSL, or the local CA in Dry-run mode). CPM reads them from Caddy's data folder; see [`CPM_CADDY_DATA_DIR`](configuration.md#environment-variables).
+- **Uploaded**: certificates you uploaded yourself.
 
-The status is **Active**, **Expiring soon** (less than 30 days left), **Expired** or **Not in use** (no host uses the certificate). Caddy renews its own certificates automatically, about 30 days before they expire.
+The status is **Active**, **Expiring soon** (the last third of the lifetime, at most 30 days), **Expired** or **Not in use**. Caddy renews its own certificates automatically before they expire.
+
+### Unused certificates and cleanup
+
+Automatic certificates that no host uses are left out of the list. Click **Not in use** to see them. They are leftovers, for example of a removed host, or of the 404 catch-all of older CPM versions (see [Error Pages](#error-pages)).
+
+An automatic certificate counts as in use only when an **enabled HTTPS host without an uploaded certificate** has its domain. So the certificate of a host that is disabled, set to `http` only, or switched to an uploaded certificate also shows up under **Not in use**. Hosts themselves are never deleted, only certificate files in Caddy's storage.
+
+| Cleanup | What it removes |
+|---|---|
+| **Automatic**, a minute after CPM starts and then every 6 hours | Automatic certificates that no host uses **and** that have expired, including leftovers from before this feature |
+| **Delete all** under **Not in use** | All automatic certificates that no host uses, also the ones that are still valid |
+
+Good to know:
+
+- Uploaded certificates are never removed by a cleanup, even when no host uses them. Delete those yourself from the row menu.
+- If you enable a host again after its certificate was removed, Caddy simply requests a new one. With Let's Encrypt that counts towards its rate limits.
+- Caddy also cleans its storage by itself, but only long after a certificate has expired.
 
 | Action | What it does |
 |---|---|
@@ -113,7 +130,7 @@ Go to **Settings > Global**. Under **Certificates**, paste the token in **Cloudf
 
 **4. Turn on the Cloudflare DNS plugin**
 
-Go to **Plugins**, click **Cloudflare DNS**, switch it **On** and save. Caddy now gets its certificates through Cloudflare DNS, which is the only way to get a wildcard certificate.
+Go to **Options > Plugins**, open the **Activate & configure** tab, click **Cloudflare DNS**, switch it **On** and save. Caddy now gets its certificates through Cloudflare DNS, which is the only way to get a wildcard certificate.
 
 **5. Set up the catch-all**
 
@@ -131,6 +148,7 @@ Open `https://something-random.example.com`. You should see the 404 page without
 Good to know:
 
 - Only one level of subdomains is covered: `typo.example.com` gets a valid certificate, `a.b.example.com` and other domains do not. They still see the 404 page, but after a certificate warning. Caddy never requests certificates for unknown domains.
+- CPM versions before 28 November 2026 made Caddy sign a certificate with its local CA for **every** unknown name that reached the HTTPS catch-all, including IP addresses and names that scanners try (`admin`, `actuator`, ...). That left hundreds of certificates in Caddy's storage. The current version no longer does this. The leftovers show up on **Certificates** under **Not in use**: CPM removes the expired ones by itself every 6 hours, and **Delete all** removes them right away. See [Unused certificates and cleanup](#unused-certificates-and-cleanup).
 - With a DNS plugin on, Caddy requests **all** certificates through Cloudflare. Every domain on this Caddy must be in a zone the token can edit. Add more zones to the token if needed.
 - Testing? Turn on **Dry-run** on **Settings > Global** first, so you do not hit Let's Encrypt limits.
 - Proxy status **Proxied** (orange cloud) also works, but then Cloudflare shows its own certificate to visitors. In that case set **SSL/TLS** in Cloudflare to **Full (strict)**.

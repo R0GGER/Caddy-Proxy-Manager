@@ -71,6 +71,11 @@ func TestCertificates(t *testing.T) {
 	os.MkdirAll(storedDir, 0o755)
 	storedPEM, _ := selfSigned(t, "app.example.com")
 	os.WriteFile(filepath.Join(storedDir, "app.example.com.crt"), []byte(storedPEM), 0o644)
+	// One Caddy obtained on demand for a name no host uses.
+	leftoverDir := filepath.Join(dataDir, "certificates", "local", "scanner.invalid")
+	os.MkdirAll(leftoverDir, 0o755)
+	leftoverPEM, _ := selfSigned(t, "scanner.invalid")
+	os.WriteFile(filepath.Join(leftoverDir, "scanner.invalid.crt"), []byte(leftoverPEM), 0o644)
 
 	logStore, err := logs.Open(filepath.Join(t.TempDir(), "logs"))
 	if err != nil {
@@ -96,6 +101,27 @@ func TestCertificates(t *testing.T) {
 	page := c.get("/certificates", http.StatusOK)
 	if !strings.Contains(page, "app.example.com") || !strings.Contains(page, "/certificates/storage/renew") {
 		t.Fatalf("stored certificate not listed as in use:\n%s", page)
+	}
+	if strings.Contains(page, "scanner.invalid") {
+		t.Fatal("unused stored certificate listed with the others")
+	}
+	if page := c.get("/certificates?show=unused", http.StatusOK); !strings.Contains(page, "scanner.invalid") || strings.Contains(page, ">app.example.com<") {
+		t.Fatalf("unused view wrong:\n%s", page)
+	}
+	if n, err := cleanupLeftovers(store, dataDir, true, time.Now()); n != 0 || err != nil {
+		t.Fatalf("periodic cleanup removed a valid certificate: %d %v", n, err)
+	}
+	if n, err := cleanupLeftovers(store, dataDir, true, time.Now().Add(30*24*time.Hour)); n != 1 || err != nil {
+		t.Fatalf("periodic cleanup of an expired leftover: %d %v", n, err)
+	}
+	os.MkdirAll(leftoverDir, 0o755)
+	os.WriteFile(filepath.Join(leftoverDir, "scanner.invalid.crt"), []byte(leftoverPEM), 0o644)
+	c.post("/certificates/storage/cleanup", url.Values{}, http.StatusSeeOther)
+	if _, err := os.Stat(leftoverDir); !os.IsNotExist(err) {
+		t.Fatal("unused certificate not cleaned up")
+	}
+	if _, err := os.Stat(storedDir); err != nil {
+		t.Fatal("certificate in use removed by cleanup")
 	}
 	c.get("/certificates/new/form", http.StatusOK)
 

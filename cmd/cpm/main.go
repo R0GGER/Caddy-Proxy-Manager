@@ -123,6 +123,7 @@ func run() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go monitor.Start(ctx)
+	go web.RunCertCleanup(ctx, store, applier)
 
 	go func() {
 		log.Printf("Caddy Proxy Manager listening on %s (data: %s)", cfg.Addr, cfg.DataDir)

@@ -1,23 +1,93 @@
 {{define "content"}}
 {{with .D}}
+<div class="card">
+<div class="card-header">
+  <ul class="nav nav-tabs card-header-tabs" role="tablist">
+    <li class="nav-item" role="presentation"><a href="#tab-plugin-hosts" class="nav-link{{if not .Manage}} active{{end}}" data-bs-toggle="tab" role="tab"><i class="ti ti-server icon me-2"></i>{{t "plugin_options.tab_hosts"}}</a></li>
+    <li class="nav-item" role="presentation"><a href="#tab-plugin-manage" class="nav-link{{if .Manage}} active{{end}}" data-bs-toggle="tab" role="tab"><i class="ti ti-settings icon me-2"></i>{{t "plugin_options.manage"}}</a></li>
+  </ul>
+</div>
+<div class="card-body tab-content">
+<div class="tab-pane{{if not .Manage}} active show{{end}}" id="tab-plugin-hosts" role="tabpanel">
+<p class="text-secondary">{{th "plugin_options.intro"}}</p>
+{{if or .PerHost .Global}}
+<form method="post" action="/options/plugins">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <div class="row row-cards">
+    {{range .PerHost}}
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-header">
+          <h3 class="card-title">{{.Def.Name}}</h3>
+          <div class="card-actions">
+            {{if .ApplyAll}}<span class="tag tag-snippet">{{t "sets.all_hosts"}}</span>{{end}}
+          </div>
+        </div>
+        <div class="card-body">
+          <p class="text-secondary">{{tk "plugin." .Def.Key ".description"}}</p>
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="apply_all_{{.Def.Key}}" {{if .ApplyAll}}checked{{end}}>
+            <span class="form-check-label">{{t "sets.apply_all"}}</span>
+            <span class="form-check-description">{{t "sets.apply_all_hint"}}</span>
+          </label>
+        </div>
+      </div>
+    </div>
+    {{end}}
+    {{range .Global}}
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-header">
+          <h3 class="card-title"><a href="/options/plugins?tab=manage&amp;open={{.Key}}#plugin-{{.Key}}" class="text-reset">{{.Name}}</a></h3>
+          <div class="card-actions">
+            <span class="tag tag-plugin">{{t "plugins.all_hosts_tag"}}</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <p class="text-secondary">{{tk "plugin." .Key ".description"}}</p>
+          <div class="d-flex gap-2 text-secondary small">
+            <i class="ti ti-lock icon"></i>
+            <span>{{t "plugin_options.global_hint"}}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    {{end}}
+  </div>
+  {{if .PerHost}}
+  <div class="mt-3 text-end">
+    <button type="submit" class="btn btn-primary"><i class="ti ti-device-floppy icon"></i><span class="ms-1">{{t "common.save"}}</span></button>
+  </div>
+  {{end}}
+</form>
+{{else}}
+<div class="card"><div class="card-body text-center text-secondary py-5">
+  {{th "plugin_options.empty"}}
+</div></div>
+{{end}}
+</div>
+
+<div class="tab-pane{{if .Manage}} active show{{end}}" id="tab-plugin-manage" role="tabpanel">
 <p class="text-secondary">{{th "plugins.intro"}}</p>
+{{$open := .Open}}
 <div class="accordion accordion-inverted plugin-accordion" id="plugin-list">
   {{range .Cards}}
   {{$plugin := .Def.Key}}
+  {{$isOpen := eq $plugin $open}}
   <div class="accordion-item">
     <h2 class="accordion-header">
-      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#plugin-{{$plugin}}" aria-expanded="false" aria-controls="plugin-{{$plugin}}">
+      <button class="accordion-button{{if not $isOpen}} collapsed{{end}}" type="button" data-bs-toggle="collapse" data-bs-target="#plugin-{{$plugin}}" aria-expanded="{{$isOpen}}" aria-controls="plugin-{{$plugin}}">
         <span class="accordion-button-toggle"><i class="ti ti-chevron-down icon"></i></span>
         <span class="plugin-head">
           <span class="plugin-icon"><i class="ti ti-plug icon"></i></span>
           <span class="plugin-name">{{.Def.Name}}</span>
-          <span><span class="badge {{if .Enabled}}bg-green-lt{{else}}bg-secondary-lt{{end}}">{{if .Enabled}}{{t "plugins.on"}}{{else}}{{t "plugins.off"}}{{end}}</span></span>
+          <span><span class="badge {{if .Enabled}}bg-green-lt{{else}}bg-secondary-lt{{end}}">{{if .Enabled}}{{t "plugins.on"}}{{else}}{{t "plugins.off"}}{{end}}</span>{{if and .Def.PerHost .ApplyAll}} <span class="tag tag-snippet">{{t "sets.all_hosts"}}</span>{{end}}</span>
           <span class="plugin-desc d-none d-md-block">{{tk "plugin." $plugin ".description"}}</span>
         </span>
       </button>
     </h2>
-    <div id="plugin-{{$plugin}}" class="accordion-collapse collapse" data-bs-parent="#plugin-list">
-      <form method="post" action="/plugins/{{$plugin}}" class="accordion-body">
+    <div id="plugin-{{$plugin}}" class="accordion-collapse collapse{{if $isOpen}} show{{end}}" data-bs-parent="#plugin-list">
+      <form method="post" action="/options/plugins/{{$plugin}}" class="accordion-body">
         <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
         <p class="text-secondary">{{tk "plugin." $plugin ".description"}}</p>
 
@@ -152,5 +222,8 @@
   </div>
 </div>
 {{end}}
+</div>
+</div>
+</div>
 {{end}}
 {{end}}

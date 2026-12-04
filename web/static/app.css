@@ -772,6 +772,12 @@ code {
   min-width: 1.4rem; padding: 0 .4rem; border-radius: 999px; text-align: center;
   background: var(--npm-chip); font-weight: 600; font-size: .75rem; line-height: 1.4rem;
 }
+.cert-unused-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  padding: .65rem .9rem; border: 1px solid var(--npm-line); border-radius: var(--tblr-border-radius);
+  background: var(--tblr-bg-surface);
+}
+
 .cert-table td { padding-top: .85rem; padding-bottom: .85rem; }
 .cert-source {
   display: inline-flex; align-items: center; justify-content: center; flex: none;

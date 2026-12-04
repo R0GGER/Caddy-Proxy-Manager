@@ -1,7 +1,9 @@
 package web
 
 import (
+	"context"
 	"errors"
+	"log"
 	"math"
 	"net/http"
 	"slices"
@@ -67,16 +69,24 @@ func remaining(d time.Duration) (string, int) {
 	return prefix + "days", int(d.Hours() / 24)
 }
 
-// Status is the state shown in the badge and used by the filter.
+// Status is the state shown in the badge and used by the filter. Whether a
+// certificate in Caddy's storage that no host uses has expired doesn't matter.
 func (c certRow) Status() string {
-	if !c.InUse() && c.State != caddy.CertExpired {
+	if !c.InUse() && (!c.Custom() || c.State != caddy.CertExpired) {
 		return "unused"
 	}
 	return c.State
 }
 
+// leftover is a certificate in Caddy's storage that no host uses.
+func (c certRow) leftover() bool { return !c.Custom() && !c.InUse() }
+
 type certListData struct {
-	Rows       []certRow
+	Rows []certRow
+	// ShowUnused lists only the unused certificates instead of the rest.
+	ShowUnused bool
+	// Leftovers is the number of unused certificates in Caddy's storage.
+	Leftovers  int
 	DataDir    string
 	NoStorage  bool
 	StorageErr string
@@ -101,28 +111,30 @@ func newCertRow(domains []string, notBefore, notAfter, now time.Time) certRow {
 
 // managedHosts lists the enabled HTTPS hosts without a custom certificate, so
 // their certificates come from Caddy's storage.
-func (s *Server) managedHosts() ([]models.HostRef, error) {
+func (s *Server) managedHosts() ([]models.HostRef, error) { return managedHosts(s.store) }
+
+func managedHosts(store *models.Store) ([]models.HostRef, error) {
 	var out []models.HostRef
 	add := func(typ string, id int64, domains, scheme string, enabled bool, l models.HostLinks) {
 		if enabled && scheme != "http" && l.CertificateID == 0 {
 			out = append(out, models.HostRef{Type: typ, ID: id, Domains: domains, Enabled: enabled})
 		}
 	}
-	proxies, err := s.store.ListProxyHosts()
+	proxies, err := store.ListProxyHosts()
 	if err != nil {
 		return nil, err
 	}
 	for _, h := range proxies {
 		add(models.HostProxy, h.ID, h.Domains, h.Scheme, h.Enabled, h.HostLinks)
 	}
-	redirects, err := s.store.ListRedirectHosts()
+	redirects, err := store.ListRedirectHosts()
 	if err != nil {
 		return nil, err
 	}
 	for _, h := range redirects {
 		add(models.HostRedirect, h.ID, h.Domains, h.Scheme, h.Enabled, h.HostLinks)
 	}
-	files, err := s.store.ListFileHosts()
+	files, err := store.ListFileHosts()
 	if err != nil {
 		return nil, err
 	}
@@ -147,8 +159,8 @@ func hostsFor(hosts []models.HostRef, names []string) []models.HostRef {
 	return out
 }
 
-func (s *Server) certListData() (certListData, error) {
-	d := certListData{DataDir: s.applier.DataDir(), Counts: map[string]int{}}
+func (s *Server) certListData(showUnused bool) (certListData, error) {
+	d := certListData{DataDir: s.applier.DataDir(), Counts: map[string]int{}, ShowUnused: showUnused}
 	st, err := s.store.GetSettings()
 	if err != nil {
 		return d, err
@@ -192,14 +204,26 @@ func (s *Server) certListData() (certListData, error) {
 		row.Hosts = hostsFor(hosts, c.Domains)
 		d.Rows = append(d.Rows, row)
 	}
+	rows := d.Rows[:0]
 	for _, r := range d.Rows {
 		d.Counts[r.Status()]++
+		if r.leftover() {
+			d.Leftovers++
+		}
+		keep := !r.leftover()
+		if showUnused {
+			keep = r.Status() == "unused"
+		}
+		if keep {
+			rows = append(rows, r)
+		}
 	}
+	d.Rows = rows
 	return d, nil
 }
 
 func (s *Server) certificatesPage(w http.ResponseWriter, r *http.Request) {
-	d, err := s.certListData()
+	d, err := s.certListData(r.URL.Query().Get("show") == "unused")
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -395,4 +419,74 @@ func (s *Server) certificateStorageDelete(w http.ResponseWriter, r *http.Request
 		setFlash(w, "success", s.T(r, "flash.cert_deleted", names))
 	}
 	http.Redirect(w, r, "/certificates", http.StatusSeeOther)
+}
+
+// certificateCleanup removes every certificate from Caddy's storage that no
+// host uses.
+func (s *Server) certificateCleanup(w http.ResponseWriter, r *http.Request) {
+	removed, err := cleanupLeftovers(s.store, s.applier.DataDir(), false, time.Now())
+	if err != nil {
+		setFlash(w, "danger", s.errText(r, err))
+		http.Redirect(w, r, "/certificates?show=unused", http.StatusSeeOther)
+		return
+	}
+	setFlash(w, "success", s.T(r, "flash.cert_cleanup", removed))
+	http.Redirect(w, r, "/certificates", http.StatusSeeOther)
+}
+
+// cleanupLeftovers deletes the certificates in Caddy's storage that no host
+// uses, or with expiredOnly only those that have expired. It returns how many
+// it deleted.
+func cleanupLeftovers(store *models.Store, dataDir string, expiredOnly bool, now time.Time) (int, error) {
+	stored, err := caddy.ScanStorage(dataDir)
+	if errors.Is(err, caddy.ErrNoStorage) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	hosts, err := managedHosts(store)
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	var failed error
+	for _, c := range stored {
+		if len(hostsFor(hosts, c.Domains)) > 0 || (expiredOnly && now.Before(c.NotAfter)) {
+			continue
+		}
+		if err := caddy.DeleteStored(dataDir, c.IssuerKey, c.Name); err != nil {
+			failed = err
+			continue
+		}
+		removed++
+	}
+	return removed, failed
+}
+
+// CertCleanupInterval is how often RunCertCleanup removes expired certificates
+// that no host uses from Caddy's storage.
+const CertCleanupInterval = 6 * time.Hour
+
+// RunCertCleanup removes expired certificates that no host uses from Caddy's
+// storage, shortly after the start and then every CertCleanupInterval, until
+// ctx is done.
+func RunCertCleanup(ctx context.Context, store *models.Store, applier *caddy.Applier) {
+	timer := time.NewTimer(time.Minute)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		}
+		n, err := cleanupLeftovers(store, applier.DataDir(), true, time.Now())
+		switch {
+		case err != nil:
+			log.Printf("certificates: cleanup: %v", err)
+		case n > 0:
+			log.Printf("certificates: %d expired unused certificates removed from Caddy's storage", n)
+		}
+		timer.Reset(CertCleanupInterval)
+	}
 }
