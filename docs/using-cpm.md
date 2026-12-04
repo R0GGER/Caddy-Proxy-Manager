@@ -50,7 +50,7 @@ The status is **Active**, **Expiring soon** (the last third of the lifetime, at 
 
 Automatic certificates that no host uses are left out of the list. Click **Not in use** to see them. They are leftovers, for example of a removed host, or of the 404 catch-all of older CPM versions (see [Error Pages](#error-pages)).
 
-An automatic certificate counts as in use only when an **enabled HTTPS host without an uploaded certificate** has its domain. So the certificate of a host that is disabled, set to `http` only, or switched to an uploaded certificate also shows up under **Not in use**. Hosts themselves are never deleted, only certificate files in Caddy's storage.
+An automatic certificate counts as in use only when an **enabled HTTPS host without an uploaded certificate** has its domain. So the certificate of a host that is disabled, set to `http` only, or switched to an uploaded certificate also shows up under **Not in use**. The same goes for a certificate that was replaced: when another certificate for the same domain expires later, Caddy serves that one. A typical case is the **Caddy Local CA** certificates left over from Dry-run mode, once Let's Encrypt has issued the real ones. Hosts themselves are never deleted, only certificate files in Caddy's storage.
 
 | Cleanup | What it removes |
 |---|---|

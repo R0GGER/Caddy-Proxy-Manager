@@ -192,3 +192,23 @@ func TestRemaining(t *testing.T) {
 		}
 	}
 }
+
+func TestStoredUsageReplaced(t *testing.T) {
+	now := time.Now()
+	hosts := []models.HostRef{{Type: models.HostProxy, ID: 1, Domains: "wiki.example.com", Enabled: true}}
+	stored := []caddy.StoredCert{
+		{IssuerKey: "local", Name: "wiki.example.com", Domains: []string{"wiki.example.com"}, NotAfter: now.Add(-6 * 24 * time.Hour)},
+		{IssuerKey: "acme-v02.api.letsencrypt.org-directory", Name: "wiki.example.com", Domains: []string{"wiki.example.com"}, NotAfter: now.Add(60 * 24 * time.Hour)},
+		{IssuerKey: "local", Name: "old.example.com", Domains: []string{"old.example.com"}, NotAfter: now.Add(-time.Hour)},
+	}
+	got := storedUsage(stored, hosts)
+	if len(got[0]) != 0 {
+		t.Error("replaced local certificate counted as in use")
+	}
+	if len(got[1]) != 1 {
+		t.Error("current certificate not in use")
+	}
+	if len(got[2]) != 0 {
+		t.Error("certificate without host in use")
+	}
+}

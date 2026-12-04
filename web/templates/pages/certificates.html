@@ -49,7 +49,7 @@
       <span class="input-icon-addon"><i class="ti ti-search icon"></i></span>
       <input type="search" class="form-control" data-filter-q placeholder="{{t "certs.search_placeholder"}}" aria-label="{{t "filter.search"}}">
     </div>
-    <select class="form-select host-filter-select" data-filter-tag="status" aria-label="{{t "certs.filter_status"}}"><option value="">{{t "certs.all_statuses"}}</option></select>
+    <select class="form-select host-filter-select" data-filter-tag="status"{{if not .D.ShowUnused}} data-filter-default="{{t "certs.status.active"}}"{{end}} aria-label="{{t "certs.filter_status"}}"><option value="">{{t "certs.all_statuses"}}</option></select>
     <select class="form-select host-filter-select" data-filter-tag="source" aria-label="{{t "certs.filter_source"}}"><option value="">{{t "certs.all_sources"}}</option></select>
     <button type="button" class="btn btn-link link-secondary px-1" data-filter-reset hidden>{{t "filter.reset"}}</button>
     <span class="ms-auto small text-secondary" data-filter-count data-total-key="js.filter.total_certs"></span>

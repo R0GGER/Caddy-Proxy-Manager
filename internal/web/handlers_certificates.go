@@ -144,6 +144,34 @@ func managedHosts(store *models.Store) ([]models.HostRef, error) {
 	return out, nil
 }
 
+// storedUsage returns per stored certificate the hosts that use it. A
+// certificate is replaced, and so not in use, when each of its domains has
+// another certificate that expires later, such as a Let's Encrypt certificate
+// after a local one from Dry-run mode.
+func storedUsage(stored []caddy.StoredCert, hosts []models.HostRef) [][]models.HostRef {
+	latest := map[string]time.Time{}
+	for _, c := range stored {
+		for _, d := range c.Domains {
+			if c.NotAfter.After(latest[d]) {
+				latest[d] = c.NotAfter
+			}
+		}
+	}
+	out := make([][]models.HostRef, len(stored))
+	for i, c := range stored {
+		replaced := len(c.Domains) > 0
+		for _, d := range c.Domains {
+			if !latest[d].After(c.NotAfter) {
+				replaced = false
+			}
+		}
+		if !replaced {
+			out[i] = hostsFor(hosts, c.Domains)
+		}
+	}
+	return out
+}
+
 // hostsFor returns the hosts with a domain that is one of names; Caddy
 // requests a certificate per site address, so names match exactly.
 func hostsFor(hosts []models.HostRef, names []string) []models.HostRef {
@@ -194,14 +222,15 @@ func (s *Server) certListData(showUnused bool) (certListData, error) {
 	if err != nil {
 		return d, err
 	}
-	for _, c := range stored {
+	storedHosts := storedUsage(stored, hosts)
+	for i, c := range stored {
 		row := newCertRow(c.Domains, c.NotBefore, c.NotAfter, now)
 		row.IssuerKey, row.Name, row.Issuer, row.Source = c.IssuerKey, c.Name, c.IssuerLabel(), "caddy"
 		row.Title = c.Name
 		if len(c.Domains) > 0 {
 			row.Title = c.Domains[0]
 		}
-		row.Hosts = hostsFor(hosts, c.Domains)
+		row.Hosts = storedHosts[i]
 		d.Rows = append(d.Rows, row)
 	}
 	rows := d.Rows[:0]
@@ -367,7 +396,16 @@ func (s *Server) storedCert(r *http.Request) (caddy.StoredCert, []models.HostRef
 	if err != nil {
 		return c, nil, err
 	}
-	return c, hostsFor(hosts, c.Domains), nil
+	stored, err := caddy.ScanStorage(s.applier.DataDir())
+	if err != nil {
+		return c, nil, err
+	}
+	for i, u := range storedUsage(stored, hosts) {
+		if stored[i].IssuerKey == c.IssuerKey && stored[i].Name == c.Name {
+			return c, u, nil
+		}
+	}
+	return c, nil, nil
 }
 
 // certificateRenew makes Caddy request a new certificate for a stored
@@ -449,10 +487,11 @@ func cleanupLeftovers(store *models.Store, dataDir string, expiredOnly bool, now
 	if err != nil {
 		return 0, err
 	}
+	usage := storedUsage(stored, hosts)
 	removed := 0
 	var failed error
-	for _, c := range stored {
-		if len(hostsFor(hosts, c.Domains)) > 0 || (expiredOnly && now.Before(c.NotAfter)) {
+	for i, c := range stored {
+		if len(usage[i]) > 0 || (expiredOnly && now.Before(c.NotAfter)) {
 			continue
 		}
 		if err := caddy.DeleteStored(dataDir, c.IssuerKey, c.Name); err != nil {

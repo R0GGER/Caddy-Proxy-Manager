@@ -610,7 +610,7 @@
     const emptyRow = root.querySelector('[data-filter-empty]');
     const countEl = root.querySelector('[data-filter-count]');
     const resetBtn = root.querySelector('[data-filter-reset]');
-    const storageKey = 'host-filter:' + location.pathname;
+    const storageKey = 'host-filter:' + location.pathname + location.search;
 
     const tagsOf = (row, kind) =>
       Array.from(row.querySelectorAll('[data-tag="' + kind + '"]'), (el) => el.textContent.trim());
@@ -648,16 +648,16 @@
       } catch (_) { /* storage unavailable */ }
     }
 
+    // data-filter-default on a select is its value until the user picks one.
+    let saved = null;
     try {
-      const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
-      if (saved) {
-        q.value = saved.q || '';
-        selects.forEach((s) => {
-          const v = saved.tags?.[s.dataset.filterTag] || '';
-          if (Array.from(s.options).some((o) => o.value === v)) s.value = v;
-        });
-      }
+      saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
     } catch (_) { /* ignore corrupt state */ }
+    if (saved) q.value = saved.q || '';
+    selects.forEach((s) => {
+      const v = saved ? saved.tags?.[s.dataset.filterTag] || '' : s.dataset.filterDefault || '';
+      if (Array.from(s.options).some((o) => o.value === v)) s.value = v;
+    });
 
     q.addEventListener('input', apply);
     selects.forEach((s) => s.addEventListener('change', apply));
