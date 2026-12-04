@@ -165,6 +165,7 @@ type hostFormData struct {
 	RedirectCodes []int
 	ShowFavicons  bool
 	Favicons      []faviconField
+	Certificates  []models.Certificate
 	Error         string
 }
 
@@ -317,6 +318,9 @@ func (s *Server) hostFormData(kind string, isNew bool) (hostFormData, error) {
 	if d.Snippets, err = s.store.ListSets(models.KindSnippets); err != nil {
 		return d, err
 	}
+	if d.Certificates, err = s.store.ListCertificates(); err != nil {
+		return d, err
+	}
 	plugins, err := s.store.ListPlugins()
 	if err != nil {
 		return d, err
@@ -348,7 +352,28 @@ func parseLinks(r *http.Request) models.HostLinks {
 		}
 	}
 	l.Plugins, l.ExcludedPlugins = splitApplyAll(plugins, all)
+	if id, err := strconv.ParseInt(r.PostFormValue("certificate_id"), 10, 64); err == nil && id > 0 {
+		l.CertificateID = id
+	}
 	return l
+}
+
+// checkHostCert verifies that the custom certificate of a host exists and is
+// valid for all of its domains.
+func checkHostCert(tx *models.Store, l models.HostLinks, domains []string) error {
+	if l.CertificateID == 0 {
+		return nil
+	}
+	c, err := tx.GetCertificate(l.CertificateID)
+	if err != nil {
+		return i18n.Errorf("hosts.err.cert_missing")
+	}
+	for _, d := range domains {
+		if !caddy.CoversDomain(c.DomainList(), d) {
+			return i18n.Errorf("hosts.err.cert_domain", c.Name, strconv.Quote(d))
+		}
+	}
+	return nil
 }
 
 // splitApplyAll returns the checked items that are not apply-to-all, and the
@@ -471,6 +496,9 @@ func (s *Server) proxySave(w http.ResponseWriter, r *http.Request) {
 					return err
 				}
 				old = cur.DomainList()
+			}
+			if err := checkHostCert(tx, h.HostLinks, h.DomainList()); err != nil {
+				return err
 			}
 			if err := tx.SaveProxyHost(&h); err != nil {
 				return err
@@ -623,6 +651,9 @@ func (s *Server) redirectSave(w http.ResponseWriter, r *http.Request) {
 					return err
 				}
 				old = cur.DomainList()
+			}
+			if err := checkHostCert(tx, h.HostLinks, h.DomainList()); err != nil {
+				return err
 			}
 			if err := tx.SaveRedirectHost(&h); err != nil {
 				return err
@@ -799,6 +830,9 @@ func (s *Server) fileSave(w http.ResponseWriter, r *http.Request) {
 					return err
 				}
 				old = cur.DomainList()
+			}
+			if err := checkHostCert(tx, h.HostLinks, h.DomainList()); err != nil {
+				return err
 			}
 			if err := tx.SaveFileHost(&h); err != nil {
 				return err

@@ -639,7 +639,7 @@
       const active = terms.length > 0 || wanted.length > 0;
       emptyRow.hidden = shown > 0;
       resetBtn.hidden = !active;
-      countEl.textContent = active ? t('js.filter.count', shown, rows.length) : t('js.filter.total', rows.length);
+      countEl.textContent = active ? t('js.filter.count', shown, rows.length) : t(countEl.dataset.totalKey || 'js.filter.total', rows.length);
       try {
         sessionStorage.setItem(storageKey, JSON.stringify({
           q: q.value,
@@ -1084,6 +1084,36 @@
     if (e.target.matches('[data-submit-on-change]')) e.target.form?.requestSubmit();
   });
 
+  // data-file-into="#id" reads the chosen file as text into that textarea.
+  document.addEventListener('change', async (e) => {
+    const input = e.target.closest('input[type="file"][data-file-into]');
+    const file = input?.files?.[0];
+    const target = input && document.querySelector(input.dataset.fileInto);
+    if (!file || !target) return;
+    target.value = await file.text();
+    input.value = '';
+  });
+
+  // A certificate stat card toggles the status filter of the table.
+  function initCertStats() {
+    const certStats = document.querySelectorAll('[data-cert-status]');
+    const certStatus = document.querySelector('[data-host-filter] select[data-filter-tag="status"]');
+    if (!certStats.length || !certStatus) return;
+    const mark = () => certStats.forEach((card) => {
+      card.classList.toggle('active', certStatus.value !== '' && card.dataset.certStatus === certStatus.value);
+    });
+    certStats.forEach((card) => card.addEventListener('click', (e) => {
+      e.preventDefault();
+      const v = card.dataset.certStatus;
+      if (!Array.from(certStatus.options).some((o) => o.value === v)) return;
+      certStatus.value = certStatus.value === v ? '' : v;
+      certStatus.dispatchEvent(new Event('change'));
+    }));
+    certStatus.addEventListener('change', mark);
+    document.querySelector('[data-host-filter] [data-filter-reset]')?.addEventListener('click', mark);
+    mark();
+  }
+
   // The interval field only matters while the up/down checks are on.
   document.querySelectorAll('[data-health-switch]').forEach((sw) => {
     const fields = sw.form?.querySelectorAll('[data-health-interval]') || [];
@@ -1096,6 +1126,7 @@
   document.querySelectorAll('table:has(th[data-sort])').forEach(initSortable);
   initLogs(document.querySelector('[data-logs]'));
   initHostFilter(document.querySelector('[data-host-filter]'));
+  initCertStats();
   initHealth();
   initDocsToc(document.querySelector('[data-docs-toc]'));
   initDocsLightbox(document.getElementById('docs-lightbox'));

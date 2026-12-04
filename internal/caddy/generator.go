@@ -19,6 +19,10 @@ type Input struct {
 	RedirectHosts []models.RedirectHost
 	FileHosts     []models.FileHost
 	Plugins       map[string]models.Plugin
+	Certificates  []models.Certificate
+	// ReissueNames are domains whose sites are rendered as plain HTTP, so
+	// Caddy stops managing their certificates (see Applier.Reissue).
+	ReissueNames map[string]bool
 }
 
 // LoadInput reads the generator input from the store.
@@ -41,6 +45,9 @@ func LoadInput(s *models.Store) (Input, error) {
 		return in, err
 	}
 	if in.FileHosts, err = s.ListFileHosts(); err != nil {
+		return in, err
+	}
+	if in.Certificates, err = s.ListCertificates(); err != nil {
 		return in, err
 	}
 	in.Plugins, err = s.ListPlugins()
@@ -247,6 +254,31 @@ func render(in Input) (*rendered, error) {
 		return out
 	}
 
+	certs := map[int64]models.Certificate{}
+	for _, c := range in.Certificates {
+		certs[c.ID] = c
+	}
+	// siteTLS returns the tls directive of a host with a custom certificate.
+	siteTLS := func(links models.HostLinks, scheme string) ([]string, error) {
+		if _, ok := certs[links.CertificateID]; !ok || scheme == "http" {
+			return nil, nil
+		}
+		if !in.Settings.FileMode() {
+			return nil, i18n.Errorf("generator.cert_needs_file_mode")
+		}
+		crt, key := CertFiles(in.Settings.CaddyDir(), links.CertificateID)
+		return []string{"tls " + quoteArg(crt) + " " + quoteArg(key)}, nil
+	}
+	// siteScheme forces plain HTTP for sites with a domain being reissued.
+	siteScheme := func(domains []string, scheme string) string {
+		for _, d := range domains {
+			if in.ReissueNames[strings.ToLower(d)] {
+				return "http"
+			}
+		}
+		return scheme
+	}
+
 	taken := map[string]bool{}
 	for _, h := range in.ProxyHosts {
 		if h.Enabled {
@@ -271,17 +303,22 @@ func render(in Input) (*rendered, error) {
 	}
 	// A disabled host whose domain is already served by another site block would
 	// make the site definition ambiguous, so it is left out.
-	disabledBlock := func(kind string, id int64, domains []string, scheme string) error {
+	disabledBlock := func(kind string, id int64, domains []string, scheme string, links models.HostLinks) error {
 		for _, d := range domains {
 			if taken[strings.ToLower(d)] {
 				return nil
 			}
 		}
+		scheme = siteScheme(domains, scheme)
 		addr, err := siteAddress(domains, scheme)
 		if err != nil {
 			return err
 		}
-		r.add(dirSites, hostFileName(kind, id, domains), addr, []string{"import " + DisabledSnippet})
+		body, err := siteTLS(links, scheme)
+		if err != nil {
+			return err
+		}
+		r.add(dirSites, hostFileName(kind, id, domains), addr, append(body, "import "+DisabledSnippet))
 		for _, d := range domains {
 			taken[strings.ToLower(d)] = true
 		}
@@ -290,16 +327,21 @@ func render(in Input) (*rendered, error) {
 
 	for _, h := range in.ProxyHosts {
 		if !h.Enabled {
-			if err := disabledBlock("proxy", h.ID, h.DomainList(), h.Scheme); err != nil {
+			if err := disabledBlock("proxy", h.ID, h.DomainList(), h.Scheme, h.HostLinks); err != nil {
 				return nil, err
 			}
 			continue
 		}
-		addr, err := siteAddress(h.DomainList(), h.Scheme)
+		scheme := siteScheme(h.DomainList(), h.Scheme)
+		addr, err := siteAddress(h.DomainList(), scheme)
 		if err != nil {
 			return nil, err
 		}
-		body := siteLog(in.Settings, ProxyLogger(h.ID))
+		tls, err := siteTLS(h.HostLinks, scheme)
+		if err != nil {
+			return nil, err
+		}
+		body := append(siteLog(in.Settings, ProxyLogger(h.ID)), tls...)
 		body = append(body, imports(h.HostLinks)...)
 		body = append(body, sitePlugins(h.HostLinks, fmt.Sprintf("proxy_%d", h.ID), h.DomainList())...)
 		body = append(body, reverseProxy(h))
@@ -311,16 +353,21 @@ func render(in Input) (*rendered, error) {
 
 	for _, h := range in.RedirectHosts {
 		if !h.Enabled {
-			if err := disabledBlock("redirect", h.ID, h.DomainList(), h.Scheme); err != nil {
+			if err := disabledBlock("redirect", h.ID, h.DomainList(), h.Scheme, h.HostLinks); err != nil {
 				return nil, err
 			}
 			continue
 		}
-		addr, err := siteAddress(h.DomainList(), h.Scheme)
+		scheme := siteScheme(h.DomainList(), h.Scheme)
+		addr, err := siteAddress(h.DomainList(), scheme)
 		if err != nil {
 			return nil, err
 		}
-		body := siteLog(in.Settings, RedirectLogger(h.ID))
+		tls, err := siteTLS(h.HostLinks, scheme)
+		if err != nil {
+			return nil, err
+		}
+		body := append(siteLog(in.Settings, RedirectLogger(h.ID)), tls...)
 		body = append(body, imports(h.HostLinks)...)
 		body = append(body, sitePlugins(h.HostLinks, fmt.Sprintf("redirect_%d", h.ID), h.DomainList())...)
 		body = append(body, redirect(h))
@@ -329,16 +376,21 @@ func render(in Input) (*rendered, error) {
 
 	for _, h := range in.FileHosts {
 		if !h.Enabled {
-			if err := disabledBlock("file", h.ID, h.DomainList(), h.Scheme); err != nil {
+			if err := disabledBlock("file", h.ID, h.DomainList(), h.Scheme, h.HostLinks); err != nil {
 				return nil, err
 			}
 			continue
 		}
-		addr, err := siteAddress(h.DomainList(), h.Scheme)
+		scheme := siteScheme(h.DomainList(), h.Scheme)
+		addr, err := siteAddress(h.DomainList(), scheme)
 		if err != nil {
 			return nil, err
 		}
-		body := siteLog(in.Settings, FileLogger(h.ID))
+		tls, err := siteTLS(h.HostLinks, scheme)
+		if err != nil {
+			return nil, err
+		}
+		body := append(siteLog(in.Settings, FileLogger(h.ID)), tls...)
 		body = append(body, imports(h.HostLinks)...)
 		body = append(body, sitePlugins(h.HostLinks, fmt.Sprintf("file_%d", h.ID), h.DomainList())...)
 		body = append(body, fileServer(in.Settings, h)...)
@@ -350,7 +402,7 @@ func render(in Input) (*rendered, error) {
 		if domain := in.Settings.DefaultSite.HTTPSDomain(); domain != "" {
 			// Unknown SNI names get the certificate of the catch-all domain
 			// (fallback_sni), so browsers show a name mismatch warning.
-			if !taken[strings.ToLower(domain)] {
+			if !taken[strings.ToLower(domain)] && !in.ReissueNames[strings.ToLower(domain)] {
 				r.add(dirSites, "zz-default", domain, []string{"import " + DefaultSiteSnippet})
 			}
 			r.add(dirSites, "zz-default", "https://", []string{"import " + DefaultSiteSnippet})

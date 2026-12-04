@@ -87,6 +87,13 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	user("POST /hosts/file/{id}/files/mkdir", s.fileMkdir)
 	user("POST /hosts/file/{id}/files/delete", s.fileRemove)
 
+	user("GET /certificates", s.certificatesPage)
+	user("GET /certificates/{id}/form", s.certificateForm)
+	user("POST /certificates/{id}", s.certificateSave)
+	user("POST /certificates/{id}/delete", s.certificateDelete)
+	user("POST /certificates/storage/renew", s.certificateRenew)
+	user("POST /certificates/storage/delete", s.certificateStorageDelete)
+
 	for _, k := range []setKind{headerKind, snippetKind} {
 		user("GET "+k.Path, s.setList(k))
 		user("GET "+k.Path+"/{id}", s.setEdit(k))

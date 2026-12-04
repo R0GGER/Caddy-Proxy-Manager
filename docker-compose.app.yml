@@ -12,6 +12,7 @@ services:
     environment:
       CPM_CADDY_ADMIN_URL: "http://192.168.1.10:2019"   # IP of the host itself
       CPM_LOG_LISTEN: ":9514"
+      # CPM_CADDY_DATA_DIR: "/caddy-data"              # see the volume below
     volumes:
       - cpm_data:/data
       - /etc/caddy:/etc/caddy
@@ -19,6 +20,9 @@ services:
       # Settings (default /file_server). Mount it here too so CPM can create
       # the folder of each host (it needs write access, CPM runs as uid 65532).
       # - /file_server:/file_server
+      # Certificates page: Caddy's data folder (certificate storage). Needs
+      # write access for Renew/Delete, and CPM_CADDY_DATA_DIR set above.
+      # - /var/lib/caddy/.local/share/caddy:/caddy-data
 
 volumes:
   cpm_data:

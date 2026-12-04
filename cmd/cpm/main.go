@@ -98,6 +98,7 @@ func run() int {
 	}
 
 	applier := caddy.NewApplier(store)
+	applier.SetDataDir(cfg.CaddyDataDir)
 	go func() {
 		if caddyProc != nil {
 			applier.WaitReachable(10 * time.Second)

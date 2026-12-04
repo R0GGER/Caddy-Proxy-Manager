@@ -1,0 +1,128 @@
+{{define "actions"}}
+<a href="#" class="btn btn-primary" data-modal-url="/certificates/new/form"><i class="ti ti-upload icon"></i><span class="ms-1">{{t "certs.upload"}}</span></a>
+{{end}}
+
+{{define "cert-host-icon"}}{{if eq . "redirect"}}ti-arrows-right{{else if eq . "file"}}ti-folder{{else}}ti-server{{end}}{{end}}
+
+{{define "content"}}
+{{with .D}}
+{{if .NoStorage}}
+<div class="alert alert-info" role="alert">
+  <div class="d-flex"><div class="me-2"><i class="ti ti-info-circle icon"></i></div><div>{{th "certs.no_storage" .DataDir}}</div></div>
+</div>
+{{else if .StorageErr}}
+<div class="alert alert-danger" role="alert">
+  <div class="d-flex"><div class="me-2"><i class="ti ti-alert-triangle icon"></i></div><div class="text-break">{{t "certs.storage_error" .StorageErr}}</div></div>
+</div>
+{{end}}
+{{if not .FileMode}}
+<div class="alert alert-warning" role="alert">
+  <div class="d-flex"><div class="me-2"><i class="ti ti-alert-triangle icon"></i></div><div>{{th "certs.memory_mode"}}</div></div>
+</div>
+{{end}}
+<div class="cert-summary mb-3">
+  {{range $s := (split "active expiring expired unused")}}{{$n := index $.D.Counts $s}}
+  <a href="#" class="cert-pill cert-pill-{{$s}}{{if not $n}} cert-pill-zero{{end}}" data-cert-status="{{tk "certs.status." $s}}"><span class="cert-pill-dot"></span>{{tk "certs.status." $s}}<span class="cert-pill-count">{{$n}}</span></a>
+  {{end}}
+</div>
+{{end}}
+<div class="card" data-host-filter>
+  {{if .D.Rows}}
+  <div class="card-header flex-wrap gap-2">
+    <div class="input-icon host-search">
+      <span class="input-icon-addon"><i class="ti ti-search icon"></i></span>
+      <input type="search" class="form-control" data-filter-q placeholder="{{t "certs.search_placeholder"}}" aria-label="{{t "filter.search"}}">
+    </div>
+    <select class="form-select host-filter-select" data-filter-tag="status" aria-label="{{t "certs.filter_status"}}"><option value="">{{t "certs.all_statuses"}}</option></select>
+    <select class="form-select host-filter-select" data-filter-tag="source" aria-label="{{t "certs.filter_source"}}"><option value="">{{t "certs.all_sources"}}</option></select>
+    <button type="button" class="btn btn-link link-secondary px-1" data-filter-reset hidden>{{t "filter.reset"}}</button>
+    <span class="ms-auto small text-secondary" data-filter-count data-total-key="js.filter.total_certs"></span>
+  </div>
+  {{end}}
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table cert-table">
+      <thead>
+        <tr>
+          <th data-sort>{{t "certs.col_domains"}}</th>
+          <th data-sort="num">{{t "certs.col_expires"}}</th>
+          <th>{{t "certs.col_hosts"}}</th>
+          <th class="w-1" data-sort>{{t "hosts.status"}}</th>
+          <th class="w-1"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {{range .D.Rows}}
+        <tr data-filter-row>
+          <td data-filter-text data-sort-value="{{.Title}}">
+            <div class="d-flex align-items-center gap-2">
+              <span class="cert-source" title="{{tk "certs.source." .Source}}"><i class="ti {{if .Custom}}ti-upload{{else}}ti-bolt{{end}} icon"></i></span>
+              <div class="min-w-0">
+                <div class="cert-domain">{{.Primary}}{{if .MoreDomains}} <span class="text-secondary fw-normal" title="{{range $i, $d := .Domains}}{{if $i}}, {{end}}{{$d}}{{end}}">+{{.MoreDomains}}</span>{{end}}</div>
+                <div class="cert-issuer">{{if and .Custom (ne .Title .Primary)}}{{.Title}} &middot; {{end}}{{.Issuer}}</div>
+                <span class="d-none" data-tag="source">{{tk "certs.source." .Source}}</span>
+              </div>
+            </div>
+          </td>
+          <td data-sort-value="{{.NotAfter.Unix}}">
+            <div class="cert-left cert-left-{{.State}}">{{t .LeftKey .LeftN}}</div>
+            <div class="cert-life" title="{{fmtMinute .NotBefore}} &ndash; {{fmtMinute .NotAfter}}"><div class="cert-life-bar cert-life-{{.State}}" style="width: {{.Percent}}%"></div></div>
+            <div class="cert-date">{{fmtMinute .NotAfter}}</div>
+          </td>
+          <td data-filter-text>
+            {{if .Hosts}}
+            <div class="cert-hosts">
+              {{range .Hosts}}<a class="cert-host" href="/hosts/{{.Type}}" title="{{tk "certs.host_type." .Type}}: {{.Domains}}"><i class="ti {{template "cert-host-icon" .Type}} icon"></i><span>{{index (split .Domains) 0}}</span></a>{{end}}
+            </div>
+            {{else}}<span class="text-secondary">&ndash;</span>{{end}}
+          </td>
+          <td data-sort-value="{{.Status}}">
+            <span class="status cert-status cert-status-{{.Status}}" data-tag="status">{{tk "certs.status." .Status}}</span>
+          </td>
+          <td>
+            <div class="dropdown">
+              <button type="button" class="btn btn-icon btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{t "common.actions"}}"><i class="ti ti-dots-vertical icon"></i></button>
+              <div class="dropdown-menu dropdown-menu-end">
+                {{if .Custom}}
+                <a href="#" class="dropdown-item" data-modal-url="/certificates/{{.ID}}/form"><i class="ti ti-pencil icon"></i><span class="ms-2">{{t "certs.edit_replace"}}</span></a>
+                <div class="dropdown-divider"></div>
+                <form method="post" action="/certificates/{{.ID}}/delete">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  {{if .InUse}}
+                  <button type="button" class="dropdown-item text-danger disabled" title="{{t "certs.err.in_use" .Title (len .Hosts)}}"><i class="ti ti-trash icon"></i><span class="ms-2">{{t "common.delete"}}</span></button>
+                  {{else}}
+                  <button type="submit" class="dropdown-item text-danger" data-confirm="{{t "certs.confirm_delete_custom" .Title}}"><i class="ti ti-trash icon"></i><span class="ms-2">{{t "common.delete"}}</span></button>
+                  {{end}}
+                </form>
+                {{else}}
+                {{if .InUse}}
+                <form method="post" action="/certificates/storage/renew">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  <input type="hidden" name="issuer" value="{{.IssuerKey}}">
+                  <input type="hidden" name="name" value="{{.Name}}">
+                  <button type="submit" class="dropdown-item" data-confirm="{{t "certs.confirm_renew" .Title}}"><i class="ti ti-refresh icon"></i><span class="ms-2">{{t "certs.renew"}}</span></button>
+                </form>
+                <div class="dropdown-divider"></div>
+                {{end}}
+                <form method="post" action="/certificates/storage/delete">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  <input type="hidden" name="issuer" value="{{.IssuerKey}}">
+                  <input type="hidden" name="name" value="{{.Name}}">
+                  <button type="submit" class="dropdown-item text-danger" data-confirm="{{if .InUse}}{{t "certs.confirm_delete_in_use" .Title}}{{else}}{{t "certs.confirm_delete" .Title}}{{end}}"><i class="ti ti-trash icon"></i><span class="ms-2">{{t "common.delete"}}</span></button>
+                </form>
+                {{end}}
+              </div>
+            </div>
+          </td>
+        </tr>
+      {{else}}
+        <tr><td colspan="5" class="text-center text-secondary py-5">
+          {{t "certs.empty"}}<br>
+          <a href="#" class="btn btn-primary mt-3" data-modal-url="/certificates/new/form"><i class="ti ti-upload icon"></i><span class="ms-1">{{t "certs.upload"}}</span></a>
+        </td></tr>
+      {{end}}
+        <tr data-filter-empty hidden><td colspan="5" class="text-center text-secondary py-5">{{t "certs.none_found"}}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}

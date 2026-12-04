@@ -84,14 +84,14 @@ func langFuncs(lang string, assetVersion string) template.FuncMap {
 	dateFormat := i18n.T(lang, "fmt.datetime")
 	return template.FuncMap{
 		"asset": func(p string) string { return "/static/" + p + "?v=" + assetVersion },
-		"t":  func(key string, args ...any) string { return i18n.T(lang, key, args...) },
-		"th": func(key string, args ...any) template.HTML { return i18n.HTML(lang, key, args...) },
+		"t":     func(key string, args ...any) string { return i18n.T(lang, key, args...) },
+		"th":    func(key string, args ...any) template.HTML { return i18n.HTML(lang, key, args...) },
 		// tk translates a key built from parts, e.g. tk "plugin." .Key ".description".
-		"tk":         func(parts ...string) string { return i18n.T(lang, strings.Join(parts, "")) },
-		"lang":       func() string { return lang },
-		"languages":  func() []i18n.Language { return i18n.Languages },
-		"year":       func() int { return time.Now().Year() },
-		"faviconSrc": faviconSrc,
+		"tk":            func(parts ...string) string { return i18n.T(lang, strings.Join(parts, "")) },
+		"lang":          func() string { return lang },
+		"languages":     func() []i18n.Language { return i18n.Languages },
+		"year":          func() int { return time.Now().Year() },
+		"faviconSrc":    faviconSrc,
 		"primaryColors": func() []string { return models.PrimaryColors },
 		"jsMessages": func() map[string]string {
 			return i18n.Messages(lang, "js.")
@@ -101,6 +101,9 @@ func langFuncs(lang string, assetVersion string) template.FuncMap {
 				return "-"
 			}
 			return time.Unix(ts, 0).Local().Format(dateFormat)
+		},
+		"fmtMinute": func(t time.Time) string {
+			return t.Local().Format(strings.Replace(dateFormat, ":05", "", 1))
 		},
 		"gravatar": func(v any) string {
 			u, ok := templateUser(v)

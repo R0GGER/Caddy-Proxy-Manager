@@ -30,6 +30,9 @@ type Config struct {
 	// CaddyRun is the command CPM starts Caddy with; empty means Caddy runs
 	// elsewhere.
 	CaddyRun []string
+	// CaddyDataDir is Caddy's data dir (with the certificate storage) as CPM
+	// sees it; empty means $XDG_DATA_HOME/caddy or /data/caddy.
+	CaddyDataDir string
 }
 
 func Load() (*Config, error) {
@@ -43,6 +46,7 @@ func Load() (*Config, error) {
 		AdminListen:    env("ADMIN_LISTEN", ""),
 		LogAddress:     env("LOG_ADDRESS", ""),
 		CaddyRun:       strings.Fields(env("CADDY_RUN", "")),
+		CaddyDataDir:   env("CADDY_DATA_DIR", ""),
 	}
 	switch mode := strings.ToLower(env("CONFIG_MODE", "")); mode {
 	case "":

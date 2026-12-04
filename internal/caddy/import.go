@@ -1059,6 +1059,7 @@ func ApplyImport(tx *models.Store, parsed ParsedImport, mode ImportMode) (Import
 			cur.ExtraConfig = p.ExtraConfig
 			cur.Enabled = p.Enabled
 			links.Plugins = cur.Plugins
+			links.CertificateID = cur.CertificateID
 			cur.HostLinks = links
 			if err := tx.SaveProxyHost(&cur); err != nil {
 				return stats, err
@@ -1104,6 +1105,7 @@ func ApplyImport(tx *models.Store, parsed ParsedImport, mode ImportMode) (Import
 			cur.PreservePath = r.PreservePath
 			cur.Enabled = r.Enabled
 			links.Plugins = cur.Plugins
+			links.CertificateID = cur.CertificateID
 			cur.HostLinks = links
 			if err := tx.SaveRedirectHost(&cur); err != nil {
 				return stats, err

@@ -1,0 +1,48 @@
+{{define "fragment"}}{{with .D}}
+<form method="post" action="/certificates/{{if .IsNew}}new{{else}}{{.Cert.ID}}{{end}}" data-ajax autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <div class="modal-header">
+    <h5 class="modal-title">{{if .IsNew}}{{t "certs.upload"}}{{else}}{{t "certs.edit"}}{{end}}</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t "common.close"}}"></button>
+  </div>
+  <div class="modal-body">
+    {{template "form-error" .Error}}
+    {{if not .FileMode}}
+    <div class="alert alert-warning" role="alert">{{th "certs.memory_mode"}}</div>
+    {{end}}
+    {{if .Hosts}}
+    <div class="alert alert-info" role="alert">{{t "certs.used_by" (len .Hosts)}} {{range $i, $h := .Hosts}}{{if $i}}, {{end}}<code>{{$h.Domains}}</code>{{end}}</div>
+    {{end}}
+    <div class="mb-3">
+      <label class="form-label" for="cert_name">{{t "certs.name"}}</label>
+      <input type="text" class="form-control" id="cert_name" name="name" value="{{.Cert.Name}}" placeholder="{{t "certs.name_placeholder"}}">
+      <small class="form-hint">{{t "certs.name_hint"}}</small>
+    </div>
+    <div class="mb-3">
+      <div class="d-flex align-items-center mb-2">
+        <label class="form-label required mb-0" for="cert_pem">{{t "certs.cert_pem"}}</label>
+        <label class="btn btn-sm btn-outline-secondary ms-auto"><i class="ti ti-file-upload icon"></i><span class="ms-1">{{t "certs.choose_file"}}</span><input type="file" class="d-none" accept=".pem,.crt,.cer,.txt" data-file-into="#cert_pem"></label>
+      </div>
+      <textarea class="form-control font-monospace small" id="cert_pem" name="cert_pem" rows="6" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----" required>{{.Cert.CertPEM}}</textarea>
+      <small class="form-hint">{{t "certs.cert_pem_hint"}}</small>
+    </div>
+    <div class="mb-3">
+      <div class="d-flex align-items-center mb-2">
+        <label class="form-label mb-0" for="chain_pem">{{t "certs.chain_pem"}}</label>
+        <label class="btn btn-sm btn-outline-secondary ms-auto"><i class="ti ti-file-upload icon"></i><span class="ms-1">{{t "certs.choose_file"}}</span><input type="file" class="d-none" accept=".pem,.crt,.cer,.txt" data-file-into="#chain_pem"></label>
+      </div>
+      <textarea class="form-control font-monospace small" id="chain_pem" name="chain_pem" rows="5" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----">{{.Cert.ChainPEM}}</textarea>
+      <small class="form-hint">{{t "certs.chain_pem_hint"}}</small>
+    </div>
+    <div class="mb-3">
+      <div class="d-flex align-items-center mb-2">
+        <label class="form-label {{if .IsNew}}required {{end}}mb-0" for="key_pem">{{t "certs.key_pem"}}</label>
+        <label class="btn btn-sm btn-outline-secondary ms-auto"><i class="ti ti-file-upload icon"></i><span class="ms-1">{{t "certs.choose_file"}}</span><input type="file" class="d-none" accept=".pem,.key,.txt" data-file-into="#key_pem"></label>
+      </div>
+      <textarea class="form-control font-monospace small" id="key_pem" name="key_pem" rows="5" spellcheck="false" placeholder="{{if .IsNew}}-----BEGIN PRIVATE KEY-----{{else}}{{t "certs.key_keep"}}{{end}}" {{if .IsNew}}required{{end}}></textarea>
+      <small class="form-hint">{{t "certs.key_pem_hint"}}</small>
+    </div>
+  </div>
+  {{template "modal-footer" .}}
+</form>
+{{end}}{{end}}

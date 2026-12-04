@@ -37,6 +37,24 @@ Serve a static website or a download folder.
 - Click **Files** to manage files in the browser: upload (up to 2 GB, optionally extract `.zip` files), download (folders as zip), create folders and delete.
 - Deleting a file server host keeps the files.
 
+## Certificates
+
+The **Certificates** page lists every certificate with its domains, issuer, expiry date and the hosts that use it:
+
+- **Caddy (automatic)**: certificates Caddy obtained itself (Let's Encrypt, ZeroSSL, or the local CA in Dry-run mode). CPM reads them from Caddy's data folder; see [`CPM_CADDY_DATA_DIR`](configuration.md#environment-variables).
+- **Custom**: certificates you uploaded yourself.
+
+The status is **Active**, **Expiring soon** (less than 30 days left), **Expired** or **Not in use** (no host uses the certificate). Caddy renews its own certificates automatically, about 30 days before they expire.
+
+| Action | What it does |
+|---|---|
+| **Renew** | Deletes the current certificate and lets Caddy request a new one right away. Only for automatic certificates that a host uses. Don't do this too often, because Let's Encrypt has rate limits |
+| **Delete** | Removes an automatic certificate from Caddy's storage. If a host still uses it, Caddy requests a new one right away. You can only delete a custom certificate once no host uses it |
+| **Upload certificate** | Adds a custom certificate: the certificate, the intermediate CA (optional) and the private key, all in PEM format. You can paste them or choose a file. A full chain in the certificate field works too |
+| **Edit / replace** | Uploads a newer version of a custom certificate. Leave the private key empty to keep the current key |
+
+To use a custom certificate, open the host and choose it under **SSL certificate**. The certificate must be valid for all domains of the host; wildcards like `*.example.com` count. Caddy then serves that certificate and does not request one for the host. CPM writes the files to `cpm-certs/` next to the Caddyfile, so custom certificates need **File + load** storage.
+
 ## Headers and Snippets
 
 Reusable pieces of Caddy config, found under **Options**.

@@ -35,7 +35,7 @@ func NewClient(baseURL string) *Client {
 	}
 }
 
-func (c *Client) do(method, path, contentType string, body []byte) ([]byte, error) {
+func (c *Client) do(method, path, contentType string, body []byte, headers ...string) ([]byte, error) {
 	if c.BaseURL == "" {
 		return nil, ErrNoAdminURL
 	}
@@ -45,6 +45,9 @@ func (c *Client) do(method, path, contentType string, body []byte) ([]byte, erro
 	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
+	}
+	for i := 0; i+1 < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
@@ -98,6 +101,13 @@ func (c *Client) Adapt(caddyfile string) ([]string, error) {
 // Load replaces Caddy's running config with the given Caddyfile.
 func (c *Client) Load(caddyfile string) error {
 	_, err := c.do(http.MethodPost, "/load", "text/caddyfile", []byte(caddyfile))
+	return err
+}
+
+// Reload is Load, but Caddy also reloads when the config did not change, so
+// files it reads (such as certificates) are read again.
+func (c *Client) Reload(caddyfile string) error {
+	_, err := c.do(http.MethodPost, "/load", "text/caddyfile", []byte(caddyfile), "Cache-Control", "must-revalidate")
 	return err
 }
 

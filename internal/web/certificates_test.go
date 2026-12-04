@@ -1,0 +1,168 @@
+package web
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"cpm/internal/auth"
+	"cpm/internal/caddy"
+	"cpm/internal/db"
+	"cpm/internal/health"
+	"cpm/internal/logs"
+	"cpm/internal/models"
+)
+
+func selfSigned(t *testing.T, names ...string) (certPEM, keyPEM string) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(time.Now().UnixNano()),
+		Subject:      pkix.Name{CommonName: names[0]},
+		DNSNames:     names,
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(10 * 24 * time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kder, _ := x509.MarshalPKCS8PrivateKey(key)
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})),
+		string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: kder}))
+}
+
+func TestCertificates(t *testing.T) {
+	fc := &fakeCaddy{}
+	caddySrv := httptest.NewServer(fc)
+	defer caddySrv.Close()
+
+	sqlDB, err := db.Open(filepath.Join(t.TempDir(), "cpm.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	store := models.NewStore(sqlDB)
+	store.SetSetting(models.KeyCaddyAdminURL, caddySrv.URL)
+	confDir := t.TempDir()
+	if err := store.SaveStorage(models.ConfigModeFile, confDir, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	// A certificate Caddy obtained for a host.
+	dataDir := t.TempDir()
+	storedDir := filepath.Join(dataDir, "certificates", "local", "app.example.com")
+	os.MkdirAll(storedDir, 0o755)
+	storedPEM, _ := selfSigned(t, "app.example.com")
+	os.WriteFile(filepath.Join(storedDir, "app.example.com.crt"), []byte(storedPEM), 0o644)
+
+	logStore, err := logs.Open(filepath.Join(t.TempDir(), "logs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer logStore.Close()
+	applier := caddy.NewApplier(store)
+	applier.SetDataDir(dataDir)
+	h, err := New(store, auth.NewManager([]byte("test-secret-test-secret-test-secret"), store), applier, logStore, health.New(store), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	jar, _ := cookiejar.New(nil)
+	c := &client{t: t, base: srv.URL, http: &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}}
+	c.get("/setup", http.StatusOK)
+	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme123"}, "password_confirm": {"changeme123"}}, http.StatusSeeOther)
+
+	c.post("/hosts/proxy/new", url.Values{"domains": {"app.example.com"}, "scheme": {"auto"}, "upstream_scheme": {"http"}, "destination": {"10.0.0.1:80"}, "enabled": {"on"}}, http.StatusNoContent)
+	page := c.get("/certificates", http.StatusOK)
+	if !strings.Contains(page, "app.example.com") || !strings.Contains(page, "/certificates/storage/renew") {
+		t.Fatalf("stored certificate not listed as in use:\n%s", page)
+	}
+	c.get("/certificates/new/form", http.StatusOK)
+
+	// Upload a custom certificate and use it on a host.
+	certPEM, keyPEM := selfSigned(t, "*.corp.lan")
+	c.post("/certificates/new", url.Values{"name": {"corp"}, "cert_pem": {certPEM}, "key_pem": {keyPEM}}, http.StatusNoContent)
+	certs, _ := store.ListCertificates()
+	if len(certs) != 1 || certs[0].Domains != "*.corp.lan" {
+		t.Fatalf("certificate not saved: %+v", certs)
+	}
+	id := certs[0].ID
+	c.get("/certificates/1/form", http.StatusOK)
+	c.post("/hosts/proxy/new", url.Values{"domains": {"wiki.corp.lan"}, "scheme": {"auto"}, "upstream_scheme": {"http"}, "destination": {"10.0.0.2:80"}, "enabled": {"on"}, "certificate_id": {"1"}}, http.StatusNoContent)
+	crt, key := caddy.CertFiles(confDir, id)
+	if b, err := os.ReadFile(key); err != nil || string(b) != certs[0].KeyPEM {
+		t.Fatalf("key file not written: %v", err)
+	}
+	site, _ := os.ReadFile(filepath.Join(confDir, "cpm", "sites", "proxy-0002-wiki.corp.lan.caddy"))
+	if !strings.Contains(string(site), "tls "+crt+" "+key) {
+		t.Fatalf("tls line missing:\n%s", site)
+	}
+
+	// A host whose domain the certificate does not cover is rejected.
+	c.post("/hosts/proxy/new", url.Values{"domains": {"other.example.com"}, "scheme": {"auto"}, "upstream_scheme": {"http"}, "destination": {"10.0.0.3:80"}, "enabled": {"on"}, "certificate_id": {"1"}}, http.StatusUnprocessableEntity)
+
+	// A certificate in use cannot be deleted.
+	c.post("/certificates/1/delete", url.Values{}, http.StatusSeeOther)
+	if certs, _ := store.ListCertificates(); len(certs) != 1 {
+		t.Fatal("certificate in use was deleted")
+	}
+
+	// Renewing a stored certificate removes it from the storage and reloads.
+	c.post("/certificates/storage/renew", url.Values{"issuer": {"local"}, "name": {"app.example.com"}}, http.StatusSeeOther)
+	if _, err := os.Stat(storedDir); !os.IsNotExist(err) {
+		t.Fatal("stored certificate not removed on renew")
+	}
+	if !strings.Contains(fc.loaded, caddy.ManagedMarker) {
+		t.Fatalf("normal config not loaded after renew:\n%s", fc.loaded)
+	}
+
+	// After switching the host back to automatic, the certificate can be deleted.
+	c.post("/hosts/proxy/2", url.Values{"domains": {"wiki.corp.lan"}, "scheme": {"auto"}, "upstream_scheme": {"http"}, "destination": {"10.0.0.2:80"}, "enabled": {"on"}, "certificate_id": {"0"}}, http.StatusNoContent)
+	c.post("/certificates/1/delete", url.Values{}, http.StatusSeeOther)
+	if certs, _ := store.ListCertificates(); len(certs) != 0 {
+		t.Fatal("unused certificate not deleted")
+	}
+	if _, err := os.Stat(filepath.FromSlash(crt)); !os.IsNotExist(err) {
+		t.Fatal("certificate file not removed")
+	}
+}
+
+func TestRemaining(t *testing.T) {
+	for _, tc := range []struct {
+		d   time.Duration
+		key string
+		n   int
+	}{
+		{30 * time.Minute, "certs.left.lt_hour", 0},
+		{90 * time.Minute, "certs.left.hour", 1},
+		{10 * time.Hour, "certs.left.hours", 10},
+		{50 * time.Hour, "certs.left.days", 2},
+		{-5 * time.Minute, "certs.ago.lt_hour", 0},
+		{-30 * time.Hour, "certs.ago.hours", 30},
+		{-100 * 24 * time.Hour, "certs.ago.days", 100},
+	} {
+		if key, n := remaining(tc.d); key != tc.key || n != tc.n {
+			t.Errorf("remaining(%v) = %s %d, want %s %d", tc.d, key, n, tc.key, tc.n)
+		}
+	}
+}

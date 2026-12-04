@@ -104,6 +104,9 @@
             <li class="nav-item {{if eq .Active "file"}}active{{end}}">
               <a class="nav-link" href="/hosts/file"><span class="nav-link-icon"><i class="ti ti-folder icon"></i></span><span class="nav-link-title">{{t "nav.file_hosts"}}</span></a>
             </li>
+            <li class="nav-item {{if eq .Active "certificates"}}active{{end}}">
+              <a class="nav-link" href="/certificates"><span class="nav-link-icon"><i class="ti ti-certificate icon"></i></span><span class="nav-link-title">{{t "nav.certificates"}}</span></a>
+            </li>
             <li class="nav-item dropdown {{if .OptionsActive}}active{{end}}">
               <a class="nav-link dropdown-toggle" href="#navbar-options" data-bs-toggle="dropdown" data-bs-auto-close="outside" role="button" aria-expanded="false">
                 <span class="nav-link-icon"><i class="ti ti-adjustments icon"></i></span><span class="nav-link-title">{{t "nav.options"}}</span>
@@ -268,6 +271,18 @@
   {{end}}
 </div>
 {{end}}
+{{end}}
+
+{{define "host-cert-field"}}
+{{$cur := .Links.CertificateID}}
+<div class="mb-3">
+  <label class="form-label" for="certificate_id">{{t "certs.host_field"}}</label>
+  <select class="form-select" id="certificate_id" name="certificate_id"{{if and (not .Settings.FileMode) (eq $cur 0)}} disabled{{end}}>
+    <option value="0">{{t "certs.host_auto"}}</option>
+    {{range .Certificates}}<option value="{{.ID}}" {{if eq .ID $cur}}selected{{end}}>{{.Name}} ({{.Domains}})</option>{{end}}
+  </select>
+  <small class="form-hint">{{if .Settings.FileMode}}{{t "certs.host_hint"}}{{else}}{{t "certs.host_memory_hint"}}{{end}}</small>
+</div>
 {{end}}
 
 {{define "set-badge"}}{{if .IsDot}}<span class="{{.BadgeClass}}"{{with .BadgeText}} title="{{.}}"{{end}}></span>{{else}}<span class="{{.BadgeClass}}">{{.BadgeText}}</span>{{end}}{{end}}

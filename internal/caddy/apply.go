@@ -37,13 +37,24 @@ func (e *RejectedError) Localize(lang string) string {
 
 // Applier keeps Caddy in sync with the database.
 type Applier struct {
-	store *models.Store
-	mu    sync.Mutex
+	store   *models.Store
+	mu      sync.Mutex
+	dataDir string
 }
 
 func NewApplier(store *models.Store) *Applier {
-	return &Applier{store: store}
+	return &Applier{store: store, dataDir: DefaultDataDir()}
 }
+
+// SetDataDir sets the Caddy data dir (with the certificate storage) as CPM sees it.
+func (a *Applier) SetDataDir(dir string) {
+	if dir != "" {
+		a.dataDir = dir
+	}
+}
+
+// DataDir is the Caddy data dir as CPM sees it.
+func (a *Applier) DataDir() string { return a.dataDir }
 
 // Preview renders the Caddyfile for the current database state.
 func (a *Applier) Preview() (string, error) {
@@ -60,10 +71,11 @@ type config struct {
 	settings models.Settings
 	flat     string
 	files    []File
+	certs    []models.Certificate
 }
 
 func build(in Input) (config, error) {
-	c := config{settings: in.Settings}
+	c := config{settings: in.Settings, certs: in.Certificates}
 	var err error
 	if c.flat, err = Generate(in); err != nil {
 		return c, err
@@ -140,6 +152,47 @@ func (a *Applier) Apply(userID int64, note string) error {
 	return a.apply(userID, note, false)
 }
 
+// Reissue makes Caddy obtain new certificates for names. Caddy keeps its
+// certificates in a cache that survives config reloads, so deleting the files
+// alone does nothing until a restart. The sites of these names are therefore
+// first loaded as plain HTTP, which drops their certificates from the cache;
+// then remove deletes them from the storage and the normal config is loaded
+// again, so Caddy finds no certificate and requests a new one.
+func (a *Applier) Reissue(userID int64, note string, names []string, remove func() error) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	in, err := LoadInput(a.store)
+	if err != nil {
+		return err
+	}
+	cfg, err := build(in)
+	if err != nil {
+		return err
+	}
+	in.ReissueNames = map[string]bool{}
+	for _, n := range names {
+		in.ReissueNames[strings.ToLower(n)] = true
+	}
+	tmp, err := Generate(in)
+	if err != nil {
+		return err
+	}
+	client := NewClient(in.Settings.CaddyAdminURL)
+	if err := client.Load(tmp); err != nil {
+		var apiErr *APIError
+		if errors.As(err, &apiErr) {
+			return explain(apiErr, in.Plugins, tmp)
+		}
+		return err
+	}
+	removeErr := remove()
+	if err := a.load(client, cfg, userID, note, true); err != nil {
+		return err
+	}
+	return removeErr
+}
+
 // apply pushes the current database state to Caddy; with skipUnchanged no
 // history entry is added when the config equals the latest one.
 func (a *Applier) apply(userID int64, note string, skipUnchanged bool) error {
@@ -181,7 +234,11 @@ func (a *Applier) Rollback(userID, historyID int64) error {
 	if err != nil {
 		return err
 	}
-	cfg := config{settings: settings, flat: entry.Caddyfile}
+	certs, err := a.store.ListCertificates()
+	if err != nil {
+		return err
+	}
+	cfg := config{settings: settings, flat: entry.Caddyfile, certs: certs}
 	if settings.FileMode() {
 		cfg.files = entry.Files
 		if len(cfg.files) == 0 {
@@ -200,13 +257,21 @@ func (a *Applier) load(client *Client, cfg config, userID int64, note string, sk
 		return err
 	}
 	text := cfg.flat
+	load := client.Load
 	if cfg.files != nil {
+		certsChanged, err := WriteCertFiles(cfg.settings.ConfigDir, cfg.certs)
+		if err != nil {
+			return fail(err)
+		}
+		if certsChanged {
+			load = client.Reload
+		}
 		if err := WriteFiles(cfg.settings.ConfigDir, cfg.files); err != nil {
 			return fail(err)
 		}
 		text = mainFile(cfg.files)
 	}
-	if err := client.Load(text); err != nil {
+	if err := load(text); err != nil {
 		var apiErr *APIError
 		if cfg.files != nil && errors.As(err, &apiErr) {
 			err = i18n.Errorf("caddy.load_files_failed", apiErr, cfg.settings.ConfigDir, cfg.settings.CaddyDir())
