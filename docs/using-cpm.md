@@ -33,9 +33,20 @@ Turn on **Keep path and query** to send `old.com/page?x=1` to `new.com/page?x=1`
 Serve a static website or a download folder.
 
 - Each host serves one **Folder** below the **File server root** (default `/file_server`). An empty folder means the first domain is used, for example `/file_server/files.example.com`.
-- **Directory listing (browse)** shows a file list for folders without `index.html`.
+- A folder that contains an `index.html` is always shown as a web page. **Directory listing (browse)** only affects folders without `index.html`: when it is on they show a file list, when it is off they return 404 Not Found.
 - Click **Files** to manage files in the browser: upload (up to 2 GB, optionally extract `.zip` files), download (folders as zip), create folders and delete.
 - Deleting a file server host keeps the files.
+
+## Changing many hosts at once
+
+On the **Proxy Hosts**, **Redirect Hosts** and **File Servers** pages, use the checkboxes in front of the rows to select hosts. The checkbox in the header selects all rows that match the current filter, and Shift-click selects a range. A bar with the actions appears above the table:
+
+- **Enable** / **Disable** switches all selected hosts on or off.
+- **Headers / Snippets / Plugins** opens a dialog. Choose **Apply** or **Remove**, then check the header sets, snippets and plugins to change. Items you don't check stay as they are on every host. Removing an item that applies to all hosts excludes it for the selected hosts, and applying it again removes that exclusion.
+
+Each action is checked by Caddy and applied as one change, with one entry in the [Audit Logs](#audit-logs-history-and-rollback).
+
+Don't need it? Click the crossed-out checkbox icon in the filter bar to hide the checkboxes, and click it again to show them. Your browser remembers this per list.
 
 ## Certificates
 
@@ -50,7 +61,7 @@ The status is **Active**, **Expiring soon** (the last third of the lifetime, at 
 
 Automatic certificates that no host uses are left out of the list. Click **Not in use** to see them. They are leftovers, for example of a removed host, or of the 404 catch-all of older CPM versions (see [Error Pages](#error-pages)).
 
-An automatic certificate counts as in use only when an **enabled HTTPS host without an uploaded certificate** has its domain. So the certificate of a host that is disabled, set to `http` only, or switched to an uploaded certificate also shows up under **Not in use**. The same goes for a certificate that was replaced: when another certificate for the same domain expires later, Caddy serves that one. A typical case is the **Caddy Local CA** certificates left over from Dry-run mode, once Let's Encrypt has issued the real ones. Hosts themselves are never deleted, only certificate files in Caddy's storage.
+An automatic certificate counts as in use only when an **enabled HTTPS host without an uploaded certificate** has its domain, or when it is the **Catch-all domain** of the default site (see [Error Pages](#error-pages)). An expired certificate that nothing uses also shows as **Not in use**, not as **Expired**: **Expired** is kept for certificates a host still relies on. So the certificate of a host that is disabled, set to `http` only, or switched to an uploaded certificate also shows up under **Not in use**. The same goes for a certificate that was replaced: when another certificate for the same domain expires later, Caddy serves that one. A typical case is the **Caddy Local CA** certificates left over from Dry-run mode, once Let's Encrypt has issued the real ones. Hosts themselves are never deleted, only certificate files in Caddy's storage.
 
 | Cleanup | What it removes |
 |---|---|
@@ -69,6 +80,8 @@ Good to know:
 | **Delete** | Removes an automatic certificate from Caddy's storage. If a host still uses it, Caddy requests a new one right away. You can only delete a custom certificate once no host uses it |
 | **Upload certificate** | Adds a custom certificate: the certificate, the intermediate CA (optional) and the private key, all in PEM format. You can paste them or choose a file. A full chain in the certificate field works too |
 | **Edit / replace** | Uploads a newer version of a custom certificate. Leave the private key empty to keep the current key |
+
+To **Renew** or **Delete** several certificates at once, select them with the checkboxes and use the bar above the table. Certificates the action doesn't apply to are skipped, for example uploaded certificates when renewing, or uploaded certificates that a host still uses when deleting. All automatic certificates that are in use are renewed together.
 
 To use a custom certificate, open the host and choose it under **SSL certificate**. The certificate must be valid for all domains of the host; wildcards like `*.example.com` count. Caddy then serves that certificate and does not request one for the host. CPM writes the files to `cpm-certs/` next to the Caddyfile, so custom certificates need **File + load** storage.
 

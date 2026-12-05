@@ -4,11 +4,12 @@
 
 {{define "content"}}
 <div class="card" data-host-filter>
-  {{if .D.RedirectHosts}}{{template "host-filter"}}{{end}}
+  {{if .D.RedirectHosts}}{{template "host-filter"}}{{template "host-bulk-bar" $}}{{end}}
   <div class="table-responsive">
     <table class="table table-vcenter card-table">
       <thead>
         <tr>
+          {{template "bulk-check-all"}}
           <th class="col-source" data-sort>{{t "hosts.source"}}</th>
           <th class="col-dest" data-sort>{{t "hosts.destination"}}</th>
           <th data-sort="num">{{t "redirect.code"}}</th>
@@ -20,6 +21,7 @@
       <tbody>
       {{range .D.RedirectHosts}}
         <tr data-filter-row>
+          <td class="bulk-col"><input class="form-check-input m-0 align-middle" type="checkbox" form="bulk-form" name="ids" value="{{.ID}}" data-bulk-item aria-label="{{t "bulk.select"}}"></td>
           <td class="domain-list" data-filter-text data-sort-value="{{.Domains}}">
             {{$proto := "https"}}{{if eq .Scheme "http"}}{{$proto = "http"}}{{end}}
             {{$domains := split .Domains}}
@@ -67,12 +69,12 @@
           </td>
         </tr>
       {{else}}
-        <tr><td colspan="6" class="text-center text-secondary py-5">
+        <tr><td colspan="7" class="text-center text-secondary py-5">
           {{t "redirect.empty"}}<br>
           <a href="#" class="btn btn-primary mt-3" data-modal-url="/hosts/redirect/new/form"><i class="ti ti-plus icon"></i><span class="ms-1">{{t "redirect.add"}}</span></a>
         </td></tr>
       {{end}}
-        <tr data-filter-empty hidden><td colspan="6" class="text-center text-secondary py-5">{{t "redirect.none_found"}}</td></tr>
+        <tr data-filter-empty hidden><td colspan="7" class="text-center text-secondary py-5">{{t "redirect.none_found"}}</td></tr>
       </tbody>
     </table>
   </div>

@@ -512,6 +512,38 @@ code {
 .host-search { width: 18rem; max-width: 100%; }
 .host-filter-select { width: 11rem; }
 
+.bulk-col { width: 1%; padding-right: 0 !important; }
+.bulk-bar {
+  display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
+  padding: .5rem 1rem; border-bottom: 1px solid var(--npm-line);
+  background: var(--tblr-primary-lt);
+}
+.bulk-bar[hidden], .bulk-off .bulk-col,
+.bulk-icon-show, .bulk-off .bulk-icon-hide { display: none; }
+.bulk-off .bulk-icon-show { display: inline-block; }
+.bulk-count { font-weight: 600; margin-right: .5rem; }
+.bulk-toggle {
+  margin-left: -.5rem;
+  --tblr-btn-color: var(--tblr-gray-400);
+  --tblr-btn-hover-color: var(--tblr-secondary);
+  --tblr-btn-hover-bg: var(--tblr-bg-surface-secondary);
+  --tblr-btn-hover-border-color: transparent;
+  --tblr-btn-active-color: var(--tblr-secondary);
+  --tblr-btn-active-bg: var(--tblr-bg-surface-secondary);
+  --tblr-btn-active-border-color: transparent;
+}
+.bulk-links {
+  --tblr-btn-color: var(--tblr-blue); --tblr-btn-border-color: var(--tblr-blue);
+  --tblr-btn-hover-color: #fff; --tblr-btn-hover-bg: var(--tblr-blue); --tblr-btn-hover-border-color: var(--tblr-blue);
+  --tblr-btn-active-color: #fff; --tblr-btn-active-bg: var(--tblr-blue); --tblr-btn-active-border-color: var(--tblr-blue);
+}
+.bulk-disable {
+  --tblr-btn-color: var(--npm-red); --tblr-btn-border-color: var(--npm-red);
+  --tblr-btn-hover-bg: var(--npm-red); --tblr-btn-hover-border-color: var(--npm-red);
+  --tblr-btn-active-bg: var(--npm-red); --tblr-btn-active-border-color: var(--npm-red);
+}
+tr:has(> .bulk-col input:checked) > td { background: var(--tblr-primary-lt); }
+
 .plugin-accordion .accordion-item,
 .plugin-accordion .accordion-button,
 .plugin-accordion .accordion-button:not(.collapsed),
@@ -525,7 +557,7 @@ code {
 .plugin-accordion .accordion-button-toggle .icon { --tblr-icon-size: var(--tblr-accordion-btn-toggle-width); }
 .plugin-accordion .plugin-head {
   display: grid;
-  grid-template-columns: 1.5rem 11rem 3rem minmax(0, 1fr);
+  grid-template-columns: 1.5rem 11rem 3rem 5.5rem minmax(0, 1fr);
   align-items: center;
   gap: .5rem;
   width: 100%;

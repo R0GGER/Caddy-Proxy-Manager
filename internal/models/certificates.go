@@ -39,6 +39,24 @@ type HostRef struct {
 	Enabled bool
 }
 
+// Domain is the first domain of the host.
+func (h HostRef) Domain() string {
+	if d := SplitList(h.Domains); len(d) > 0 {
+		return d[0]
+	}
+	return ""
+}
+
+// URL is the HTTPS address of the host, or "" when its first domain is a
+// wildcard and so has no address of its own.
+func (h HostRef) URL() string {
+	d := h.Domain()
+	if d == "" || strings.HasPrefix(d, "*") {
+		return ""
+	}
+	return "https://" + d
+}
+
 const certCols = `id, name, cert_pem, chain_pem, key_pem, domains, issuer, not_before, not_after, created_at, updated_at`
 
 func scanCertificate(row interface{ Scan(...any) error }) (Certificate, error) {

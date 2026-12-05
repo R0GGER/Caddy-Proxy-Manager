@@ -64,6 +64,12 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	user("GET /hosts/health/stream", s.hostHealthStream)
 	user("POST /hosts/health/toggle", s.hostHealthToggle)
 
+	for _, kind := range []string{models.HostProxy, models.HostRedirect, models.HostFile} {
+		user("POST /hosts/"+kind+"/bulk", s.hostBulk(kind))
+		user("GET /hosts/"+kind+"/bulk/links", s.hostBulkLinksForm(kind))
+		user("POST /hosts/"+kind+"/bulk/links", s.hostBulkLinks(kind))
+	}
+
 	user("GET /hosts/proxy", s.proxyList)
 	user("GET /hosts/proxy/{id}/form", s.proxyForm)
 	user("POST /hosts/proxy/{id}", s.proxySave)
@@ -94,6 +100,7 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	user("POST /certificates/storage/renew", s.certificateRenew)
 	user("POST /certificates/storage/delete", s.certificateStorageDelete)
 	user("POST /certificates/storage/cleanup", s.certificateCleanup)
+	user("POST /certificates/bulk", s.certificateBulk)
 
 	for _, k := range []setKind{headerKind, snippetKind} {
 		user("GET "+k.Path, s.setList(k))

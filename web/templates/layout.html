@@ -287,6 +287,7 @@
 
 {{define "host-filter"}}
 <div class="card-header flex-wrap gap-2">
+  {{template "bulk-toggle"}}
   <div class="input-icon host-search">
     <span class="input-icon-addon"><i class="ti ti-search icon"></i></span>
     <input type="search" class="form-control" data-filter-q placeholder="{{t "filter.search_placeholder"}}" aria-label="{{t "filter.search"}}">
@@ -309,6 +310,30 @@
   <span class="ms-auto small text-secondary" data-filter-count></span>
   {{end}}
 </div>
+{{end}}
+
+{{define "bulk-toggle"}}
+<button type="button" class="btn btn-icon btn-ghost-secondary bulk-toggle" data-bulk-toggle aria-pressed="true" title="{{t "js.bulk.hide"}}" aria-label="{{t "js.bulk.hide"}}">
+  <svg class="icon bulk-icon-hide" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M4.12 4.12Q4.62 3.62 5.62 3.62L18.38 3.62Q20.38 3.62 20.38 5.62L20.38 18.38Q20.38 19.38 19.88 19.88M15.78 20.38L5.62 20.38Q3.62 20.38 3.62 18.38L3.62 8.22"/><path d="M2.05 2.05L21.95 21.95"/></g></svg>
+  <svg class="icon bulk-icon-show" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.62 5.62Q3.62 3.62 5.62 3.62L18.38 3.62Q20.38 3.62 20.38 5.62L20.38 18.38Q20.38 20.38 18.38 20.38L5.62 20.38Q3.62 20.38 3.62 18.38Z"/></svg>
+</button>
+{{end}}
+
+{{define "bulk-check-all"}}<th class="w-1 bulk-col"><input class="form-check-input m-0 align-middle" type="checkbox" data-bulk-all title="{{t "bulk.select_all"}}" aria-label="{{t "bulk.select_all"}}"></th>{{end}}
+
+{{define "bulk-bar-end"}}
+  <button type="button" class="btn btn-sm btn-link link-secondary ms-auto" data-bulk-clear>{{t "bulk.clear"}}</button>
+{{end}}
+
+{{define "host-bulk-bar"}}
+<form id="bulk-form" method="post" action="/hosts/{{.Active}}/bulk" class="bulk-bar" data-bulk-bar hidden>
+  <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+  <span class="bulk-count" data-bulk-count></span>
+  <button type="submit" name="action" value="enable" class="btn btn-sm btn-outline-success"><i class="ti ti-power icon"></i><span class="ms-1">{{t "common.enable"}}</span></button>
+  <button type="submit" name="action" value="disable" class="btn btn-sm btn-outline-danger bulk-disable"><i class="ti ti-power icon"></i><span class="ms-1">{{t "common.disable"}}</span></button>
+  <button type="button" class="btn btn-sm btn-outline-primary bulk-links" data-bulk-modal="/hosts/{{.Active}}/bulk/links"><i class="ti ti-tags icon"></i><span class="ms-1">{{t "bulk.links"}}</span></button>
+  {{template "bulk-bar-end"}}
+</form>
 {{end}}
 
 {{define "favicon-fields"}}

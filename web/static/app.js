@@ -646,6 +646,7 @@
           tags: Object.fromEntries(selects.map((s) => [s.dataset.filterTag, s.value])),
         }));
       } catch (_) { /* storage unavailable */ }
+      root.dispatchEvent(new CustomEvent('filter:apply'));
     }
 
     // data-filter-default on a select is its value until the user picks one.
@@ -675,6 +676,94 @@
     });
 
     apply();
+  }
+
+  // Row checkboxes ([data-bulk-item], form="bulk-form") select rows for the
+  // actions in [data-bulk-bar]. Rows hidden by the filter are never selected.
+  // A button with data-bulk-needs="attr" only applies to checkboxes with that
+  // attribute; data-bulk-confirm is the message key of its confirmation.
+  function initBulkSelect(root) {
+    const bar = root?.querySelector('[data-bulk-bar]');
+    if (!bar) return;
+    const all = root.querySelector('[data-bulk-all]');
+    const countEl = bar.querySelector('[data-bulk-count]');
+    const items = () => Array.from(root.querySelectorAll('[data-bulk-item]'));
+    const visible = (cb) => !cb.closest('tr')?.hidden;
+    const checked = () => items().filter((cb) => cb.checked);
+    const applies = (btn) => (cb) => !btn.dataset.bulkNeeds || cb.hasAttribute(btn.dataset.bulkNeeds);
+    let last = null;
+
+    function sync() {
+      items().forEach((cb) => { if (cb.checked && !visible(cb)) cb.checked = false; });
+      const sel = checked();
+      const shown = items().filter(visible);
+      bar.hidden = sel.length === 0;
+      countEl.textContent = t('js.bulk.selected', sel.length);
+      if (all) {
+        all.checked = shown.length > 0 && sel.length === shown.length;
+        all.indeterminate = sel.length > 0 && sel.length < shown.length;
+        all.disabled = shown.length === 0;
+      }
+      bar.querySelectorAll('[data-bulk-needs]').forEach((btn) => { btn.disabled = !sel.some(applies(btn)); });
+    }
+
+    all?.addEventListener('change', () => {
+      items().forEach((cb) => { cb.checked = all.checked && visible(cb); });
+      sync();
+    });
+    // Shift-click selects or clears all visible rows since the previous click.
+    root.addEventListener('click', (e) => {
+      const cb = e.target.closest('[data-bulk-item]');
+      if (!cb) return;
+      const shown = items().filter(visible);
+      if (e.shiftKey && last && shown.includes(last)) {
+        const [a, b] = [shown.indexOf(last), shown.indexOf(cb)].sort((x, y) => x - y);
+        shown.slice(a, b + 1).forEach((el) => { el.checked = cb.checked; });
+      }
+      last = cb;
+      sync();
+    });
+    root.addEventListener('filter:apply', sync);
+    bar.querySelector('[data-bulk-clear]')?.addEventListener('click', () => {
+      items().forEach((cb) => { cb.checked = false; });
+      sync();
+    });
+    bar.querySelectorAll('[data-bulk-confirm]').forEach((btn) => btn.addEventListener('click', (e) => {
+      if (!window.confirm(t(btn.dataset.bulkConfirm, checked().filter(applies(btn)).length))) e.preventDefault();
+    }));
+    bar.querySelectorAll('[data-bulk-modal]').forEach((btn) => btn.addEventListener('click', () => {
+      const params = new URLSearchParams();
+      checked().forEach((cb) => params.append('ids', cb.value));
+      loadModal(btn.dataset.bulkModal + '?' + params);
+    }));
+
+    // [data-bulk-toggle] hides the checkboxes; the choice is kept per list.
+    // Its icon shows what a click does.
+    const toggle = root.querySelector('[data-bulk-toggle]');
+    const storageKey = 'bulk-select:' + location.pathname;
+    let on = true;
+    const setEnabled = (value) => {
+      on = value;
+      root.classList.toggle('bulk-off', !on);
+      if (!on) items().forEach((cb) => { cb.checked = false; });
+      if (toggle) {
+        const label = t(on ? 'js.bulk.hide' : 'js.bulk.show');
+        toggle.title = label;
+        toggle.setAttribute('aria-label', label);
+        toggle.setAttribute('aria-pressed', String(on));
+      }
+      sync();
+    };
+    try {
+      on = localStorage.getItem(storageKey) !== 'off';
+    } catch (_) { /* storage unavailable */ }
+    toggle?.addEventListener('click', () => {
+      try {
+        localStorage.setItem(storageKey, on ? 'off' : 'on');
+      } catch (_) { /* storage unavailable */ }
+      setEnabled(!on);
+    });
+    setEnabled(on);
   }
 
   // th[data-sort] makes a table column sortable; clicks cycle ascending,
@@ -1126,6 +1215,7 @@
   document.querySelectorAll('table:has(th[data-sort])').forEach(initSortable);
   initLogs(document.querySelector('[data-logs]'));
   initHostFilter(document.querySelector('[data-host-filter]'));
+  initBulkSelect(document.querySelector('[data-host-filter]'));
   initCertStats();
   initHealth();
   initDocsToc(document.querySelector('[data-docs-toc]'));

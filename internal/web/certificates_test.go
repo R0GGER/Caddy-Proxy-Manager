@@ -212,3 +212,28 @@ func TestStoredUsageReplaced(t *testing.T) {
 		t.Error("certificate without host in use")
 	}
 }
+
+func TestManagedHostsDefaultSite(t *testing.T) {
+	sqlDB, err := db.Open(filepath.Join(t.TempDir(), "cpm.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	store := models.NewStore(sqlDB)
+	if err := store.SaveDefaultSite(models.DefaultSite{Mode: models.DefaultSite404, HTTPS: true, Domain: "404.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	dataDir := t.TempDir()
+	dir := filepath.Join(dataDir, "certificates", "local", "404.example.com")
+	os.MkdirAll(dir, 0o755)
+	pemText, _ := selfSigned(t, "404.example.com")
+	os.WriteFile(filepath.Join(dir, "404.example.com.crt"), []byte(pemText), 0o644)
+
+	hosts, err := managedHosts(store)
+	if err != nil || len(hosts) != 1 || hosts[0].Type != hostDefaultSite {
+		t.Fatalf("default site not managed: %+v %v", hosts, err)
+	}
+	if n, err := cleanupLeftovers(store, dataDir, false, time.Now()); n != 0 || err != nil {
+		t.Fatalf("certificate of the default site cleaned up: %d %v", n, err)
+	}
+}

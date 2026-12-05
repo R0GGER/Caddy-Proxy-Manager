@@ -81,7 +81,8 @@
         <span class="plugin-head">
           <span class="plugin-icon"><i class="ti ti-plug icon"></i></span>
           <span class="plugin-name">{{.Def.Name}}</span>
-          <span><span class="badge {{if .Enabled}}bg-green-lt{{else}}bg-secondary-lt{{end}}">{{if .Enabled}}{{t "plugins.on"}}{{else}}{{t "plugins.off"}}{{end}}</span>{{if and .Def.PerHost .ApplyAll}} <span class="tag tag-snippet">{{t "sets.all_hosts"}}</span>{{end}}</span>
+          <span><span class="badge {{if .Enabled}}bg-green-lt{{else}}bg-secondary-lt{{end}}">{{if .Enabled}}{{t "plugins.on"}}{{else}}{{t "plugins.off"}}{{end}}</span></span>
+          <span>{{if and .Def.PerHost .ApplyAll}}<span class="tag tag-snippet">{{t "sets.all_hosts"}}</span>{{end}}</span>
           <span class="plugin-desc d-none d-md-block">{{tk "plugin." $plugin ".description"}}</span>
         </span>
       </button>

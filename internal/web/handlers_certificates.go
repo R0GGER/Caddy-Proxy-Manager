@@ -141,8 +141,19 @@ func managedHosts(store *models.Store) ([]models.HostRef, error) {
 	for _, h := range files {
 		add(models.HostFile, h.ID, h.Domains, h.Scheme, h.Enabled, h.HostLinks)
 	}
+	st, err := store.GetSettings()
+	if err != nil {
+		return nil, err
+	}
+	if domain := st.DefaultSite.HTTPSDomain(); domain != "" {
+		out = append(out, models.HostRef{Type: hostDefaultSite, Domains: domain, Enabled: true})
+	}
 	return out, nil
 }
+
+// hostDefaultSite is the HostRef type of the catch-all domain of the default
+// site, whose certificate Caddy also obtains.
+const hostDefaultSite = "default"
 
 // storedUsage returns per stored certificate the hosts that use it. A
 // certificate is replaced, and so not in use, when each of its domains has
@@ -470,6 +481,169 @@ func (s *Server) certificateCleanup(w http.ResponseWriter, r *http.Request) {
 	}
 	setFlash(w, "success", s.T(r, "flash.cert_cleanup", removed))
 	http.Redirect(w, r, "/certificates", http.StatusSeeOther)
+}
+
+// certSelection is what the Certificates page selected for a bulk action:
+// "c:<id>" values for custom certificates and "s:<issuer>|<name>" values for
+// certificates in Caddy's storage.
+type certSelection struct {
+	CustomIDs []int64
+	Stored    [][2]string
+}
+
+func parseCertSelection(values []string) certSelection {
+	var sel certSelection
+	for _, v := range values {
+		switch {
+		case strings.HasPrefix(v, "c:"):
+			if id, err := strconv.ParseInt(v[2:], 10, 64); err == nil && id > 0 && !slices.Contains(sel.CustomIDs, id) {
+				sel.CustomIDs = append(sel.CustomIDs, id)
+			}
+		case strings.HasPrefix(v, "s:"):
+			if issuer, name, ok := strings.Cut(v[2:], "|"); ok && !slices.Contains(sel.Stored, [2]string{issuer, name}) {
+				sel.Stored = append(sel.Stored, [2]string{issuer, name})
+			}
+		}
+	}
+	return sel
+}
+
+// selectedStored splits the selected certificates in Caddy's storage into
+// those a host uses and the others; missing ones are left out.
+func (s *Server) selectedStored(sel certSelection) (inUse, unused []caddy.StoredCert, err error) {
+	if len(sel.Stored) == 0 {
+		return nil, nil, nil
+	}
+	stored, err := caddy.ScanStorage(s.applier.DataDir())
+	if errors.Is(err, caddy.ErrNoStorage) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	hosts, err := s.managedHosts()
+	if err != nil {
+		return nil, nil, err
+	}
+	for i, u := range storedUsage(stored, hosts) {
+		c := stored[i]
+		if !slices.Contains(sel.Stored, [2]string{c.IssuerKey, c.Name}) {
+			continue
+		}
+		if len(u) > 0 {
+			inUse = append(inUse, c)
+		} else {
+			unused = append(unused, c)
+		}
+	}
+	return inUse, unused, nil
+}
+
+// reissueStored deletes certificates that hosts use from Caddy's storage
+// with a single reissue, so Caddy requests new ones for all of them.
+func (s *Server) reissueStored(r *http.Request, noteKey string, certs []caddy.StoredCert) error {
+	var names []string
+	for _, c := range certs {
+		names = append(names, c.Domains...)
+	}
+	return s.applier.Reissue(currentUserID(r), s.T(r, noteKey, strings.Join(names, ", ")), names, func() error {
+		var errs []error
+		for _, c := range certs {
+			errs = append(errs, caddy.DeleteStored(s.applier.DataDir(), c.IssuerKey, c.Name))
+		}
+		return errors.Join(errs...)
+	})
+}
+
+// certificateBulk renews or deletes the selected certificates. Those the
+// action doesn't apply to are skipped: only certificates in Caddy's storage
+// that hosts use can be renewed, and custom certificates in use can't be
+// deleted.
+func (s *Server) certificateBulk(w http.ResponseWriter, r *http.Request) {
+	action := r.PostFormValue("action")
+	back := localPath(r.PostFormValue("back"), "/certificates")
+	if action != "renew" && action != "delete" {
+		http.Error(w, "unknown action", http.StatusBadRequest)
+		return
+	}
+	sel := parseCertSelection(r.PostForm["certs"])
+	selected := len(sel.CustomIDs) + len(sel.Stored)
+	if selected == 0 {
+		setFlash(w, "warning", s.T(r, "bulk.err.none_certs"))
+		http.Redirect(w, r, back, http.StatusSeeOther)
+		return
+	}
+	inUse, unused, err := s.selectedStored(sel)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	done := 0
+	var warning error
+	if action == "renew" {
+		if len(inUse) > 0 {
+			if err = s.reissueStored(r, "note.cert_renewed", inUse); err == nil {
+				done = len(inUse)
+			}
+		}
+	} else {
+		usage, uerr := s.store.CertificateUsage()
+		if uerr != nil {
+			s.serverError(w, r, uerr)
+			return
+		}
+		var custom []models.Certificate
+		for _, id := range sel.CustomIDs {
+			if c, gerr := s.store.GetCertificate(id); gerr == nil && len(usage[id]) == 0 {
+				custom = append(custom, c)
+			}
+		}
+		if len(custom) > 0 {
+			var names []string
+			for _, c := range custom {
+				names = append(names, c.Name)
+			}
+			warning, err = s.applier.Mutate(currentUserID(r), s.T(r, "note.cert_deleted", strings.Join(names, ", ")), func(tx *models.Store) error {
+				for _, c := range custom {
+					if err := tx.DeleteCertificate(c.ID); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+			if err == nil {
+				done += len(custom)
+			}
+		}
+		for _, c := range unused {
+			if err != nil {
+				break
+			}
+			if err = caddy.DeleteStored(s.applier.DataDir(), c.IssuerKey, c.Name); err == nil {
+				done++
+			}
+		}
+		if err == nil && len(inUse) > 0 {
+			if err = s.reissueStored(r, "note.cert_deleted", inUse); err == nil {
+				done += len(inUse)
+			}
+		}
+	}
+	msg := s.T(r, map[string]string{"renew": "flash.certs_bulk_renewed", "delete": "flash.certs_bulk_deleted"}[action], done)
+	if skipped := selected - done; skipped > 0 && err == nil {
+		msg += " " + s.T(r, "certs.bulk_skipped", skipped)
+	}
+	switch {
+	case err != nil:
+		setFlash(w, "danger", s.errText(r, err))
+	case warning != nil:
+		setFlash(w, "warning", s.errText(r, warning))
+	case done == 0:
+		setFlash(w, "warning", msg)
+	default:
+		setFlash(w, "success", msg)
+	}
+	http.Redirect(w, r, back, http.StatusSeeOther)
 }
 
 // cleanupLeftovers deletes the certificates in Caddy's storage that no host

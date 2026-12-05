@@ -2,7 +2,7 @@
 <a href="#" class="btn btn-primary" data-modal-url="/certificates/new/form"><i class="ti ti-upload icon"></i><span class="ms-1">{{t "certs.upload"}}</span></a>
 {{end}}
 
-{{define "cert-host-icon"}}{{if eq . "redirect"}}ti-arrows-right{{else if eq . "file"}}ti-folder{{else}}ti-server{{end}}{{end}}
+{{define "cert-host-icon"}}{{if eq . "redirect"}}ti-arrows-right{{else if eq . "file"}}ti-folder{{else if eq . "default"}}ti-error-404{{else}}ti-server{{end}}{{end}}
 
 {{define "content"}}
 {{with .D}}
@@ -45,6 +45,7 @@
 <div class="card" data-host-filter>
   {{if .D.Rows}}
   <div class="card-header flex-wrap gap-2">
+    {{template "bulk-toggle"}}
     <div class="input-icon host-search">
       <span class="input-icon-addon"><i class="ti ti-search icon"></i></span>
       <input type="search" class="form-control" data-filter-q placeholder="{{t "certs.search_placeholder"}}" aria-label="{{t "filter.search"}}">
@@ -54,11 +55,20 @@
     <button type="button" class="btn btn-link link-secondary px-1" data-filter-reset hidden>{{t "filter.reset"}}</button>
     <span class="ms-auto small text-secondary" data-filter-count data-total-key="js.filter.total_certs"></span>
   </div>
+  <form id="bulk-form" method="post" action="/certificates/bulk" class="bulk-bar" data-bulk-bar hidden>
+    <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+    <input type="hidden" name="back" value="{{$.Path}}">
+    <span class="bulk-count" data-bulk-count></span>
+    <button type="submit" name="action" value="renew" class="btn btn-sm btn-outline-primary" data-bulk-needs="data-bulk-renew" data-bulk-confirm="js.bulk.confirm_renew_certs"><i class="ti ti-refresh icon"></i><span class="ms-1">{{t "certs.renew"}}</span></button>
+    <button type="submit" name="action" value="delete" class="btn btn-sm btn-outline-danger" data-bulk-needs="data-bulk-delete" data-bulk-confirm="js.bulk.confirm_delete_certs"><i class="ti ti-trash icon"></i><span class="ms-1">{{t "common.delete"}}</span></button>
+    {{template "bulk-bar-end"}}
+  </form>
   {{end}}
   <div class="table-responsive">
     <table class="table table-vcenter card-table cert-table">
       <thead>
         <tr>
+          {{template "bulk-check-all"}}
           <th data-sort>{{t "certs.col_domains"}}</th>
           <th data-sort="num">{{t "certs.col_expires"}}</th>
           <th>{{t "certs.col_hosts"}}</th>
@@ -69,6 +79,7 @@
       <tbody>
       {{range .D.Rows}}
         <tr data-filter-row>
+          <td class="bulk-col"><input class="form-check-input m-0 align-middle" type="checkbox" form="bulk-form" name="certs" value="{{if .Custom}}c:{{.ID}}{{else}}s:{{.IssuerKey}}|{{.Name}}{{end}}" data-bulk-item{{if and (not .Custom) .InUse}} data-bulk-renew{{end}}{{if not (and .Custom .InUse)}} data-bulk-delete{{end}} aria-label="{{t "bulk.select"}}"></td>
           <td data-filter-text data-sort-value="{{.Title}}">
             <div class="d-flex align-items-center gap-2">
               <span class="cert-source" title="{{tk "certs.source." .Source}}"><i class="ti {{if .Custom}}ti-upload{{else}}ti-bolt{{end}} icon"></i></span>
@@ -87,7 +98,7 @@
           <td data-filter-text>
             {{if .Hosts}}
             <div class="cert-hosts">
-              {{range .Hosts}}<a class="cert-host" href="/hosts/{{.Type}}" title="{{tk "certs.host_type." .Type}}: {{.Domains}}"><i class="ti {{template "cert-host-icon" .Type}} icon"></i><span>{{index (split .Domains) 0}}</span></a>{{end}}
+              {{range .Hosts}}<a class="cert-host" {{if .URL}}href="{{.URL}}" target="_blank" rel="noopener noreferrer"{{else if eq .Type "default"}}href="/error-pages"{{else}}href="/hosts/{{.Type}}"{{end}} title="{{tk "certs.host_type." .Type}}: {{.Domains}}"><i class="ti {{template "cert-host-icon" .Type}} icon"></i><span>{{.Domain}}</span></a>{{end}}
             </div>
             {{else}}<span class="text-secondary">&ndash;</span>{{end}}
           </td>
@@ -131,12 +142,12 @@
           </td>
         </tr>
       {{else}}
-        <tr><td colspan="5" class="text-center text-secondary py-5">
+        <tr><td colspan="6" class="text-center text-secondary py-5">
           {{t "certs.empty"}}<br>
           <a href="#" class="btn btn-primary mt-3" data-modal-url="/certificates/new/form"><i class="ti ti-upload icon"></i><span class="ms-1">{{t "certs.upload"}}</span></a>
         </td></tr>
       {{end}}
-        <tr data-filter-empty hidden><td colspan="5" class="text-center text-secondary py-5">{{t "certs.none_found"}}</td></tr>
+        <tr data-filter-empty hidden><td colspan="6" class="text-center text-secondary py-5">{{t "certs.none_found"}}</td></tr>
       </tbody>
     </table>
   </div>
