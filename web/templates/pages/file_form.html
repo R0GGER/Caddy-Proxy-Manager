@@ -9,6 +9,7 @@
     {{template "form-error" .Error}}
     <ul class="nav nav-tabs mb-3" role="tablist">
       <li class="nav-item" role="presentation"><a href="#tab-file" class="nav-link active" data-bs-toggle="tab" role="tab">{{t "file.tab_file"}}</a></li>
+      <li class="nav-item" role="presentation"><a href="#tab-file-options" class="nav-link" data-bs-toggle="tab" role="tab">{{t "file.tab_options"}}</a></li>
       {{template "host-tabs-nav" .}}
     </ul>
     <div class="tab-content">
@@ -45,6 +46,76 @@
           <input class="form-check-input" type="checkbox" name="enabled" {{if .File.Enabled}}checked{{end}}>
           <span class="form-check-label">{{t "status.enabled"}}</span>
         </label>
+      </div>
+      <div class="tab-pane" id="tab-file-options" role="tabpanel">
+        {{with .File.FileHostOptions}}
+        <div class="mb-3">
+          <label class="form-label" for="hide">{{t "file.opt_hide"}}</label>
+          <textarea class="form-control font-monospace" id="hide" name="hide" rows="3" placeholder=".git&#10;*.env" spellcheck="false">{{.Hide}}</textarea>
+          <small class="form-hint">{{th "file.opt_hide_hint"}}</small>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="index_files">{{t "file.opt_index"}}</label>
+          <input type="text" class="form-control font-monospace" id="index_files" name="index_files" value="{{.IndexFiles}}" placeholder="index.html index.txt" spellcheck="false">
+          <small class="form-hint">{{th "file.opt_index_hint"}}</small>
+        </div>
+        <label class="form-check form-switch mb-3">
+          <input class="form-check-input" type="checkbox" name="disable_canonical_uris" {{if .DisableCanonicalURIs}}checked{{end}}>
+          <span class="form-check-label">{{t "file.opt_canonical"}}</span>
+          <span class="form-check-description">{{th "file.opt_canonical_hint"}}</span>
+        </label>
+
+        <h4 class="mt-4 mb-1">{{t "file.opt_browse_title"}}</h4>
+        <small class="form-hint mb-3">{{t "file.opt_browse_hint"}}</small>
+        <div data-show-when="browse=on" {{if not $.D.File.Browse}}hidden{{end}}>
+          <label class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" name="reveal_symlinks" {{if .RevealSymlinks}}checked{{end}}>
+            <span class="form-check-label">{{t "file.opt_symlinks"}}</span>
+            <span class="form-check-description">{{t "file.opt_symlinks_hint"}}</span>
+          </label>
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <label class="form-label" for="sort_by">{{t "file.opt_sort_by"}}</label>
+              <select class="form-select" id="sort_by" name="sort_by">
+                <option value="" {{if eq .SortBy ""}}selected{{end}}>{{t "file.opt_default"}}</option>
+                <option value="name" {{if eq .SortBy "name"}}selected{{end}}>{{t "file.opt_sort_name"}}</option>
+                <option value="namedirfirst" {{if eq .SortBy "namedirfirst"}}selected{{end}}>{{t "file.opt_sort_namedirfirst"}}</option>
+                <option value="size" {{if eq .SortBy "size"}}selected{{end}}>{{t "file.opt_sort_size"}}</option>
+                <option value="time" {{if eq .SortBy "time"}}selected{{end}}>{{t "file.opt_sort_time"}}</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="sort_order">{{t "file.opt_order"}}</label>
+              <select class="form-select" id="sort_order" name="sort_order">
+                <option value="" {{if eq .SortOrder ""}}selected{{end}}>{{t "file.opt_default"}}</option>
+                <option value="asc" {{if eq .SortOrder "asc"}}selected{{end}}>{{t "file.opt_order_asc"}}</option>
+                <option value="desc" {{if eq .SortOrder "desc"}}selected{{end}}>{{t "file.opt_order_desc"}}</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="layout">{{t "file.opt_layout"}}</label>
+            <select class="form-select" id="layout" name="layout">
+              <option value="" {{if eq .Layout ""}}selected{{end}}>{{t "file.opt_default"}}</option>
+              <option value="list" {{if eq .Layout "list"}}selected{{end}}>{{t "file.opt_layout_list"}}</option>
+              <option value="grid" {{if eq .Layout "grid"}}selected{{end}}>{{t "file.opt_layout_grid"}}</option>
+            </select>
+            <small class="form-hint">{{t "file.opt_layout_hint"}}</small>
+          </div>
+          <div class="row g-2">
+            <div class="col-md-6">
+              <label class="form-label" for="page_limit">{{t "file.opt_page_limit"}}</label>
+              <input type="number" class="form-control" id="page_limit" name="page_limit" min="0" max="1000000" value="{{if .PageLimit}}{{.PageLimit}}{{end}}" placeholder="{{t "file.opt_all"}}">
+              <small class="form-hint">{{t "file.opt_page_limit_hint"}}</small>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="file_limit">{{t "file.opt_file_limit"}}</label>
+              <input type="number" class="form-control" id="file_limit" name="file_limit" min="0" max="1000000" value="{{if .FileLimit}}{{.FileLimit}}{{end}}" placeholder="{{t "file.opt_all"}}">
+              <small class="form-hint">{{t "file.opt_file_limit_hint"}}</small>
+            </div>
+          </div>
+        </div>
+        {{end}}
       </div>
       {{template "host-tabs-panes" .}}
     </div>

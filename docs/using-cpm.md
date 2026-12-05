@@ -34,6 +34,12 @@ Serve a static website or a download folder.
 
 - Each host serves one **Folder** below the **File server root** (default `/file_server`). An empty folder means the first domain is used, for example `/file_server/files.example.com`.
 - A folder that contains an `index.html` is always shown as a web page. **Directory listing (browse)** only affects folders without `index.html`: when it is on they show a file list, when it is off they return 404 Not Found.
+- The **Options** tab sets the Caddy `file_server` options of the host. Empty fields keep the Caddy defaults.
+  - **Hide**: files and folders that are never served or listed, such as `.git` or `*.env`. A name without `/` matches in every folder.
+  - **Index files**: the files shown as the page of a folder, in order. Empty means `index.html index.txt`.
+  - **Disable canonical URIs**: stops the redirects that add a `/` to folder URLs and remove it from file URLs.
+  - **Directory listing** settings only apply when browse is on: **Reveal symlinks**, **Sort by** and **Order**, **Default layout** (list, or grid with image thumbnails), **Items per page**, and **Maximum entries per folder** (the rest of a larger folder is never listed).
+  - Default layout and items per page are only defaults: visitors can still switch the layout and page through the list. They apply to folder URLs without a query that end in `/`.
 - Click **Files** to manage files in the browser: upload (up to 2 GB, optionally extract `.zip` files), download (folders as zip), create folders and delete.
 - Deleting a file server host keeps the files.
 

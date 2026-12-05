@@ -1,0 +1,9 @@
+ALTER TABLE file_hosts ADD COLUMN hide                   TEXT    NOT NULL DEFAULT '';
+ALTER TABLE file_hosts ADD COLUMN index_files            TEXT    NOT NULL DEFAULT '';
+ALTER TABLE file_hosts ADD COLUMN reveal_symlinks        INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE file_hosts ADD COLUMN sort_by                TEXT    NOT NULL DEFAULT '';
+ALTER TABLE file_hosts ADD COLUMN sort_order             TEXT    NOT NULL DEFAULT '';
+ALTER TABLE file_hosts ADD COLUMN file_limit             INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE file_hosts ADD COLUMN disable_canonical_uris INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE file_hosts ADD COLUMN layout                 TEXT    NOT NULL DEFAULT '';
+ALTER TABLE file_hosts ADD COLUMN page_limit             INTEGER NOT NULL DEFAULT 0;

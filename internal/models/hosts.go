@@ -118,15 +118,50 @@ type FileHost struct {
 	Domains string
 	Scheme  string // auto, http, https
 	// Folder is the directory below the file server root that is served.
-	Folder    string
-	Browse    bool
-	Enabled   bool
+	Folder  string
+	Browse  bool
+	Enabled bool
+	FileHostOptions
 	CreatedAt int64
 	UpdatedAt int64
 	HostLinks
 }
 
+// FileHostOptions are the optional file_server settings of a file host; the
+// zero value leaves every Caddy default in place.
+type FileHostOptions struct {
+	Hide                 string // paths/globs, separated by whitespace or commas
+	IndexFiles           string // index file names, separated by whitespace or commas
+	DisableCanonicalURIs bool
+
+	// Directory listing (browse) only.
+	RevealSymlinks bool
+	SortBy         string // "", name, namedirfirst, size, time
+	SortOrder      string // "", asc, desc
+	FileLimit      int
+	Layout         string // "", list, grid
+	PageLimit      int
+}
+
 func (h FileHost) DomainList() []string { return SplitList(h.Domains) }
+
+// HideList and IndexList keep the case of the names: file names are case
+// sensitive, unlike domains.
+func (o FileHostOptions) HideList() []string  { return splitNames(o.Hide) }
+func (o FileHostOptions) IndexList() []string { return splitNames(o.IndexFiles) }
+
+func splitNames(s string) []string {
+	fields := strings.FieldsFunc(s, func(r rune) bool {
+		return r == ',' || r == ' ' || r == '\n' || r == '\r' || r == '\t' || r == ';'
+	})
+	out := make([]string, 0, len(fields))
+	for _, f := range fields {
+		if !slices.Contains(out, f) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
 
 // ---- proxy hosts ----
 
@@ -288,11 +323,14 @@ func (s *Store) DeleteRedirectHost(id int64) error {
 
 // ---- file hosts ----
 
-const fileCols = `id, domains, scheme, folder, browse, enabled, created_at, updated_at`
+const fileCols = `id, domains, scheme, folder, browse, enabled, hide, index_files, disable_canonical_uris,
+	reveal_symlinks, sort_by, sort_order, file_limit, layout, page_limit, created_at, updated_at`
 
 func scanFile(row interface{ Scan(...any) error }) (FileHost, error) {
 	var h FileHost
-	err := row.Scan(&h.ID, &h.Domains, &h.Scheme, &h.Folder, &h.Browse, &h.Enabled, &h.CreatedAt, &h.UpdatedAt)
+	o := &h.FileHostOptions
+	err := row.Scan(&h.ID, &h.Domains, &h.Scheme, &h.Folder, &h.Browse, &h.Enabled, &o.Hide, &o.IndexFiles, &o.DisableCanonicalURIs,
+		&o.RevealSymlinks, &o.SortBy, &o.SortOrder, &o.FileLimit, &o.Layout, &o.PageLimit, &h.CreatedAt, &h.UpdatedAt)
 	return h, err
 }
 
@@ -332,12 +370,16 @@ func (s *Store) GetFileHost(id int64) (FileHost, error) {
 }
 
 func (s *Store) SaveFileHost(h *FileHost) error {
+	o := h.FileHostOptions
 	h.UpdatedAt = now()
 	if h.ID == 0 {
 		h.CreatedAt = h.UpdatedAt
-		res, err := s.q.Exec(`INSERT INTO file_hosts (domains, scheme, folder, browse, enabled, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			h.Domains, h.Scheme, h.Folder, boolInt(h.Browse), boolInt(h.Enabled), h.CreatedAt, h.UpdatedAt)
+		res, err := s.q.Exec(`INSERT INTO file_hosts (domains, scheme, folder, browse, enabled, hide, index_files,
+			disable_canonical_uris, reveal_symlinks, sort_by, sort_order, file_limit, layout, page_limit, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			h.Domains, h.Scheme, h.Folder, boolInt(h.Browse), boolInt(h.Enabled), o.Hide, o.IndexFiles,
+			boolInt(o.DisableCanonicalURIs), boolInt(o.RevealSymlinks), o.SortBy, o.SortOrder, o.FileLimit, o.Layout, o.PageLimit,
+			h.CreatedAt, h.UpdatedAt)
 		if err != nil {
 			return err
 		}
@@ -345,8 +387,12 @@ func (s *Store) SaveFileHost(h *FileHost) error {
 			return err
 		}
 	} else {
-		if _, err := s.q.Exec(`UPDATE file_hosts SET domains = ?, scheme = ?, folder = ?, browse = ?, enabled = ?, updated_at = ? WHERE id = ?`,
-			h.Domains, h.Scheme, h.Folder, boolInt(h.Browse), boolInt(h.Enabled), h.UpdatedAt, h.ID); err != nil {
+		if _, err := s.q.Exec(`UPDATE file_hosts SET domains = ?, scheme = ?, folder = ?, browse = ?, enabled = ?,
+			hide = ?, index_files = ?, disable_canonical_uris = ?, reveal_symlinks = ?, sort_by = ?, sort_order = ?,
+			file_limit = ?, layout = ?, page_limit = ?, updated_at = ? WHERE id = ?`,
+			h.Domains, h.Scheme, h.Folder, boolInt(h.Browse), boolInt(h.Enabled),
+			o.Hide, o.IndexFiles, boolInt(o.DisableCanonicalURIs), boolInt(o.RevealSymlinks), o.SortBy, o.SortOrder,
+			o.FileLimit, o.Layout, o.PageLimit, h.UpdatedAt, h.ID); err != nil {
 			return err
 		}
 	}

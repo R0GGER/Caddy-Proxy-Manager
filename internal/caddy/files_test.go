@@ -26,6 +26,9 @@ func hostsInput() Input {
 	}
 	in.FileHosts = []models.FileHost{
 		{ID: 1, Domains: "files.example.com", Scheme: "auto", Folder: "files.example.com", Browse: true, Enabled: true},
+		{ID: 2, Domains: "gallery.example.com", Scheme: "auto", Folder: "gallery", Browse: true, Enabled: true,
+			FileHostOptions: models.FileHostOptions{Hide: ".git *.env", IndexFiles: "index.html", RevealSymlinks: true,
+				SortBy: "time", SortOrder: "desc", FileLimit: 5000, Layout: "grid", PageLimit: 100}},
 	}
 	in.Settings.DefaultSite = models.DefaultSite{Mode: "404", HTTPS: true, Domain: "404.example.com"}
 	return in
@@ -59,6 +62,7 @@ func TestGenerateFiles(t *testing.T) {
 		"cpm/sites/proxy-0012-wildcard.wild.example.com.caddy",
 		"cpm/sites/redirect-0001-old.example.com.caddy",
 		"cpm/sites/file-0001-files.example.com.caddy",
+		"cpm/sites/file-0002-gallery.example.com.caddy",
 		"cpm/sites/zz-default.caddy",
 	}
 	if strings.Join(paths, "\n") != strings.Join(want, "\n") {

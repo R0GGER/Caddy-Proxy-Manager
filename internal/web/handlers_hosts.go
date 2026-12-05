@@ -792,6 +792,7 @@ func parseFileForm(r *http.Request, h *models.FileHost) error {
 	h.Browse = r.PostFormValue("browse") == "on"
 	h.Enabled = r.PostFormValue("enabled") == "on"
 	h.HostLinks = parseLinks(r)
+	optErr := parseFileOptions(r, &h.FileHostOptions)
 
 	var err error
 	h.Domains, err = parseDomains(r.PostFormValue("domains"))
@@ -805,7 +806,47 @@ func parseFileForm(r *http.Request, h *models.FileHost) error {
 	if !validFolder(h.Folder) {
 		return i18n.Errorf("hosts.err.file_folder", strconv.Quote(h.Folder))
 	}
-	return nil
+	return optErr
+}
+
+// fileNameArgRe is one hide/index entry: a single Caddyfile token that cannot
+// open a block, start a comment or contain a placeholder.
+var fileNameArgRe = regexp.MustCompile("^[^\\s\"'`{}\\\\#]+$")
+
+const maxFileOptionLimit = 1000000
+
+func parseFileOptions(r *http.Request, o *models.FileHostOptions) error {
+	o.Hide = strings.Join(models.FileHostOptions{Hide: r.PostFormValue("hide")}.HideList(), "\n")
+	o.IndexFiles = strings.Join(models.FileHostOptions{IndexFiles: r.PostFormValue("index_files")}.IndexList(), " ")
+	o.DisableCanonicalURIs = r.PostFormValue("disable_canonical_uris") == "on"
+	o.RevealSymlinks = r.PostFormValue("reveal_symlinks") == "on"
+	o.SortBy = oneOf(r.PostFormValue("sort_by"), "", "name", "namedirfirst", "size", "time")
+	o.SortOrder = oneOf(r.PostFormValue("sort_order"), "", "asc", "desc")
+	o.Layout = oneOf(r.PostFormValue("layout"), "", "list", "grid")
+
+	for _, name := range append(o.HideList(), o.IndexList()...) {
+		if !fileNameArgRe.MatchString(name) {
+			return i18n.Errorf("hosts.err.file_option", strconv.Quote(name))
+		}
+	}
+	var err error
+	if o.FileLimit, err = parseFileLimit(r.PostFormValue("file_limit")); err != nil {
+		return err
+	}
+	o.PageLimit, err = parseFileLimit(r.PostFormValue("page_limit"))
+	return err
+}
+
+func parseFileLimit(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 || n > maxFileOptionLimit {
+		return 0, i18n.Errorf("hosts.err.file_limit", strconv.Quote(raw))
+	}
+	return n, nil
 }
 
 func (s *Server) fileSave(w http.ResponseWriter, r *http.Request) {

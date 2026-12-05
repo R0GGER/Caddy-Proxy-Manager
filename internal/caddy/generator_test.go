@@ -105,6 +105,49 @@ func TestGenerateFileHosts(t *testing.T) {
 	}
 }
 
+func TestFileServerOptions(t *testing.T) {
+	st := models.Settings{}
+	h := models.FileHost{Folder: "f", Browse: true, FileHostOptions: models.FileHostOptions{
+		Hide: ".git\n*.env", IndexFiles: "index.html home.html", DisableCanonicalURIs: true, RevealSymlinks: true,
+		SortBy: "time", SortOrder: "desc", FileLimit: 5000, Layout: "grid", PageLimit: 100,
+	}}
+	want := "root * /file_server/f\n" +
+		"@cpm_browse_defaults {\n\tpath */\n\texpression {query} == \"\"\n}\n" +
+		"rewrite @cpm_browse_defaults ?layout=grid&limit=100\n" +
+		"file_server {\n\thide .git *.env\n\tindex index.html home.html\n\tdisable_canonical_uris\n" +
+		"\tbrowse {\n\t\treveal_symlinks\n\t\tsort time desc\n\t\tfile_limit 5000\n\t}\n}"
+	if got := strings.Join(fileServer(st, h), "\n"); got != want {
+		t.Errorf("all options:\n%s\n--- want ---\n%s", got, want)
+	}
+
+	// Browse off: the listing options and defaults are left out.
+	h.Browse = false
+	want = "root * /file_server/f\n" +
+		"file_server {\n\thide .git *.env\n\tindex index.html home.html\n\tdisable_canonical_uris\n}"
+	if got := strings.Join(fileServer(st, h), "\n"); got != want {
+		t.Errorf("browse off:\n%s\n--- want ---\n%s", got, want)
+	}
+
+	// Only general options with browse on: a bare browse line in the block.
+	h = models.FileHost{Folder: "f", Browse: true, FileHostOptions: models.FileHostOptions{Hide: "secret"}}
+	if got := strings.Join(fileServer(st, h), "\n"); got != "root * /file_server/f\nfile_server {\n\thide secret\n\tbrowse\n}" {
+		t.Errorf("hide only:\n%s", got)
+	}
+
+	// A sort order without a field sorts by name.
+	h.FileHostOptions = models.FileHostOptions{SortOrder: "desc"}
+	if got := strings.Join(fileServer(st, h), "\n"); got != "root * /file_server/f\nfile_server {\n\tbrowse {\n\t\tsort name desc\n\t}\n}" {
+		t.Errorf("order only:\n%s", got)
+	}
+
+	// Only listing defaults: the directive itself stays a single line.
+	h.FileHostOptions = models.FileHostOptions{Layout: "list"}
+	got := fileServer(st, h)
+	if got[len(got)-1] != "file_server browse" || !strings.Contains(strings.Join(got, "\n"), "rewrite @cpm_browse_defaults ?layout=list") {
+		t.Errorf("layout only:\n%s", strings.Join(got, "\n"))
+	}
+}
+
 func TestGeneratePlugins(t *testing.T) {
 	in := baseInput()
 	in.Settings.CloudflareAPIToken = "cf-token"

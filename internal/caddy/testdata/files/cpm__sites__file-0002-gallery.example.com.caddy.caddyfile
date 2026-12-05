@@ -1,0 +1,18 @@
+gallery.example.com {
+	import logging
+	root * /file_server/gallery
+	@cpm_browse_defaults {
+		path */
+		expression {query} == ""
+	}
+	rewrite @cpm_browse_defaults ?layout=grid&limit=100
+	file_server {
+		hide .git *.env
+		index index.html
+		browse {
+			reveal_symlinks
+			sort time desc
+			file_limit 5000
+		}
+	}
+}

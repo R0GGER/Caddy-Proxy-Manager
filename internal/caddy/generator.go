@@ -517,11 +517,74 @@ func redirect(h models.RedirectHost) string {
 }
 
 func fileServer(s models.Settings, h models.FileHost) []string {
-	serve := "file_server"
+	out := []string{"root * " + quoteArg(s.FilePath(h.Folder))}
+	o := h.FileHostOptions
+
+	var browse []string
 	if h.Browse {
+		if o.RevealSymlinks {
+			browse = append(browse, "reveal_symlinks")
+		}
+		if o.SortBy != "" || o.SortOrder != "" {
+			by := o.SortBy
+			if by == "" {
+				by = "name"
+			}
+			browse = append(browse, strings.TrimSpace("sort "+by+" "+o.SortOrder))
+		}
+		if o.FileLimit > 0 {
+			browse = append(browse, "file_limit "+strconv.Itoa(o.FileLimit))
+		}
+
+		// The browse template reads layout and limit only from the query, so
+		// the defaults are added to directory requests that carry no query.
+		var query []string
+		if o.Layout != "" {
+			query = append(query, "layout="+o.Layout)
+		}
+		if o.PageLimit > 0 {
+			query = append(query, "limit="+strconv.Itoa(o.PageLimit))
+		}
+		if len(query) > 0 {
+			out = append(out,
+				"@cpm_browse_defaults {\n\tpath */\n\texpression {query} == \"\"\n}",
+				"rewrite @cpm_browse_defaults ?"+strings.Join(query, "&"))
+		}
+	}
+
+	var opts []string
+	if hide := o.HideList(); len(hide) > 0 {
+		opts = append(opts, "hide "+quoteArgs(hide))
+	}
+	if index := o.IndexList(); len(index) > 0 {
+		opts = append(opts, "index "+quoteArgs(index))
+	}
+	if o.DisableCanonicalURIs {
+		opts = append(opts, "disable_canonical_uris")
+	}
+	switch {
+	case len(browse) > 0:
+		opts = append(opts, "browse {\n"+indent(strings.Join(browse, "\n"))+"}")
+	case h.Browse && len(opts) > 0:
+		opts = append(opts, "browse")
+	}
+
+	serve := "file_server"
+	if h.Browse && len(opts) == 0 {
 		serve += " browse"
 	}
-	return []string{"root * " + quoteArg(s.FilePath(h.Folder)), serve}
+	if len(opts) > 0 {
+		serve += " {\n" + indent(strings.Join(opts, "\n")) + "}"
+	}
+	return append(out, serve)
+}
+
+func quoteArgs(args []string) string {
+	q := make([]string, len(args))
+	for i, a := range args {
+		q[i] = quoteArg(a)
+	}
+	return strings.Join(q, " ")
 }
 
 // writeBlock writes `header {` + indented entries + `}`; with an empty header
