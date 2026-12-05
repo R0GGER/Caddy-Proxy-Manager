@@ -59,14 +59,14 @@ The status is **Active**, **Expiring soon** (the last third of the lifetime, at 
 
 ### Unused certificates and cleanup
 
-Automatic certificates that no host uses are left out of the list. Click **Not in use** to see them. They are leftovers, for example of a removed host, or of the 404 catch-all of older CPM versions (see [Error Pages](#error-pages)).
+Valid automatic certificates that no host uses are left out of the list. Click **Not in use** to see them. They are leftovers, for example of a removed host, or of the 404 catch-all of older CPM versions (see [Error Pages](#error-pages)). Expired certificates are always listed under **Expired**, whether a host uses them or not; **Used by** shows which hosts still rely on one.
 
-An automatic certificate counts as in use only when an **enabled HTTPS host without an uploaded certificate** has its domain, or when it is the **Catch-all domain** of the default site (see [Error Pages](#error-pages)). An expired certificate that nothing uses also shows as **Not in use**, not as **Expired**: **Expired** is kept for certificates a host still relies on. So the certificate of a host that is disabled, set to `http` only, or switched to an uploaded certificate also shows up under **Not in use**. The same goes for a certificate that was replaced: when another certificate for the same domain expires later, Caddy serves that one. A typical case is the **Caddy Local CA** certificates left over from Dry-run mode, once Let's Encrypt has issued the real ones. Hosts themselves are never deleted, only certificate files in Caddy's storage.
+An automatic certificate counts as in use only when an **enabled HTTPS host without an uploaded certificate** has its domain, or when it is the **Catch-all domain** of the default site (see [Error Pages](#error-pages)). So the certificate of a host that is disabled, set to `http` only, or switched to an uploaded certificate also shows up under **Not in use**. The same goes for a certificate that was replaced: when another certificate for the same domain expires later, Caddy serves that one. A typical case is the **Caddy Local CA** certificates left over from Dry-run mode, once Let's Encrypt has issued the real ones. Hosts themselves are never deleted, only certificate files in Caddy's storage.
 
 | Cleanup | What it removes |
 |---|---|
 | **Automatic**, a minute after CPM starts and then every 6 hours | Automatic certificates that no host uses **and** that have expired, including leftovers from before this feature |
-| **Delete all** under **Not in use** | All automatic certificates that no host uses, also the ones that are still valid |
+| **Delete all** under **Not in use** | The valid automatic certificates that no host uses, so exactly what that list shows. Expired ones can be deleted right away from the row menu under **Expired** |
 
 Good to know:
 

@@ -69,23 +69,23 @@ func remaining(d time.Duration) (string, int) {
 	return prefix + "days", int(d.Hours() / 24)
 }
 
-// Status is the state shown in the badge and used by the filter. Whether a
-// certificate in Caddy's storage that no host uses has expired doesn't matter.
+// Status is the state shown in the badge and used by the filter: expired
+// certificates are expired whether a host uses them or not.
 func (c certRow) Status() string {
-	if !c.InUse() && (!c.Custom() || c.State != caddy.CertExpired) {
+	if !c.InUse() && c.State != caddy.CertExpired {
 		return "unused"
 	}
 	return c.State
 }
 
-// leftover is a certificate in Caddy's storage that no host uses.
-func (c certRow) leftover() bool { return !c.Custom() && !c.InUse() }
+// leftover is a valid certificate in Caddy's storage that no host uses.
+func (c certRow) leftover() bool { return !c.Custom() && c.Status() == "unused" }
 
 type certListData struct {
 	Rows []certRow
 	// ShowUnused lists only the unused certificates instead of the rest.
 	ShowUnused bool
-	// Leftovers is the number of unused certificates in Caddy's storage.
+	// Leftovers is the number of valid unused certificates in Caddy's storage.
 	Leftovers  int
 	DataDir    string
 	NoStorage  bool
@@ -647,9 +647,9 @@ func (s *Server) certificateBulk(w http.ResponseWriter, r *http.Request) {
 }
 
 // cleanupLeftovers deletes the certificates in Caddy's storage that no host
-// uses, or with expiredOnly only those that have expired. It returns how many
-// it deleted.
-func cleanupLeftovers(store *models.Store, dataDir string, expiredOnly bool, now time.Time) (int, error) {
+// uses and that have expired (expired true) or are still valid (expired
+// false). It returns how many it deleted.
+func cleanupLeftovers(store *models.Store, dataDir string, expired bool, now time.Time) (int, error) {
 	stored, err := caddy.ScanStorage(dataDir)
 	if errors.Is(err, caddy.ErrNoStorage) {
 		return 0, nil
@@ -665,7 +665,7 @@ func cleanupLeftovers(store *models.Store, dataDir string, expiredOnly bool, now
 	removed := 0
 	var failed error
 	for i, c := range stored {
-		if len(usage[i]) > 0 || (expiredOnly && now.Before(c.NotAfter)) {
+		if len(usage[i]) > 0 || now.Before(c.NotAfter) == expired {
 			continue
 		}
 		if err := caddy.DeleteStored(dataDir, c.IssuerKey, c.Name); err != nil {

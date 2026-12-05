@@ -237,3 +237,21 @@ func TestManagedHostsDefaultSite(t *testing.T) {
 		t.Fatalf("certificate of the default site cleaned up: %d %v", n, err)
 	}
 }
+
+func TestCertRowStatus(t *testing.T) {
+	inUse := []models.HostRef{{Type: models.HostProxy, ID: 1, Domains: "a.example.com"}}
+	for _, tc := range []struct {
+		row      certRow
+		status   string
+		leftover bool
+	}{
+		{certRow{State: caddy.CertExpired}, "expired", false},
+		{certRow{State: caddy.CertActive}, "unused", true},
+		{certRow{State: caddy.CertActive, ID: 1}, "unused", false},
+		{certRow{State: caddy.CertExpiring, Hosts: inUse}, "expiring", false},
+	} {
+		if got := tc.row.Status(); got != tc.status || tc.row.leftover() != tc.leftover {
+			t.Errorf("%+v: status %s leftover %v, want %s %v", tc.row, got, tc.row.leftover(), tc.status, tc.leftover)
+		}
+	}
+}
