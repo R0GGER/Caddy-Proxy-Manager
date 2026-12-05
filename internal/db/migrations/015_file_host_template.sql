@@ -1,0 +1,1 @@
+ALTER TABLE file_hosts ADD COLUMN template TEXT NOT NULL DEFAULT '';

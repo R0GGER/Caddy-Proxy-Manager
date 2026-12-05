@@ -227,16 +227,16 @@
     }
   }
 
-  // data-show-when="name=a|b" shows an element while radio `name` has value a
-  // or b; a checked checkbox has the value "on". Conditions separated by a
-  // comma show it when any of them holds.
+  // data-show-when="name=a|b" shows an element while radio or select `name`
+  // has value a or b; a checked checkbox has the value "on". Conditions
+  // separated by a comma show it when any of them holds.
   function syncShowWhen() {
     document.querySelectorAll('[data-show-when]').forEach((el) => {
       const scope = el.closest('form') || document;
       const show = el.dataset.showWhen.split(',').some((cond) => {
         const [name, values] = cond.split('=');
-        const checked = scope.querySelector('input[name="' + name + '"]:checked');
-        return !!checked && values.split('|').includes(checked.value);
+        const field = scope.querySelector('select[name="' + name + '"], input[name="' + name + '"]:checked');
+        return !!field && values.split('|').includes(field.value);
       });
       const wasHidden = el.hidden;
       el.hidden = !show;
@@ -244,7 +244,7 @@
     });
   }
   document.addEventListener('change', (e) => {
-    if (e.target.matches('input[type="radio"], input[type="checkbox"]')) syncShowWhen();
+    if (e.target.matches('input[type="radio"], input[type="checkbox"], select')) syncShowWhen();
   });
 
   // The badge preview in the snippet form follows its text, colours and style.

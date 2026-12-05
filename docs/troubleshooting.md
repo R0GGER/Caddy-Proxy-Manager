@@ -51,6 +51,17 @@ With `cpm-app`, mount the file server root into the CPM container as well, for e
 - They are defaults for a folder URL without a query. A link that already has `?layout=` or `?limit=`, for example a bookmark made after switching, keeps its own values.
 - With **Disable canonical URIs** on, a folder URL without a trailing `/` (`/photos` instead of `/photos/`) gets the Caddy defaults.
 
+## The gallery or wiki does not show
+
+- **Directory listing (browse)** must be on. With browse off, the template setting is ignored.
+- A folder with an index file (`index.html`, `index.txt` or what you set in **Index files**) shows that file instead.
+- Saving says CPM cannot reach the file server root: with `cpm-app`, mount the file server root into the CPM container, see [Templates](using-cpm.md#templates-photo-gallery-and-markdown-wiki).
+- After an upgrade of CPM, reload the page with `Ctrl+F5` once.
+
+## A new wiki page is missing from the sidebar or search
+
+The page list is cached for 5 minutes per browser tab. Wait, or open the wiki in a new tab.
+
 ## A hidden file is still listed
 
 Check the spelling in **Hide**: names are case sensitive. A name with a `/` is a full path on the Caddy server, for example `/file_server/photos/private`, not a name that matches in every folder.

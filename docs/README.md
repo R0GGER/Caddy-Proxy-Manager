@@ -35,7 +35,7 @@ Browser  -->  CPM (web UI + SQLite)  -->  Caddy Admin API (port 2019)  -->  Cadd
 |---|---|
 | **Proxy Hosts** | Forward a domain to a service on your network |
 | **Redirect Hosts** | Send a domain to another address, or return an error code |
-| **File Servers** | Serve static files from a folder, optionally with a file list (list or grid with thumbnails) |
+| **File Servers** | Serve static files from a folder, optionally with a file list, a photo gallery or a Markdown wiki |
 | **Options** | **Headers**, **Snippets**, **Plugins** (turn Caddy plugins on and configure them) and **Error Pages** |
 | **Certificates** | The TLS certificates Caddy uses, with their status and expiry date |
 | **Audit Logs** | All config versions, with differences and rollback |

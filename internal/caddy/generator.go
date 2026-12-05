@@ -615,7 +615,39 @@ func fileServer(s models.Settings, h models.FileHost) []string {
 	if len(opts) > 0 {
 		serve += " {\n" + indent(strings.Join(opts, "\n")) + "}"
 	}
-	return append(out, serve)
+	tpl := h.ActiveTemplate()
+	if tpl == "" {
+		return append(out, serve)
+	}
+	routes := []string{out[0]}
+	routes = append(routes, templateRoutes(s, tpl, o.IndexList())...)
+	routes = append(routes, out[1:]...)
+	return append(routes, "handle {\n"+indent(serve)+"}")
+}
+
+// templateRoutes serves the template page for page loads of the browser
+// (Accept text/html) and its assets below /.cpm/; fetches and media requests
+// of the page fall through to the file_server. The page and the JSON listing
+// share a URL, so responses vary on Accept to keep browser caches apart.
+func templateRoutes(s models.Settings, tpl string, index []string) []string {
+	assets := quoteArg(s.TemplateAssetsPath())
+	paths := "*/"
+	if tpl == "wiki" {
+		paths += " *.md *.markdown"
+	}
+	if len(index) == 0 {
+		index = []string{"index.html", "index.txt"}
+	}
+	files := make([]string, len(index))
+	for i, f := range index {
+		files[i] = quoteArg("{path}" + f)
+	}
+	return []string{
+		"header Vary Accept",
+		"handle_path /.cpm/* {\n\troot * " + assets + "\n\tfile_server\n}",
+		"@cpm_template {\n\theader Accept *text/html*\n\tpath " + paths + "\n\tnot file " + strings.Join(files, " ") + "\n}",
+		"handle @cpm_template {\n\troot * " + assets + "\n\trewrite * /" + tpl + ".html\n\tfile_server\n}",
+	}
 }
 
 func quoteArgs(args []string) string {

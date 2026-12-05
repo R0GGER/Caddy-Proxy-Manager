@@ -754,12 +754,13 @@ func validFolder(folder string) bool {
 	if !folderRe.MatchString(folder) {
 		return false
 	}
-	for _, seg := range strings.Split(folder, "/") {
+	segs := strings.Split(folder, "/")
+	for _, seg := range segs {
 		if seg == "." || seg == ".." {
 			return false
 		}
 	}
-	return true
+	return !strings.EqualFold(segs[0], models.TemplateAssetsDir)
 }
 
 // ensureFolder creates the folder of a file host when the file server root is
@@ -845,6 +846,12 @@ func parseFileOptions(r *http.Request, o *models.FileHostOptions) error {
 	o.SortBy = oneOf(r.PostFormValue("sort_by"), "", "name", "namedirfirst", "size", "time")
 	o.SortOrder = oneOf(r.PostFormValue("sort_order"), "", "asc", "desc")
 	o.Layout = oneOf(r.PostFormValue("layout"), "", "list", "grid")
+	o.Template = strings.TrimSpace(r.PostFormValue("template"))
+	if !models.ValidFileTemplate(o.Template) {
+		bad := o.Template
+		o.Template = ""
+		return i18n.Errorf("hosts.err.file_template", strconv.Quote(bad))
+	}
 
 	for _, name := range append(o.HideList(), o.IndexList()...) {
 		if !fileNameArgRe.MatchString(name) {

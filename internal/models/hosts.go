@@ -154,6 +154,24 @@ type FileHostOptions struct {
 	FileLimit      int
 	Layout         string // "", list, grid
 	PageLimit      int
+	// Template replaces the listing page with a CPM template; "" keeps
+	// Caddy's own listing. Valid values are in FileTemplates.
+	Template string
+}
+
+// FileTemplates are the listing templates a file host can use.
+var FileTemplates = []string{"gallery", "wiki"}
+
+// ValidFileTemplate reports whether t is "" or one of FileTemplates.
+func ValidFileTemplate(t string) bool { return t == "" || slices.Contains(FileTemplates, t) }
+
+// ActiveTemplate returns the template that is in effect: templates read the
+// listing as JSON, so they only apply with browse on.
+func (h FileHost) ActiveTemplate() string {
+	if !h.Browse || !ValidFileTemplate(h.Template) {
+		return ""
+	}
+	return h.Template
 }
 
 func (h FileHost) DomainList() []string { return SplitList(h.Domains) }
@@ -337,13 +355,13 @@ func (s *Store) DeleteRedirectHost(id int64) error {
 // ---- file hosts ----
 
 const fileCols = `id, domains, scheme, folder, browse, enabled, hide, index_files, disable_canonical_uris,
-	reveal_symlinks, sort_by, sort_order, file_limit, layout, page_limit, created_at, updated_at`
+	reveal_symlinks, sort_by, sort_order, file_limit, layout, page_limit, template, created_at, updated_at`
 
 func scanFile(row interface{ Scan(...any) error }) (FileHost, error) {
 	var h FileHost
 	o := &h.FileHostOptions
 	err := row.Scan(&h.ID, &h.Domains, &h.Scheme, &h.Folder, &h.Browse, &h.Enabled, &o.Hide, &o.IndexFiles, &o.DisableCanonicalURIs,
-		&o.RevealSymlinks, &o.SortBy, &o.SortOrder, &o.FileLimit, &o.Layout, &o.PageLimit, &h.CreatedAt, &h.UpdatedAt)
+		&o.RevealSymlinks, &o.SortBy, &o.SortOrder, &o.FileLimit, &o.Layout, &o.PageLimit, &o.Template, &h.CreatedAt, &h.UpdatedAt)
 	return h, err
 }
 
@@ -388,11 +406,11 @@ func (s *Store) SaveFileHost(h *FileHost) error {
 	if h.ID == 0 {
 		h.CreatedAt = h.UpdatedAt
 		res, err := s.q.Exec(`INSERT INTO file_hosts (domains, scheme, folder, browse, enabled, hide, index_files,
-			disable_canonical_uris, reveal_symlinks, sort_by, sort_order, file_limit, layout, page_limit, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			disable_canonical_uris, reveal_symlinks, sort_by, sort_order, file_limit, layout, page_limit, template, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			h.Domains, h.Scheme, h.Folder, boolInt(h.Browse), boolInt(h.Enabled), o.Hide, o.IndexFiles,
 			boolInt(o.DisableCanonicalURIs), boolInt(o.RevealSymlinks), o.SortBy, o.SortOrder, o.FileLimit, o.Layout, o.PageLimit,
-			h.CreatedAt, h.UpdatedAt)
+			o.Template, h.CreatedAt, h.UpdatedAt)
 		if err != nil {
 			return err
 		}
@@ -402,10 +420,10 @@ func (s *Store) SaveFileHost(h *FileHost) error {
 	} else {
 		if _, err := s.q.Exec(`UPDATE file_hosts SET domains = ?, scheme = ?, folder = ?, browse = ?, enabled = ?,
 			hide = ?, index_files = ?, disable_canonical_uris = ?, reveal_symlinks = ?, sort_by = ?, sort_order = ?,
-			file_limit = ?, layout = ?, page_limit = ?, updated_at = ? WHERE id = ?`,
+			file_limit = ?, layout = ?, page_limit = ?, template = ?, updated_at = ? WHERE id = ?`,
 			h.Domains, h.Scheme, h.Folder, boolInt(h.Browse), boolInt(h.Enabled),
 			o.Hide, o.IndexFiles, boolInt(o.DisableCanonicalURIs), boolInt(o.RevealSymlinks), o.SortBy, o.SortOrder,
-			o.FileLimit, o.Layout, o.PageLimit, h.UpdatedAt, h.ID); err != nil {
+			o.FileLimit, o.Layout, o.PageLimit, o.Template, h.UpdatedAt, h.ID); err != nil {
 			return err
 		}
 	}

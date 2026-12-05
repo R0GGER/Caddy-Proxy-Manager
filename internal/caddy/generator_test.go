@@ -148,6 +148,53 @@ func TestFileServerOptions(t *testing.T) {
 	}
 }
 
+func TestFileServerTemplates(t *testing.T) {
+	st := models.Settings{}
+	h := models.FileHost{Folder: "photos", Browse: true, FileHostOptions: models.FileHostOptions{Template: "gallery"}}
+	want := "root * /file_server/photos\n" +
+		"header Vary Accept\n" +
+		"handle_path /.cpm/* {\n\troot * /file_server/.cpm-assets\n\tfile_server\n}\n" +
+		"@cpm_template {\n\theader Accept *text/html*\n\tpath */\n\tnot file {path}index.html {path}index.txt\n}\n" +
+		"handle @cpm_template {\n\troot * /file_server/.cpm-assets\n\trewrite * /gallery.html\n\tfile_server\n}\n" +
+		"handle {\n\tfile_server browse\n}"
+	if got := strings.Join(fileServer(st, h), "\n"); got != want {
+		t.Errorf("gallery:\n%s\n--- want ---\n%s", got, want)
+	}
+
+	// A template that no longer exists falls back to Caddy's listing.
+	h.Template = "video"
+	if got := strings.Join(fileServer(st, h), "\n"); got != "root * /file_server/photos\nfile_server browse" {
+		t.Errorf("unknown template:\n%s", got)
+	}
+
+	// The wiki also renders .md pages; configured index files replace the
+	// defaults; browse defaults stay outside the fallback handle.
+	h.FileHostOptions = models.FileHostOptions{Template: "wiki", IndexFiles: "home.html", Layout: "list", Hide: "secret"}
+	got := strings.Join(fileServer(st, h), "\n")
+	for _, want := range []string{
+		"\tpath */ *.md *.markdown\n\tnot file {path}home.html\n}",
+		"rewrite * /wiki.html",
+		"rewrite @cpm_browse_defaults ?layout=list\nhandle {\n\tfile_server {\n\t\thide secret\n\t\tindex home.html\n\t\tbrowse\n\t}\n}",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("wiki: missing\n%s\n--- got ---\n%s", want, got)
+		}
+	}
+
+	// Templates need the JSON listing, so browse off ignores them.
+	h = models.FileHost{Folder: "f", FileHostOptions: models.FileHostOptions{Template: "gallery"}}
+	if got := strings.Join(fileServer(st, h), "\n"); got != "root * /file_server/f\nfile_server" {
+		t.Errorf("browse off:\n%s", got)
+	}
+
+	// A root with spaces is quoted in the asset paths too.
+	st.FileServerRoot = `D:\Web Files`
+	h = models.FileHost{Folder: "f", Browse: true, FileHostOptions: models.FileHostOptions{Template: "wiki"}}
+	if got := strings.Join(fileServer(st, h), "\n"); !strings.Contains(got, "\troot * \"D:/Web Files/.cpm-assets\"\n") {
+		t.Errorf("quoted root:\n%s", got)
+	}
+}
+
 func TestGeneratePlugins(t *testing.T) {
 	in := baseInput()
 	in.Settings.CloudflareAPIToken = "cf-token"

@@ -36,6 +36,7 @@
             <div class="dest-line">
               <a href="/hosts/file/{{.ID}}/files" title="{{t "files.open"}}: {{$.D.Settings.FilePath .Folder}}" class="dest-link">{{$.D.Settings.FilePath .Folder}}</a>
               {{if .Browse}}<span class="tag tag-meta" title="{{t "file.browse"}}">browse</span>{{end}}
+              {{with .ActiveTemplate}}<span class="tag tag-meta" title="{{t "file.opt_template"}}">{{t (print "file.opt_template_" .)}}</span>{{end}}
             </div>
           </td>
           <td>

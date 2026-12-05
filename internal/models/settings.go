@@ -150,6 +150,15 @@ func (s Settings) FilePath(folder string) string {
 	return s.FileRoot() + "/" + folder
 }
 
+// TemplateAssetsDir is the folder below the file server root that holds the
+// listing templates; no file host may use it as folder.
+const TemplateAssetsDir = ".cpm-assets"
+
+// TemplateAssetsPath returns the template folder as Caddy sees it.
+func (s Settings) TemplateAssetsPath() string {
+	return s.FilePath(TemplateAssetsDir)
+}
+
 // CaddyDir returns the config dir as Caddy sees it.
 func (s Settings) CaddyDir() string {
 	if s.CaddyConfigDir != "" {

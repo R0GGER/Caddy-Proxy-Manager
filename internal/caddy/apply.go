@@ -258,6 +258,11 @@ func (a *Applier) load(client *Client, cfg config, userID int64, note string, sk
 	}
 	text := cfg.flat
 	load := client.Load
+	if usesTemplates(cfg.settings, cfg.flat) {
+		if err := WriteTemplateAssets(cfg.settings.FileRoot()); err != nil {
+			return fail(err)
+		}
+	}
 	if cfg.files != nil {
 		certsChanged, err := WriteCertFiles(cfg.settings.ConfigDir, cfg.certs)
 		if err != nil {

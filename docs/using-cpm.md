@@ -43,6 +43,75 @@ Serve a static website or a download folder.
 - Click **Files** to manage files in the browser: upload (up to 2 GB, optionally extract `.zip` files), download (folders as zip), create folders and delete.
 - Deleting a file server host keeps the files.
 
+### Templates: photo gallery and Markdown wiki
+
+A template replaces the Caddy file list with a page made for one kind of content. Pick it under **Template** on the main tab of the file server dialog. The choice only appears when **Directory listing (browse)** is on.
+
+| Template | Shows |
+|---|---|
+| **Default (Caddy listing)** | The normal Caddy file list |
+| **Photo gallery** | Photos and short videos in a grid, with a full-screen viewer |
+| **Markdown wiki** | `.md` files as web pages, with a sidebar, search and table of contents |
+
+Good to know for both templates:
+
+- A template applies to every folder of the host without an index file. A folder with an `index.html` still shows that page.
+- Only page loads in a browser get the template. Files themselves are served as before, so direct links, downloads and video seeking keep working, and scripts that read the folder as JSON get the normal listing.
+- CPM writes the template files to `.cpm-assets` in the **File server root** and Caddy serves them under `/.cpm/` on the host. So the URL path `/.cpm/` is taken on template hosts, and `.cpm-assets` cannot be used as a folder name.
+- With the all-in-one image this works out of the box. With `cpm-app` (Caddy elsewhere), mount the file server root into the CPM container as well, the same as for the **Files** button. If CPM cannot reach it, saving shows an error and nothing changes.
+- The pages follow the language and the light or dark mode of the visitor's browser.
+- Hide, sort and items per page from the **Options** tab still apply. Hidden files do not show up in the gallery or the wiki either.
+
+#### Photo gallery
+
+```
+/file_server/photos/
+  holiday-2026/
+    beach.jpg
+    sunset.jpg
+    drone.mp4
+  family/
+  notes.pdf
+```
+
+- Subfolders are listed first, then the photos and videos of the folder in a grid. Other files, such as `notes.pdf`, are listed under **Other files**.
+- Photos: `jpg`, `jpeg`, `png`, `gif`, `webp`, `avif`, `bmp` and `svg`. Videos: `mp4`, `webm`, `m4v` and `mov`. Keep videos short: the gallery is not a media player.
+- Click a photo to open the viewer. Use the arrow keys or swipe to go to the previous or next photo, `Esc` (or swipe down) to close.
+- **Slideshow** plays the photos and videos of the folder, every 2 to 30 seconds. In the viewer it starts at the open photo. A video plays to the end before the next item. The space bar starts and pauses the slideshow.
+- **Info** (or `i`) shows name, size, date and dimensions, and for photos with EXIF data also the date taken, camera, lens, exposure and GPS location.
+- **Download** saves the original file.
+- The address bar keeps the open photo (`#file=beach.jpg`), so you can share a link to one photo.
+- Photos load in full size: there are no thumbnails. Large folders of camera photos can be slow on a phone connection.
+
+#### Markdown wiki
+
+```
+/file_server/docs/
+  README.md              start page of the site
+  01-installation.md
+  02-configuration.md
+  guides/
+    index.md             start page of the folder
+    networking.md
+```
+
+- **Start page**: a folder shows its `README.md`, `index.md` or `home.md` (also `.markdown`). Without one you get a list of the pages and subfolders.
+- **Sidebar**: all pages of the host. In each folder the start page comes first (as **Overview**), then the other pages by file name, then the subfolders. Numbers sort as numbers, so put `01-`, `02-` in front of file names to choose the order.
+- **Page titles**: the first `# heading` of a page, or `title:` in front matter:
+
+  ```markdown
+  ---
+  title: Installing CPM
+  ---
+  ```
+
+- **Links**: use normal relative Markdown links between pages, for example to `guides/networking.md` from the start page. Images work the same way, for example from an `images` folder next to the page.
+- **Markdown**: GitHub style, with tables, task lists, code blocks with syntax highlighting, and HTML such as `<details>` and `<kbd>`. Scripts and other unsafe HTML are removed.
+- **Table of contents**: pages with two or more `##`/`###` headings get a list on the right. Hover a heading for its `#` link.
+- **Search** (or press `/`): finds page titles and text in pages. The first search fetches all pages once (up to 500) and keeps them for 5 minutes. Click a result to jump to the matching text.
+- **Print / PDF** prints the page without the menus. Choose **Save as PDF** as the printer for a PDF. **Markdown** downloads the source file of the page.
+- The sidebar and search are cached for 5 minutes per browser tab. Open a new tab to see a new page right away.
+
 ## Changing many hosts at once
 
 On the **Proxy Hosts**, **Redirect Hosts** and **File Servers** pages, multi-select is off by default. Click the checkbox icon at the left of the filter bar to show checkboxes in front of the rows, then select hosts. The checkbox in the header selects all rows that match the current filter, and Shift-click selects a range. A bar with the actions appears above the table:

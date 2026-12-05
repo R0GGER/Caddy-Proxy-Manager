@@ -1,0 +1,66 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title></title>
+<link rel="stylesheet" href="/.cpm/common.css?v=__CPM_VERSION__">
+<style>
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .6rem; }
+  .cpm-list + .grid { margin-top: 1rem; }
+  .tile { position: relative; aspect-ratio: 1; border-radius: var(--radius); overflow: hidden; background: var(--surface-2); border: 0; padding: 0; cursor: zoom-in; }
+  .tile img, .tile video { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s; pointer-events: none; }
+  .tile:hover img, .tile:hover video { transform: scale(1.04); }
+  .tile .play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); pointer-events: none; }
+  .tile .label { position: absolute; left: 0; right: 0; bottom: 0; padding: .9rem .5rem .3rem; font-size: .75rem; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.65)); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transition: opacity .2s; }
+  .tile:hover .label, .tile:focus-visible .label { opacity: 1; }
+
+  .lightbox { position: fixed; inset: 0; z-index: 100; background: rgba(5, 7, 10, .96); color: #eee; display: flex; flex-direction: column; }
+  .lb-top { display: flex; align-items: center; gap: .5rem; padding: .6rem .9rem; flex-wrap: wrap; }
+  .lb-top button, .lb-nav { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.15); color: #eee; }
+  .lb-title { flex: 1; min-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .lb-count { color: #aaa; font-size: .85rem; }
+  .lb-body { flex: 1; display: flex; min-height: 0; position: relative; }
+  .lb-stage { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; touch-action: pan-y pinch-zoom; user-select: none; }
+  .lb-stage img, .lb-stage video { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 3rem; height: 3rem; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; line-height: 1; border-radius: 50%; background: rgba(0,0,0,.45); border-color: rgba(255,255,255,.25); }
+  .lb-nav:hover { background: rgba(0,0,0,.7); }
+  .lb-nav svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  .lb-prev { left: .8rem; }
+  .lb-next { right: .8rem; }
+  .lb-info { width: 19rem; flex: none; overflow: auto; padding: 1rem; background: rgba(255,255,255,.04); border-left: 1px solid rgba(255,255,255,.1); font-size: .88rem; }
+  .lb-info dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .35rem .8rem; }
+  .lb-info dt { color: #999; }
+  .lb-info dd { margin: 0; overflow-wrap: anywhere; }
+  @media (max-width: 760px) {
+    .lb-body { flex-direction: column; }
+    .lb-info { width: auto; max-height: 40vh; border-left: 0; border-top: 1px solid rgba(255,255,255,.1); }
+    .lb-nav { display: none; }
+  }
+</style>
+</head>
+<body class="tpl-gallery">
+<header id="cpm-header"></header>
+<main><div class="cpm-card" id="app"></div></main>
+<div class="lightbox cpm-hidden" id="lightbox" role="dialog" aria-modal="true">
+  <div class="lb-top">
+    <span class="lb-title" id="lb-title"></span>
+    <span class="lb-count" id="lb-count"></span>
+    <button type="button" id="lb-slideshow"></button>
+    <button type="button" id="lb-info-btn"></button>
+    <a class="cpm-hidden" id="lb-download" download></a>
+    <button type="button" id="lb-download-btn"></button>
+    <button type="button" id="lb-close"></button>
+  </div>
+  <div class="lb-body">
+    <div class="lb-stage" id="lb-stage"></div>
+    <button type="button" class="lb-nav lb-prev" id="lb-prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" class="lb-nav lb-next" id="lb-next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <aside class="lb-info cpm-hidden" id="lb-info"></aside>
+  </div>
+</div>
+<script src="/.cpm/common.js?v=__CPM_VERSION__"></script>
+<script src="/.cpm/gallery.js?v=__CPM_VERSION__"></script>
+</body>
+</html>
