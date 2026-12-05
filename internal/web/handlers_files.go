@@ -478,3 +478,166 @@ func (s *Server) fileRemove(w http.ResponseWriter, r *http.Request) {
 	}
 	filesDone(w, r, browserURL(h.ID, path.Dir(rel)))
 }
+
+// bulkPaths cleans the selected paths; the host folder itself and
+// duplicates are dropped.
+func bulkPaths(raw []string) []string {
+	var out []string
+	for _, p := range raw {
+		if rel := cleanRel(p); rel != "." && !slices.Contains(out, rel) {
+			out = append(out, rel)
+		}
+	}
+	return out
+}
+
+// displayPath shows a path relative to the host folder as "/sub/dir".
+func displayPath(rel string) string {
+	if rel == "." {
+		return "/"
+	}
+	return "/" + rel
+}
+
+// within reports whether p is dir or lies below it.
+func within(p, dir string) bool {
+	return p == dir || dir == "." || strings.HasPrefix(p, dir+"/")
+}
+
+type fileMoveData struct {
+	HostID  int64
+	Dir     string
+	Paths   []string
+	Folders []string
+}
+
+// fileMoveForm lists the folders the selection can be moved to: every
+// folder of the host except the current one and the selected folders.
+func (s *Server) fileMoveForm(w http.ResponseWriter, r *http.Request) {
+	h, ok := s.fileHostParam(w, r)
+	if !ok {
+		return
+	}
+	d := fileMoveData{HostID: h.ID, Paths: bulkPaths(r.URL.Query()["ids"])}
+	if len(d.Paths) == 0 {
+		http.Error(w, s.T(r, "files.err.none"), http.StatusBadRequest)
+		return
+	}
+	d.Dir = path.Dir(d.Paths[0])
+	root, _, err := s.openHostDir(h)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	defer root.Close()
+	const maxFolders = 5000
+	err = fs.WalkDir(root.FS(), ".", func(p string, e fs.DirEntry, err error) error {
+		if err != nil || !e.IsDir() {
+			return nil
+		}
+		if slices.Contains(d.Paths, p) {
+			return fs.SkipDir
+		}
+		if p != d.Dir {
+			d.Folders = append(d.Folders, p)
+		}
+		if len(d.Folders) >= maxFolders {
+			return fs.SkipAll
+		}
+		return nil
+	})
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	slices.SortFunc(d.Folders, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	s.fragment(w, r, http.StatusOK, "file_move_form", d)
+}
+
+// fileBulk deletes or moves the selected files and folders. Items that fail
+// are reported and the rest is still processed.
+func (s *Server) fileBulk(w http.ResponseWriter, r *http.Request) {
+	h, ok := s.fileHostParam(w, r)
+	if !ok {
+		return
+	}
+	action := r.PostFormValue("action")
+	if action != "delete" && action != "move" {
+		http.Error(w, "unknown action", http.StatusBadRequest)
+		return
+	}
+	dir := cleanRel(r.PostFormValue("path"))
+	back := browserURL(h.ID, dir)
+	paths := bulkPaths(r.PostForm["paths"])
+	if len(paths) == 0 {
+		setFlash(w, "warning", s.T(r, "files.err.none"))
+		filesDone(w, r, back)
+		return
+	}
+	root, _, err := s.openHostDir(h)
+	if err != nil {
+		setFlash(w, "danger", s.errText(r, err))
+		filesDone(w, r, back)
+		return
+	}
+	defer root.Close()
+
+	dest := cleanRel(r.PostFormValue("dest"))
+	if action == "move" {
+		if info, err := root.Stat(filepath.FromSlash(dest)); err != nil || !info.IsDir() {
+			setFlash(w, "danger", s.errText(r, i18n.Errorf("files.err.not_found", dest)))
+			filesDone(w, r, back)
+			return
+		}
+	}
+	done := 0
+	var errs []string
+	for _, rel := range paths {
+		err := func() error {
+			if _, err := root.Lstat(filepath.FromSlash(rel)); err != nil {
+				return i18n.Errorf("files.err.not_found", rel)
+			}
+			if action == "delete" {
+				if err := root.RemoveAll(filepath.FromSlash(rel)); err != nil {
+					return i18n.Errorf("files.err.failed", rel, err)
+				}
+				return nil
+			}
+			if within(dest, rel) {
+				return i18n.Errorf("files.err.move_into", path.Base(rel))
+			}
+			target := path.Join(dest, path.Base(rel))
+			if target == rel {
+				return nil
+			}
+			if _, err := root.Lstat(filepath.FromSlash(target)); err == nil {
+				return i18n.Errorf("files.err.exists", target)
+			}
+			if err := root.Rename(filepath.FromSlash(rel), filepath.FromSlash(target)); err != nil {
+				return i18n.Errorf("files.err.failed", rel, err)
+			}
+			return nil
+		}()
+		if err != nil {
+			errs = append(errs, s.errText(r, err))
+		} else {
+			done++
+		}
+	}
+
+	var msg string
+	if action == "delete" {
+		msg = s.T(r, "flash.files_bulk_deleted", done)
+	} else {
+		msg = s.T(r, "flash.files_bulk_moved", done, displayPath(dest))
+	}
+	switch {
+	case len(errs) == 0:
+		setFlash(w, "success", msg)
+	case done == 0:
+		setFlash(w, "danger", strings.Join(errs, " "))
+	default:
+		setFlash(w, "warning", msg+" "+strings.Join(errs, " "))
+	}
+	filesDone(w, r, back)
+}

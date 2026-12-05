@@ -53,8 +53,9 @@
   </div>
 </div>
 
-<div class="card">
+<div class="card bulk-off" data-bulk-root>
   <div class="card-header flex-wrap gap-2">
+    {{if .Entries}}{{template "bulk-toggle"}}{{end}}
     <ol class="breadcrumb mb-0 font-monospace" aria-label="{{t "files.open"}}">
       {{range .Crumbs}}
       <li class="breadcrumb-item{{if .Last}} active{{end}}">
@@ -64,10 +65,21 @@
     </ol>
     <a href="/hosts/file/{{$id}}/files/download?path={{.Dir}}" class="btn btn-sm ms-auto"><i class="ti ti-download icon"></i><span class="ms-1">{{t "files.download_zip"}}</span></a>
   </div>
+  {{if .Entries}}
+  <form id="bulk-form" method="post" action="/hosts/file/{{$id}}/files/bulk" class="bulk-bar" data-bulk-bar hidden>
+    <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+    <input type="hidden" name="path" value="{{.Dir}}">
+    <span class="bulk-count" data-bulk-count></span>
+    <button type="button" class="btn btn-sm btn-outline-primary" data-bulk-modal="/hosts/file/{{$id}}/files/move"><i class="ti ti-folder-symlink icon"></i><span class="ms-1">{{t "files.move"}}</span></button>
+    <button type="submit" name="action" value="delete" class="btn btn-sm btn-outline-danger" data-bulk-confirm="js.bulk.confirm_delete_files"><i class="ti ti-trash icon"></i><span class="ms-1">{{t "common.delete"}}</span></button>
+    {{template "bulk-bar-end"}}
+  </form>
+  {{end}}
   <div class="table-responsive">
     <table class="table table-vcenter card-table">
       <thead>
         <tr>
+          {{template "bulk-check-all"}}
           <th data-sort>{{t "files.name"}}</th>
           <th class="w-1 text-end text-nowrap" data-sort="num">{{t "files.size"}}</th>
           <th class="w-1 text-nowrap" data-sort="num">{{t "files.modified"}}</th>
@@ -77,6 +89,7 @@
       <tbody>
       {{range .Entries}}
         <tr data-sort-group="{{if .Dir}}0{{else}}1{{end}}">
+          <td class="bulk-col"><input class="form-check-input m-0 align-middle" type="checkbox" form="bulk-form" name="paths" value="{{.Path}}" data-bulk-item aria-label="{{t "bulk.select"}}"></td>
           <td class="text-break">
             {{if .Dir}}
             <a href="/hosts/file/{{$id}}/files?path={{.Path}}" class="d-inline-flex align-items-center gap-2"><i class="ti ti-folder icon"></i><span>{{.Name}}</span></a>
@@ -92,13 +105,13 @@
               <form method="post" action="/hosts/file/{{$id}}/files/delete">
                 <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
                 <input type="hidden" name="path" value="{{.Path}}">
-                <button type="submit" class="btn btn-icon btn-ghost-danger" title="{{t "common.delete"}}" data-confirm="{{t "files.confirm_delete" .Name}}"><i class="ti ti-trash icon"></i></button>
+                <button type="submit" class="btn btn-icon btn-ghost-danger" title="{{t "common.delete"}}"{{if .Dir}} data-confirm="{{t "files.confirm_delete" .Name}}"{{end}}><i class="ti ti-trash icon"></i></button>
               </form>
             </div>
           </td>
         </tr>
       {{else}}
-        <tr><td colspan="4" class="text-center text-secondary py-5">{{t "files.empty"}}</td></tr>
+        <tr><td colspan="5" class="text-center text-secondary py-5">{{t "files.empty"}}</td></tr>
       {{end}}
       </tbody>
     </table>

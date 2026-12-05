@@ -95,6 +95,8 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	user("POST /hosts/file/{id}/files/upload", s.fileUpload)
 	user("POST /hosts/file/{id}/files/mkdir", s.fileMkdir)
 	user("POST /hosts/file/{id}/files/delete", s.fileRemove)
+	user("GET /hosts/file/{id}/files/move", s.fileMoveForm)
+	user("POST /hosts/file/{id}/files/bulk", s.fileBulk)
 
 	user("GET /certificates", s.certificatesPage)
 	user("GET /certificates/{id}/form", s.certificateForm)

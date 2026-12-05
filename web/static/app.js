@@ -1220,7 +1220,7 @@
   document.querySelectorAll('table:has(th[data-sort])').forEach(initSortable);
   initLogs(document.querySelector('[data-logs]'));
   initHostFilter(document.querySelector('[data-host-filter]'));
-  initBulkSelect(document.querySelector('[data-host-filter]'));
+  initBulkSelect(document.querySelector('[data-host-filter], [data-bulk-root]'));
   initCertStats();
   initHealth();
   initDocsToc(document.querySelector('[data-docs-toc]'));

@@ -172,6 +172,38 @@ func TestFileBrowser(t *testing.T) {
 		t.Fatal("invalid folder name accepted")
 	}
 
+	// Bulk move: into a folder, a folder into itself is refused, a name clash
+	// is skipped, and "../" in the destination stays inside the host folder.
+	os.WriteFile(filepath.Join(hostDir, "a.txt"), []byte("a"), 0o644)
+	os.WriteFile(filepath.Join(hostDir, "css", "a.txt"), []byte("old"), 0o644)
+	os.WriteFile(filepath.Join(hostDir, "b.txt"), []byte("b"), 0o644)
+	form := c.get("/hosts/file/1/files/move?ids=css/img", http.StatusOK)
+	if !strings.Contains(form, `<option value=".">`) || strings.Contains(form, `<option value="css`) {
+		t.Fatalf("move form folders: %s", form)
+	}
+	c.post("/hosts/file/1/files/bulk", url.Values{"action": {"move"}, "dest": {"css"}, "paths": {"b.txt", "a.txt", "css"}}, http.StatusSeeOther)
+	if read("css/b.txt") != "b" || read("a.txt") != "a" || read("css/a.txt") != "old" {
+		t.Fatal("bulk move result wrong")
+	}
+	c.post("/hosts/file/1/files/bulk", url.Values{"action": {"move"}, "dest": {"../.."}, "paths": {"css/b.txt"}}, http.StatusSeeOther)
+	if read("b.txt") != "b" {
+		t.Fatal("move to the host folder failed")
+	}
+	if _, err := os.Stat(filepath.Join(fileRoot, "b.txt")); err == nil {
+		t.Fatal("move escaped the host folder")
+	}
+
+	// Bulk delete removes files and folders but never the host folder.
+	c.post("/hosts/file/1/files/bulk", url.Values{"action": {"delete"}, "paths": {"a.txt", "b.txt", ".", "../"}}, http.StatusSeeOther)
+	for _, name := range []string{"a.txt", "b.txt"} {
+		if _, err := os.Stat(filepath.Join(hostDir, name)); err == nil {
+			t.Fatalf("%s not deleted", name)
+		}
+	}
+	if _, err := os.Stat(hostDir); err != nil {
+		t.Fatal("host folder deleted")
+	}
+
 	c.post("/hosts/file/1/files/delete", url.Values{"path": {"css"}}, http.StatusSeeOther)
 	if _, err := os.Stat(filepath.Join(hostDir, "css")); err == nil {
 		t.Fatal("folder not deleted")
