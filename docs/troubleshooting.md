@@ -45,9 +45,19 @@ CPM cannot reach the service. With `cpm-app`, `localhost` points to the CPM cont
 
 With `cpm-app`, mount the file server root into the CPM container as well, for example `/file_server:/file_server`, and give user id `65532` write access. Or copy files with `docker cp`.
 
+## The file list ignores the default layout or items per page
+
+- These options only work when **Directory listing (browse)** is on and the folder has no index file.
+- They are defaults for a folder URL without a query. A link that already has `?layout=` or `?limit=`, for example a bookmark made after switching, keeps its own values.
+- With **Disable canonical URIs** on, a folder URL without a trailing `/` (`/photos` instead of `/photos/`) gets the Caddy defaults.
+
+## A hidden file is still listed
+
+Check the spelling in **Hide**: names are case sensitive. A name with a `/` is a full path on the Caddy server, for example `/file_server/photos/private`, not a name that matches in every folder.
+
 ## I forgot my password
 
-There is no reset link. Ask another administrator to set a new password under **Settings > Users**.
+There is no reset link. Ask another administrator to set a new password under **Permissions > Users**.
 
 ---
 

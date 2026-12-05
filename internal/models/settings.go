@@ -25,6 +25,7 @@ const (
 	KeyDefaultHTTPS       = "default_site_https"
 	KeyDefaultDomain      = "default_site_domain"
 	KeyLogAddress         = "log_address"
+	KeyAccessAddress      = "access_address"
 	KeyLogLevel           = "log_level"
 	KeyLastApplyAt        = "last_apply_at"
 	KeyLastApplyError     = "last_apply_error"
@@ -84,6 +85,9 @@ type Settings struct {
 	GlobalExtra        string
 	// LogAddress is the host:port Caddy sends its logs to; empty disables logging.
 	LogAddress string
+	// AccessAddress is the host:port where Caddy reaches CPM to check the
+	// logins of access rules.
+	AccessAddress string
 	// LogLevel is the minimum level of the system log (DEBUG, INFO, WARN, ERROR).
 	LogLevel     string
 	ErrorPage404 string
@@ -207,6 +211,7 @@ func (s *Store) GetSettings() (Settings, error) {
 		CloudflareAPIToken: kv[KeyCloudflareAPIToken],
 		GlobalExtra:        kv[KeyGlobalExtra],
 		LogAddress:         kv[KeyLogAddress],
+		AccessAddress:      kv[KeyAccessAddress],
 		LogLevel:           kv[KeyLogLevel],
 		ErrorPage404:       kv[KeyErrorPage404],
 		ErrorPage503:       kv[KeyErrorPage503],
@@ -279,6 +284,7 @@ func (s *Store) SaveGlobalSettings(st Settings) error {
 		KeyCloudflareAPIToken: st.CloudflareAPIToken,
 		KeyGlobalExtra:        st.GlobalExtra,
 		KeyLogAddress:         st.LogAddress,
+		KeyAccessAddress:      st.AccessAddress,
 		KeyLogLevel:           st.LogLevel,
 		KeyFileServerRoot:     st.FileServerRoot,
 	} {

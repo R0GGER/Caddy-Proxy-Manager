@@ -44,6 +44,11 @@
           </div>
           <small class="form-hint">{{th "global.log_address_hint"}}</small>
         </div>
+        <div class="mt-3 mb-0">
+          <label class="form-label" for="access_address">{{t "global.access_address"}}</label>
+          <input type="text" class="form-control" id="access_address" name="access_address" value="{{.Settings.AccessAddress}}" placeholder="192.168.1.20:8080">
+          <small class="form-hint">{{th "global.access_address_hint"}}</small>
+        </div>
       </div>
 
       <div class="card-body">

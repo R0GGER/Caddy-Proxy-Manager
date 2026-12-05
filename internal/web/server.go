@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"cpm/internal/access"
 	"cpm/internal/auth"
 	"cpm/internal/caddy"
 	"cpm/internal/health"
@@ -24,6 +25,7 @@ type Server struct {
 	favicons *faviconCache
 	// bundledCaddy is true when CPM runs Caddy itself (all-in-one image).
 	bundledCaddy bool
+	access       *access.Manager
 }
 
 func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore *logs.Store, monitor *health.Monitor, bundledCaddy bool) (http.Handler, error) {
@@ -31,7 +33,8 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{store: store, auth: am, applier: applier, logs: logStore, health: monitor, r: r, favicons: newFaviconCache(), bundledCaddy: bundledCaddy}
+	s := &Server{store: store, auth: am, applier: applier, logs: logStore, health: monitor, r: r, favicons: newFaviconCache(), bundledCaddy: bundledCaddy,
+		access: access.NewManager(am.Signer("access"))}
 
 	staticFS, err := fs.Sub(assets.FS, "static")
 	if err != nil {
@@ -146,7 +149,20 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	admin("POST /users/{id}", s.userSave)
 	admin("POST /users/{id}/delete", s.userDelete)
 
-	return am.CSRF(securityHeaders(mux)), nil
+	admin("GET /groups", s.groupsList)
+	admin("GET /groups/{id}/form", s.groupForm)
+	admin("POST /groups/{id}", s.groupSave)
+	admin("POST /groups/{id}/delete", s.groupDelete)
+
+	admin("GET /access-rules", s.accessRulesList)
+	admin("GET /access-rules/{id}/form", s.accessRuleForm)
+	admin("POST /access-rules/{id}", s.accessRuleSave)
+	admin("POST /access-rules/{id}/delete", s.accessRuleDelete)
+
+	root := http.NewServeMux()
+	root.Handle(access.Prefix+"/", s.accessRoutes(staticFS))
+	root.Handle("/", am.CSRF(securityHeaders(mux)))
+	return root, nil
 }
 
 func securityHeaders(next http.Handler) http.Handler {

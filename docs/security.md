@@ -7,7 +7,7 @@ A short checklist to keep your setup safe.
 | Port | Used for | Open to the internet? |
 |---|---|---|
 | `80`, `443` | Your websites | Yes |
-| `8080` | CPM web UI | **No.** Use it on your LAN, through a VPN, or behind single sign-on such as [TinyAuth](https://tinyauth.app) |
+| `8080` | CPM web UI | **No.** Use it on your LAN, through a VPN, or behind single sign-on such as [TinyAuth](https://tinyauth.app). The login page of [access rules](#access-rules) does not need it: Caddy forwards only `/.cpm-access/` of a protected domain to CPM internally |
 | `2019` | Caddy Admin API | **Never.** It has no password: anyone who reaches it controls Caddy |
 | `9514` | Logs from Caddy to CPM | **Never.** Keep it on your LAN or Docker network |
 
@@ -28,6 +28,7 @@ The CPM login stays in place, so visitors need both the SSO login and a CPM acco
 - [ ] Ports `8080`, `2019` and `9514` are not reachable from the internet. CPM is only reachable from outside through a VPN or SSO.
 - [ ] `CPM_LOG_ALLOW` is set to the IP of Caddy when port `9514` is reachable from other machines (for example `CPM_LOG_ALLOW=192.168.1.10`).
 - [ ] Every user has a strong password. Only give the administrator role to people who need to manage users.
+- [ ] Accounts that only need to open protected sites have **May log in to CPM** switched off.
 - [ ] The `/data` volume is backed up and only readable by you. It contains the database, the login secret and API tokens of plugins.
 - [ ] **Dry-run** is off in production, so visitors get real certificates.
 - [ ] Use the upstream scheme **https:// (self-signed)** only for services you trust on your own network.
@@ -38,6 +39,18 @@ The CPM login stays in place, so visitors need both the SSO login and a CPM acco
 - API tokens of plugins are also visible in the generated Caddyfile and in **Audit Logs**, so treat every CPM user as trusted.
 - Every CPM user can manage hosts, files and settings. Only managing users is limited to administrators.
 - If you put CPM itself behind a reverse proxy with HTTPS, make sure it sends `X-Forwarded-Proto: https`, so CPM marks its cookies as secure.
+
+## Access rules
+
+[Access rules](using-cpm.md#access-rules) protect hosts with a login, IP lists or both:
+
+- Caddy checks every request with CPM through `forward_auth` at the **Access address**. Caddy must reach port `8080` for that, but the port itself stays closed to the internet: visitors only see the login page through the protected domain, below `/.cpm-access/`.
+- Logins are kept in a signed cookie per domain (`cpm_access`, HttpOnly, SameSite Lax, secure over HTTPS). It is separate from the CPM login, so a session on a protected site gives no access to CPM.
+- After 10 failed logins within 15 minutes, an IP address is blocked for that rule for a while.
+- Caddy removes `X-CPM-User`, `X-CPM-Email` and `X-CPM-Groups` from visitor requests before the check, so the upstream can trust them.
+- IP checks use the client IP as Caddy sees it. Behind Cloudflare or another proxy, set `trusted_proxies` in the global options, or every visitor gets the IP of the proxy.
+- The checks run before `handle` blocks from snippets or advanced config, so those cannot skip them. Directives that Caddy runs earlier, such as `redir` in advanced config, do run first.
+- Users with **May log in to CPM** switched off can log in to protected sites only, not to CPM.
 
 ---
 

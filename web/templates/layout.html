@@ -124,13 +124,24 @@
             <li class="nav-item {{if eq .Active "logs"}}active{{end}}">
               <a class="nav-link" href="/logs"><span class="nav-link-icon"><i class="ti ti-file-text icon"></i></span><span class="nav-link-title">{{t "nav.logs"}}</span></a>
             </li>
+            {{if .User.IsAdmin}}
+            <li class="nav-item dropdown {{if .PermissionsActive}}active{{end}}">
+              <a class="nav-link dropdown-toggle" href="#navbar-permissions" data-bs-toggle="dropdown" data-bs-auto-close="outside" role="button" aria-expanded="false">
+                <span class="nav-link-icon"><i class="ti ti-shield-lock icon"></i></span><span class="nav-link-title">{{t "nav.permissions"}}</span>
+              </a>
+              <div class="dropdown-menu">
+                <a class="dropdown-item {{if eq .Active "users"}}active{{end}}" href="/users"><i class="ti ti-users icon"></i><span class="ms-2">{{t "nav.users"}}</span></a>
+                <a class="dropdown-item {{if eq .Active "groups"}}active{{end}}" href="/groups"><i class="ti ti-users-group icon"></i><span class="ms-2">{{t "nav.groups"}}</span></a>
+                <a class="dropdown-item {{if eq .Active "access-rules"}}active{{end}}" href="/access-rules"><i class="ti ti-lock-access icon"></i><span class="ms-2">{{t "nav.access_rules"}}</span></a>
+              </div>
+            </li>
+            {{end}}
             <li class="nav-item dropdown {{if .SettingsActive}}active{{end}}">
               <a class="nav-link dropdown-toggle" href="#navbar-settings" data-bs-toggle="dropdown" data-bs-auto-close="outside" role="button" aria-expanded="false">
                 <span class="nav-link-icon"><i class="ti ti-settings icon"></i></span><span class="nav-link-title">{{t "nav.settings"}}</span>
               </a>
               <div class="dropdown-menu">
                 <a class="dropdown-item {{if eq .Active "settings-global"}}active{{end}}" href="/global"><i class="ti ti-world icon"></i><span class="ms-2">{{t "nav.settings_global"}}</span></a>
-                {{if .User.IsAdmin}}<a class="dropdown-item {{if eq .Active "users"}}active{{end}}" href="/users"><i class="ti ti-users icon"></i><span class="ms-2">{{t "nav.users"}}</span></a>{{end}}
                 <a class="dropdown-item {{if eq .Active "settings-caddyfile"}}active{{end}}" href="/global/caddyfile"><i class="ti ti-code icon"></i><span class="ms-2">{{t "nav.settings_caddyfile"}}</span></a>
               </div>
             </li>
@@ -225,6 +236,7 @@
 <li class="nav-item" role="presentation"><a href="#tab-headers" class="nav-link" data-bs-toggle="tab" role="tab">{{t "nav.headers"}}</a></li>
 <li class="nav-item" role="presentation"><a href="#tab-snippets" class="nav-link" data-bs-toggle="tab" role="tab">{{t "nav.snippets"}}</a></li>
 {{if .Plugins}}<li class="nav-item" role="presentation"><a href="#tab-plugins" class="nav-link" data-bs-toggle="tab" role="tab">{{t "nav.plugins"}}</a></li>{{end}}
+<li class="nav-item" role="presentation"><a href="#tab-access" class="nav-link" data-bs-toggle="tab" role="tab">{{t "hosttabs.access"}}</a></li>
 {{end}}
 
 {{define "host-tabs-panes"}}
@@ -268,6 +280,19 @@
   {{end}}
 </div>
 {{end}}
+<div class="tab-pane" id="tab-access" role="tabpanel">
+  <p class="text-secondary small">{{th "hosttabs.access_intro"}}</p>
+  {{range .AccessRules}}
+  <label class="form-check form-switch mb-3">
+    {{if .ApplyAll}}<input type="hidden" name="access_rules_all" value="{{.ID}}">{{end}}
+    <input class="form-check-input{{if .ApplyAll}} apply-all{{end}}" type="checkbox" name="access_rules" value="{{.ID}}" {{if $links.UsesAccessRule .}}checked{{end}}>
+    <span class="form-check-label"><i class="ti ti-lock-access icon text-secondary me-1"></i>{{.Name}} <span class="tag tag-meta ms-1">{{tk "access.mode." .AuthMode}}</span>{{if .ApplyAll}} <span class="tag tag-meta ms-1" title="{{t "hosttabs.apply_all_hint"}}">{{t "sets.all_hosts"}}</span>{{end}}</span>
+    {{if .Description}}<span class="form-check-description">{{.Description}}</span>{{end}}
+  </label>
+  {{else}}
+  <div class="text-secondary">{{th "hosttabs.no_access"}}</div>
+  {{end}}
+</div>
 {{end}}
 
 {{define "host-cert-field"}}
@@ -283,7 +308,7 @@
 {{end}}
 
 {{define "set-badge"}}{{if .IsDot}}<span class="{{.BadgeClass}}"{{with .BadgeText}} title="{{.}}"{{end}}></span>{{else}}<span class="{{.BadgeClass}}">{{.BadgeText}}</span>{{end}}{{end}}
-{{define "host-tags"}}{{range .}}<span class="tag tag-{{.Kind}}" data-tag="{{.Kind}}"{{if .Always}} title="{{t "hosttabs.always_active"}}"{{end}}>{{.Name}}</span>{{end}}{{end}}
+{{define "host-tags"}}{{range .}}<span class="tag tag-{{.Kind}}" data-tag="{{.Kind}}"{{if .Always}} title="{{t "hosttabs.always_active"}}"{{end}}>{{if eq .Kind "access"}}<i class="ti ti-lock-access me-1" aria-hidden="true"></i>{{end}}{{.Name}}</span>{{end}}{{end}}
 
 {{define "host-filter"}}
 <div class="card-header flex-wrap gap-2">
@@ -295,6 +320,7 @@
   <select class="form-select host-filter-select" data-filter-tag="header" aria-label="{{t "filter.by_header"}}"><option value="">{{t "filter.all_headers"}}</option></select>
   <select class="form-select host-filter-select" data-filter-tag="snippet" aria-label="{{t "filter.by_snippet"}}"><option value="">{{t "filter.all_snippets"}}</option></select>
   <select class="form-select host-filter-select" data-filter-tag="plugin" aria-label="{{t "filter.by_plugin"}}"><option value="">{{t "filter.all_plugins"}}</option></select>
+  <select class="form-select host-filter-select" data-filter-tag="access" aria-label="{{t "filter.by_access"}}"><option value="">{{t "filter.all_access"}}</option></select>
   <button type="button" class="btn btn-link link-secondary px-1" data-filter-reset hidden>{{t "filter.reset"}}</button>
   {{with .}}
   <form method="post" action="/hosts/health/toggle" class="ms-auto me-2">
@@ -313,7 +339,7 @@
 {{end}}
 
 {{define "bulk-toggle"}}
-<button type="button" class="btn btn-icon btn-ghost-secondary bulk-toggle" data-bulk-toggle aria-pressed="true" title="{{t "js.bulk.hide"}}" aria-label="{{t "js.bulk.hide"}}">
+<button type="button" class="btn btn-icon btn-ghost-secondary bulk-toggle" data-bulk-toggle aria-pressed="false" title="{{t "js.bulk.show"}}" aria-label="{{t "js.bulk.show"}}">
   <svg class="icon bulk-icon-hide" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M4.12 4.12Q4.62 3.62 5.62 3.62L18.38 3.62Q20.38 3.62 20.38 5.62L20.38 18.38Q20.38 19.38 19.88 19.88M15.78 20.38L5.62 20.38Q3.62 20.38 3.62 18.38L3.62 8.22"/><path d="M2.05 2.05L21.95 21.95"/></g></svg>
   <svg class="icon bulk-icon-show" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3.62 5.62Q3.62 3.62 5.62 3.62L18.38 3.62Q20.38 3.62 20.38 5.62L20.38 18.38Q20.38 20.38 18.38 20.38L5.62 20.38Q3.62 20.38 3.62 18.38Z"/></svg>
 </button>

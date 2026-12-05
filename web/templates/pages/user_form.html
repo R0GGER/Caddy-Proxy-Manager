@@ -35,6 +35,22 @@
       <span class="form-check-label">{{t "role.admin"}}</span>
       <span class="form-check-description">{{t "users.admin_hint"}}</span>
     </label>
+    <label class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" name="can_login" {{if or .User.CanLogin .User.IsAdmin}}checked{{end}}>
+      <span class="form-check-label">{{t "users.can_login"}}</span>
+      <span class="form-check-description">{{t "users.can_login_hint"}}</span>
+    </label>
+    <div class="mt-3">
+      <label class="form-label">{{t "users.groups"}}</label>
+      {{range .Groups}}
+      <label class="form-check form-check-inline">
+        <input class="form-check-input" type="checkbox" name="groups" value="{{.ID}}" {{if $.D.InGroup .ID}}checked{{end}}>
+        <span class="form-check-label">{{.Name}}</span>
+      </label>
+      {{else}}
+      <div class="text-secondary small">{{th "users.no_groups"}}</div>
+      {{end}}
+    </div>
   </div>
   {{template "modal-footer" .}}
 </form>

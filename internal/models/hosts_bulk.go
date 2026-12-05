@@ -2,23 +2,25 @@ package models
 
 import "slices"
 
-// LinkChange adds or removes header sets, snippets and plugins on many hosts
-// at once. The All fields list the apply-to-all items: those are never
-// linked, so adding one drops its exclusion and removing one excludes it.
+// LinkChange adds or removes header sets, snippets, plugins and access rules
+// on many hosts at once. The All fields list the apply-to-all items: those are
+// never linked, so adding one drops its exclusion and removing one excludes it.
 type LinkChange struct {
-	Add          bool
-	HeaderSetIDs []int64
-	SnippetIDs   []int64
-	Plugins      []string
+	Add           bool
+	HeaderSetIDs  []int64
+	SnippetIDs    []int64
+	Plugins       []string
+	AccessRuleIDs []int64
 
-	AllHeaderSetIDs []int64
-	AllSnippetIDs   []int64
-	AllPlugins      []string
+	AllHeaderSetIDs  []int64
+	AllSnippetIDs    []int64
+	AllPlugins       []string
+	AllAccessRuleIDs []int64
 }
 
 // Empty reports whether the change touches nothing.
 func (c LinkChange) Empty() bool {
-	return len(c.HeaderSetIDs) == 0 && len(c.SnippetIDs) == 0 && len(c.Plugins) == 0
+	return len(c.HeaderSetIDs) == 0 && len(c.SnippetIDs) == 0 && len(c.Plugins) == 0 && len(c.AccessRuleIDs) == 0
 }
 
 // Apply changes the links of one host.
@@ -26,6 +28,7 @@ func (l *HostLinks) Apply(c LinkChange) {
 	l.HeaderSetIDs, l.ExcludedHeaderSetIDs = changeLinks(l.HeaderSetIDs, l.ExcludedHeaderSetIDs, c.HeaderSetIDs, c.AllHeaderSetIDs, c.Add)
 	l.SnippetIDs, l.ExcludedSnippetIDs = changeLinks(l.SnippetIDs, l.ExcludedSnippetIDs, c.SnippetIDs, c.AllSnippetIDs, c.Add)
 	l.Plugins, l.ExcludedPlugins = changeLinks(l.Plugins, l.ExcludedPlugins, c.Plugins, c.AllPlugins, c.Add)
+	l.AccessRuleIDs, l.ExcludedAccessRuleIDs = changeLinks(l.AccessRuleIDs, l.ExcludedAccessRuleIDs, c.AccessRuleIDs, c.AllAccessRuleIDs, c.Add)
 }
 
 func changeLinks[T comparable](linked, excluded, items, all []T, add bool) ([]T, []T) {

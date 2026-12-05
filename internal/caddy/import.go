@@ -347,6 +347,8 @@ func splitTopBlocks(src string) ([]rawBlock, error) {
 		kind := "site"
 		if strings.HasPrefix(header, "(") {
 			kind = "snippet"
+		} else if strings.HasPrefix(header, "&(") {
+			kind = "route"
 		}
 		blocks = append(blocks, rawBlock{kind: kind, header: header, body: body, line: startLine, comment: comment})
 		i = next
@@ -604,7 +606,7 @@ func parseSiteBlock(header, body string) (*ParsedProxy, *ParsedRedirect, error) 
 				return nil, nil, i18n.Errorf("import.multiple_directive", "respond")
 			}
 			respondDir = d
-		case "log":
+		case "log", "invoke":
 			if len(toks) > 1 && strings.HasPrefix(toks[1], ReservedPrefix) {
 				continue
 			}

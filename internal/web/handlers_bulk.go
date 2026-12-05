@@ -67,8 +67,9 @@ type bulkLinksData struct {
 	Total      int
 	HeaderSets []bulkItem
 	Snippets   []bulkItem
-	Plugins    []bulkItem
-	Add        bool
+	Plugins     []bulkItem
+	AccessRules []bulkItem
+	Add         bool
 	Error      string
 }
 
@@ -114,6 +115,10 @@ func (s *Server) bulkLinksData(kind string, ids []int64) (bulkLinksData, error) 
 	for _, p := range fd.Plugins {
 		d.Plugins = append(d.Plugins, bulkItem{Value: p.Key, Name: p.Name,
 			ApplyAll: p.ApplyAll, Used: count(func(l models.HostLinks) bool { return l.UsesPlugin(p.Key, p.ApplyAll) })})
+	}
+	for _, ar := range fd.AccessRules {
+		d.AccessRules = append(d.AccessRules, bulkItem{Value: strconv.FormatInt(ar.ID, 10), Name: ar.Name, Description: ar.Description,
+			ApplyAll: ar.ApplyAll, Used: count(func(l models.HostLinks) bool { return l.UsesAccessRule(ar) })})
 	}
 	return d, nil
 }
@@ -202,6 +207,15 @@ func (s *Server) parseLinkChange(r *http.Request, kind string) (models.LinkChang
 		}
 		if p.ApplyAll {
 			c.AllPlugins = append(c.AllPlugins, p.Key)
+		}
+	}
+	rules := formIDs(r, "access_rules")
+	for _, ar := range fd.AccessRules {
+		if slices.Contains(rules, ar.ID) {
+			c.AccessRuleIDs = append(c.AccessRuleIDs, ar.ID)
+		}
+		if ar.ApplyAll {
+			c.AllAccessRuleIDs = append(c.AllAccessRuleIDs, ar.ID)
 		}
 	}
 	return c, nil

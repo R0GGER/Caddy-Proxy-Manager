@@ -16,6 +16,7 @@
   --npm-red: #cd201f;
   --npm-pink: #f66d9b;
   --npm-indigo: #6610f2;
+  --npm-cyan: #17a2b8;
 
   --npm-ink: #495057;
   --npm-muted: #9aa0ac;
@@ -61,8 +62,10 @@ html:not([data-bs-theme-primary]) body.page-plugins  { --accent: var(--npm-purpl
 html:not([data-bs-theme-primary]) body.page-audit    { --accent: var(--npm-indigo); }
 html:not([data-bs-theme-primary]) body.page-logs     { --accent: var(--npm-teal); }
 html:not([data-bs-theme-primary]) body.page-settings-global,
-html:not([data-bs-theme-primary]) body.page-settings-caddyfile,
-html:not([data-bs-theme-primary]) body.page-users    { --accent: var(--npm-red); }
+html:not([data-bs-theme-primary]) body.page-settings-caddyfile { --accent: var(--npm-red); }
+html:not([data-bs-theme-primary]) body.page-users,
+html:not([data-bs-theme-primary]) body.page-groups,
+html:not([data-bs-theme-primary]) body.page-access-rules { --accent: var(--npm-cyan); }
 
 body {
   background: var(--npm-page);
@@ -259,6 +262,23 @@ a {
 .tag-meta {
   background: var(--npm-chip);
   color: var(--npm-ink);
+}
+
+.tag-access {
+  background: rgba(32, 107, 196, .12);
+  color: var(--tblr-primary, #206bc4);
+}
+
+.ip-list-allow,
+.ip-list-allow:focus {
+  background-color: rgba(47, 179, 68, .08);
+  border-color: rgba(47, 179, 68, .35);
+}
+
+.ip-list-deny,
+.ip-list-deny:focus {
+  background-color: rgba(214, 57, 57, .08);
+  border-color: rgba(214, 57, 57, .35);
 }
 
 .tag-warn {

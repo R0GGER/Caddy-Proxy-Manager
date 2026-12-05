@@ -37,7 +37,7 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	email := strings.TrimSpace(r.PostFormValue("email"))
 	u, err := s.store.GetUserByEmail(email)
-	if err != nil || !auth.CheckPassword(u.PasswordHash, r.PostFormValue("password")) {
+	if err != nil || !auth.CheckPassword(u.PasswordHash, r.PostFormValue("password")) || !(u.CanLogin || u.IsAdmin) {
 		time.Sleep(500 * time.Millisecond)
 		s.barePage(w, r, http.StatusUnauthorized, "login", s.T(r, "login.title"),
 			authFormData{Email: email, Error: s.T(r, "login.err.invalid")})

@@ -73,6 +73,7 @@
     const content = modalEl.querySelector('.modal-content');
     content.innerHTML = await res.text();
     initEditors(content);
+    syncShowWhen();
     modal()?.show();
   }
 
@@ -191,6 +192,7 @@
       if (container) {
         container.innerHTML = await res.text();
         initEditors(container);
+        syncShowWhen();
       } else {
         alert(t('js.save_failed', res.status));
       }
@@ -226,13 +228,16 @@
   }
 
   // data-show-when="name=a|b" shows an element while radio `name` has value a
-  // or b; a checked checkbox has the value "on".
+  // or b; a checked checkbox has the value "on". Conditions separated by a
+  // comma show it when any of them holds.
   function syncShowWhen() {
     document.querySelectorAll('[data-show-when]').forEach((el) => {
-      const [name, values] = el.dataset.showWhen.split('=');
       const scope = el.closest('form') || document;
-      const checked = scope.querySelector('input[name="' + name + '"]:checked');
-      const show = !!checked && values.split('|').includes(checked.value);
+      const show = el.dataset.showWhen.split(',').some((cond) => {
+        const [name, values] = cond.split('=');
+        const checked = scope.querySelector('input[name="' + name + '"]:checked');
+        return !!checked && values.split('|').includes(checked.value);
+      });
       const wasHidden = el.hidden;
       el.hidden = !show;
       if (show && wasHidden) refreshEditors(el);
@@ -737,11 +742,11 @@
       loadModal(btn.dataset.bulkModal + '?' + params);
     }));
 
-    // [data-bulk-toggle] hides the checkboxes; the choice is kept per list.
-    // Its icon shows what a click does.
+    // [data-bulk-toggle] shows the checkboxes, which are off until switched
+    // on; the choice is kept per list. Its icon shows what a click does.
     const toggle = root.querySelector('[data-bulk-toggle]');
     const storageKey = 'bulk-select:' + location.pathname;
-    let on = true;
+    let on = false;
     const setEnabled = (value) => {
       on = value;
       root.classList.toggle('bulk-off', !on);
@@ -755,7 +760,7 @@
       sync();
     };
     try {
-      on = localStorage.getItem(storageKey) !== 'off';
+      on = localStorage.getItem(storageKey) === 'on';
     } catch (_) { /* storage unavailable */ }
     toggle?.addEventListener('click', () => {
       try {

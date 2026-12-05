@@ -25,6 +25,19 @@ type HostLinks struct {
 	// CertificateID is the custom certificate of the host; 0 means Caddy
 	// manages the certificate itself (ACME).
 	CertificateID int64
+
+	AccessRuleIDs         []int64
+	ExcludedAccessRuleIDs []int64
+}
+
+func (l HostLinks) HasAccessRule(id int64) bool { return slices.Contains(l.AccessRuleIDs, id) }
+
+// UsesAccessRule reports whether the access rule protects the host.
+func (l HostLinks) UsesAccessRule(r AccessRule) bool {
+	if r.ApplyAll {
+		return !slices.Contains(l.ExcludedAccessRuleIDs, r.ID)
+	}
+	return l.HasAccessRule(r.ID)
 }
 
 func (l HostLinks) HasHeaderSet(id int64) bool { return slices.Contains(l.HeaderSetIDs, id) }
@@ -434,6 +447,12 @@ func (s *Store) loadLinks(hostType string, id int64) (HostLinks, error) {
 	if l.ExcludedPlugins, err = s.queryKeys(`SELECT plugin_key FROM host_plugin_exclusions WHERE host_type = ? AND host_id = ? ORDER BY plugin_key`, hostType, id); err != nil {
 		return l, err
 	}
+	if l.AccessRuleIDs, err = s.queryIDs(`SELECT rule_id FROM host_access_rules WHERE host_type = ? AND host_id = ? ORDER BY rule_id`, hostType, id); err != nil {
+		return l, err
+	}
+	if l.ExcludedAccessRuleIDs, err = s.queryIDs(`SELECT rule_id FROM host_access_rule_exclusions WHERE host_type = ? AND host_id = ? ORDER BY rule_id`, hostType, id); err != nil {
+		return l, err
+	}
 	certs, err := s.queryIDs(`SELECT certificate_id FROM host_certificates WHERE host_type = ? AND host_id = ?`, hostType, id)
 	if len(certs) > 0 {
 		l.CertificateID = certs[0]
@@ -509,6 +528,16 @@ func (s *Store) saveLinks(hostType string, id int64, l HostLinks) error {
 			return err
 		}
 	}
+	for _, rid := range l.AccessRuleIDs {
+		if _, err := s.q.Exec(`INSERT OR IGNORE INTO host_access_rules (host_type, host_id, rule_id) VALUES (?, ?, ?)`, hostType, id, rid); err != nil {
+			return err
+		}
+	}
+	for _, rid := range l.ExcludedAccessRuleIDs {
+		if _, err := s.q.Exec(`INSERT OR IGNORE INTO host_access_rule_exclusions (host_type, host_id, rule_id) VALUES (?, ?, ?)`, hostType, id, rid); err != nil {
+			return err
+		}
+	}
 	if l.CertificateID > 0 {
 		if _, err := s.q.Exec(`INSERT OR REPLACE INTO host_certificates (host_type, host_id, certificate_id) VALUES (?, ?, ?)`, hostType, id, l.CertificateID); err != nil {
 			return err
@@ -519,7 +548,8 @@ func (s *Store) saveLinks(hostType string, id int64, l HostLinks) error {
 
 func (s *Store) deleteLinks(hostType string, id int64) error {
 	for _, table := range []string{"host_header_sets", "host_snippets", "host_plugins",
-		"host_header_set_exclusions", "host_snippet_exclusions", "host_plugin_exclusions", "host_certificates"} {
+		"host_header_set_exclusions", "host_snippet_exclusions", "host_plugin_exclusions", "host_certificates",
+		"host_access_rules", "host_access_rule_exclusions"} {
 		if _, err := s.q.Exec(`DELETE FROM `+table+` WHERE host_type = ? AND host_id = ?`, hostType, id); err != nil {
 			return err
 		}

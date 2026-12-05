@@ -20,6 +20,7 @@ type Input struct {
 	FileHosts     []models.FileHost
 	Plugins       map[string]models.Plugin
 	Certificates  []models.Certificate
+	AccessRules   []models.AccessRule
 	// ReissueNames are domains whose sites are rendered as plain HTTP, so
 	// Caddy stops managing their certificates (see Applier.Reissue).
 	ReissueNames map[string]bool
@@ -48,6 +49,9 @@ func LoadInput(s *models.Store) (Input, error) {
 		return in, err
 	}
 	if in.Certificates, err = s.ListCertificates(); err != nil {
+		return in, err
+	}
+	if in.AccessRules, err = s.ListAccessRules(); err != nil {
 		return in, err
 	}
 	in.Plugins, err = s.ListPlugins()
@@ -325,6 +329,22 @@ func render(in Input) (*rendered, error) {
 		return nil
 	}
 
+	// protect adds the named route with the access checks of a host, ending
+	// with tail, and returns the line that invokes it; nil without rules.
+	protect := func(kind string, id int64, domains []string, links models.HostLinks, tail []string) ([]string, error) {
+		rules := hostAccessRules(in.AccessRules, links)
+		if len(rules) == 0 {
+			return nil, nil
+		}
+		entries, err := accessRoute(in.Settings, domains, rules, tail)
+		if err != nil {
+			return nil, err
+		}
+		name := accessRouteName(kind, id)
+		r.add(dirSites, hostFileName(kind, id, domains), "&("+name+")", entries)
+		return []string{"invoke " + name}, nil
+	}
+
 	for _, h := range in.ProxyHosts {
 		if !h.Enabled {
 			if err := disabledBlock("proxy", h.ID, h.DomainList(), h.Scheme, h.HostLinks); err != nil {
@@ -341,7 +361,12 @@ func render(in Input) (*rendered, error) {
 		if err != nil {
 			return nil, err
 		}
+		invoke, err := protect("proxy", h.ID, h.DomainList(), h.HostLinks, nil)
+		if err != nil {
+			return nil, err
+		}
 		body := append(siteLog(in.Settings, ProxyLogger(h.ID)), tls...)
+		body = append(body, invoke...)
 		body = append(body, imports(h.HostLinks)...)
 		body = append(body, sitePlugins(h.HostLinks, fmt.Sprintf("proxy_%d", h.ID), h.DomainList())...)
 		body = append(body, reverseProxy(h))
@@ -367,10 +392,19 @@ func render(in Input) (*rendered, error) {
 		if err != nil {
 			return nil, err
 		}
+		// Caddy runs redir before invoke, so a protected redirect moves into
+		// the named route behind the checks.
+		invoke, err := protect("redirect", h.ID, h.DomainList(), h.HostLinks, []string{redirect(h)})
+		if err != nil {
+			return nil, err
+		}
 		body := append(siteLog(in.Settings, RedirectLogger(h.ID)), tls...)
+		body = append(body, invoke...)
 		body = append(body, imports(h.HostLinks)...)
 		body = append(body, sitePlugins(h.HostLinks, fmt.Sprintf("redirect_%d", h.ID), h.DomainList())...)
-		body = append(body, redirect(h))
+		if invoke == nil {
+			body = append(body, redirect(h))
+		}
 		r.add(dirSites, hostFileName("redirect", h.ID, h.DomainList()), addr, body)
 	}
 
@@ -390,7 +424,12 @@ func render(in Input) (*rendered, error) {
 		if err != nil {
 			return nil, err
 		}
+		invoke, err := protect("file", h.ID, h.DomainList(), h.HostLinks, nil)
+		if err != nil {
+			return nil, err
+		}
 		body := append(siteLog(in.Settings, FileLogger(h.ID)), tls...)
+		body = append(body, invoke...)
 		body = append(body, imports(h.HostLinks)...)
 		body = append(body, sitePlugins(h.HostLinks, fmt.Sprintf("file_%d", h.ID), h.DomainList())...)
 		body = append(body, fileServer(in.Settings, h)...)

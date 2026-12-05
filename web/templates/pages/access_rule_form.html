@@ -1,0 +1,126 @@
+{{define "fragment"}}{{with .D}}
+<form method="post" action="/access-rules/{{if .IsNew}}new{{else}}{{.Rule.ID}}{{end}}" data-ajax autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <div class="modal-header">
+    <h5 class="modal-title">{{if .IsNew}}{{t "access.add"}}{{else}}{{t "access.edit"}}{{end}}</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t "common.close"}}"></button>
+  </div>
+  <div class="modal-body">
+    {{template "form-error" .Error}}
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <label class="form-label required" for="name">{{t "access.name"}}</label>
+        <input type="text" class="form-control" id="name" name="name" value="{{.Rule.Name}}" maxlength="64" required>
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label" for="description">{{t "access.description"}}</label>
+        <input type="text" class="form-control" id="description" name="description" value="{{.Rule.Description}}">
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label">{{t "access.auth_mode"}}</label>
+      {{$mode := .Rule.AuthMode}}
+      <label class="form-check">
+        <input class="form-check-input" type="radio" name="auth_mode" value="none" {{if eq $mode "none"}}checked{{end}}>
+        <span class="form-check-label">{{t "access.mode.none"}}</span>
+        <span class="form-check-description">{{t "access.mode.none_hint"}}</span>
+      </label>
+      <label class="form-check">
+        <input class="form-check-input" type="radio" name="auth_mode" value="user" {{if eq $mode "user"}}checked{{end}}>
+        <span class="form-check-label">{{t "access.mode.user"}}</span>
+        <span class="form-check-description">{{t "access.mode.user_hint"}}</span>
+      </label>
+      <label class="form-check">
+        <input class="form-check-input" type="radio" name="auth_mode" value="password" {{if eq $mode "password"}}checked{{end}}>
+        <span class="form-check-label">{{t "access.mode.password"}}</span>
+        <span class="form-check-description">{{t "access.mode.password_hint"}}</span>
+      </label>
+    </div>
+
+    <div class="row" data-show-when="auth_mode=user">
+      <div class="col-md-6 mb-3">
+        <label class="form-label">{{t "access.users"}}</label>
+        {{range .Users}}
+        <label class="form-check">
+          <input class="form-check-input" type="checkbox" name="users" value="{{.ID}}" {{if $.D.HasUser .ID}}checked{{end}}>
+          <span class="form-check-label">{{.DisplayName}}{{if not (or .CanLogin .IsAdmin)}} <i class="ti ti-lock icon text-secondary" title="{{t "users.site_only"}}"></i>{{end}}</span>
+          <span class="form-check-description">{{.Email}}</span>
+        </label>
+        {{end}}
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label">{{t "access.groups"}}</label>
+        {{range .Groups}}
+        <label class="form-check">
+          <input class="form-check-input" type="checkbox" name="groups" value="{{.ID}}" {{if $.D.HasGroup .ID}}checked{{end}}>
+          <span class="form-check-label">{{.Name}}</span>
+          {{if .Description}}<span class="form-check-description">{{.Description}}</span>{{end}}
+        </label>
+        {{else}}
+        <div class="text-secondary small">{{th "access.no_groups"}}</div>
+        {{end}}
+      </div>
+      <div class="col-12 mb-3"><small class="form-hint">{{t "access.users_hint"}}</small></div>
+    </div>
+
+    <div class="row" data-show-when="auth_mode=password">
+      <div class="col-md-6 mb-3">
+        <label class="form-label{{if not .HasPassword}} required{{end}}" for="password">{{t "access.password"}}</label>
+        <input type="password" class="form-control" id="password" name="password" minlength="8" autocomplete="new-password"
+               {{if .HasPassword}}placeholder="{{t "users.password_keep"}}"{{end}}>
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label" for="password_confirm">{{t "users.password_confirm"}}</label>
+        <input type="password" class="form-control" id="password_confirm" name="password_confirm" minlength="8" autocomplete="new-password">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-6 mb-3" data-show-when="auth_mode=none,satisfy=all|any">
+        <label class="form-label" for="allow_ips">{{t "access.allow_ips"}}</label>
+        <textarea class="form-control font-monospace ip-list-allow" id="allow_ips" name="allow_ips" rows="4" placeholder="192.168.1.0/24&#10;private_ranges" spellcheck="false">{{.Rule.AllowIPs}}</textarea>
+        <small class="form-hint">{{th "access.allow_ips_hint"}}</small>
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label" for="deny_ips">{{t "access.deny_ips"}}</label>
+        <textarea class="form-control font-monospace ip-list-deny" id="deny_ips" name="deny_ips" rows="4" placeholder="203.0.113.7&#10;198.51.100.0/24" spellcheck="false">{{.Rule.DenyIPs}}</textarea>
+        <small class="form-hint">{{t "access.deny_ips_hint"}}</small>
+      </div>
+    </div>
+
+    <div class="row" data-show-when="auth_mode=user|password">
+      <div class="col-md-6 mb-3">
+        <label class="form-label">{{t "access.satisfy"}}</label>
+        <label class="form-check">
+          <input class="form-check-input" type="radio" name="satisfy" value="all" {{if and (ne .Rule.Satisfy "any") (ne .Rule.Satisfy "login")}}checked{{end}}>
+          <span class="form-check-label">{{t "access.satisfy.all"}}</span>
+          <span class="form-check-description">{{t "access.satisfy.all_hint"}}</span>
+        </label>
+        <label class="form-check">
+          <input class="form-check-input" type="radio" name="satisfy" value="any" {{if eq .Rule.Satisfy "any"}}checked{{end}}>
+          <span class="form-check-label">{{t "access.satisfy.any"}}</span>
+          <span class="form-check-description">{{t "access.satisfy.any_hint"}}</span>
+        </label>
+        <label class="form-check">
+          <input class="form-check-input" type="radio" name="satisfy" value="login" {{if eq .Rule.Satisfy "login"}}checked{{end}}>
+          <span class="form-check-label">{{t "access.satisfy.login"}}</span>
+          <span class="form-check-description">{{t "access.satisfy.login_hint"}}</span>
+        </label>
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label" for="session_hours">{{t "access.session_hours"}}</label>
+        <input type="number" class="form-control" id="session_hours" name="session_hours" min="1" max="8760" value="{{.Rule.SessionHours}}">
+        <small class="form-hint">{{t "access.session_hours_hint"}}</small>
+      </div>
+    </div>
+
+    <label class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" name="apply_all" {{if .Rule.ApplyAll}}checked{{end}}>
+      <span class="form-check-label">{{t "access.apply_all"}}</span>
+      <span class="form-check-description">{{t "access.apply_all_hint"}}</span>
+    </label>
+  </div>
+  {{template "modal-footer" .}}
+</form>
+{{end}}{{end}}

@@ -1,4 +1,5 @@
 {{define "actions"}}
+<a href="/groups" class="btn btn-outline-primary"><i class="ti ti-users-group icon"></i><span class="ms-1">{{t "nav.groups"}}</span></a>
 <a href="#" class="btn btn-primary" data-modal-url="/users/new/form"><i class="ti ti-plus icon"></i><span class="ms-1">{{t "users.add"}}</span></a>
 {{end}}
 
@@ -7,10 +8,11 @@
   <div class="table-responsive">
     <table class="table table-vcenter card-table">
       <thead>
-        <tr><th data-sort>{{t "users.name"}}</th><th data-sort>{{t "users.email"}}</th><th data-sort>{{t "users.role"}}</th><th data-sort>{{t "users.language"}}</th><th data-sort="num">{{t "users.created"}}</th><th class="w-1"></th></tr>
+        <tr><th data-sort>{{t "users.name"}}</th><th data-sort>{{t "users.email"}}</th><th data-sort>{{t "users.role"}}</th><th>{{t "users.groups"}}</th><th data-sort>{{t "users.language"}}</th><th data-sort="num">{{t "users.created"}}</th><th class="w-1"></th></tr>
       </thead>
       <tbody>
-      {{range .D}}
+      {{$names := .D.GroupNames}}
+      {{range .D.Users}}
         <tr>
           <td data-sort-value="{{.Name}}">
             <div class="d-flex align-items-center">
@@ -20,7 +22,8 @@
             </div>
           </td>
           <td>{{.Email}}</td>
-          <td>{{if .IsAdmin}}<span class="tag tag-header">{{t "role.admin"}}</span>{{else}}<span class="tag tag-meta">{{t "role.user"}}</span>{{end}}</td>
+          <td>{{if .IsAdmin}}<span class="tag tag-header">{{t "role.admin"}}</span>{{else if .CanLogin}}<span class="tag tag-meta">{{t "role.user"}}</span>{{else}}<span class="tag tag-meta" title="{{t "users.site_only_hint"}}"><i class="ti ti-lock icon me-1"></i>{{t "users.site_only"}}</span>{{end}}</td>
+          <td>{{range .GroupIDs}}{{with index $names .}}<span class="tag tag-meta">{{.}}</span>{{end}}{{else}}<span class="text-secondary">-</span>{{end}}</td>
           <td class="text-secondary">{{$code := .Language}}{{range languages}}{{if eq .Code $code}}{{.Name}}{{end}}{{end}}{{if eq $code ""}}{{t "lang.auto"}}{{end}}</td>
           <td class="text-secondary" data-sort-value="{{.CreatedAt}}">{{fmtTime .CreatedAt}}</td>
           <td>

@@ -1,0 +1,206 @@
+package web
+
+import (
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"io/fs"
+	"log"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"cpm/internal/access"
+	"cpm/internal/auth"
+	"cpm/internal/models"
+)
+
+const accessCSRFCookie = "cpm_access_csrf"
+
+// accessFailDelay slows down guessing on top of the rate limiter.
+var accessFailDelay = 500 * time.Millisecond
+
+type accessLoginData struct {
+	Host         string
+	RuleName     string
+	PasswordOnly bool
+	Username     string
+	Back         string
+	Error        string
+}
+
+// accessRoutes serves the pages below access.Prefix. Caddy proxies them on
+// every protected domain, so they use their own CSRF cookie and never the
+// session of the CPM UI.
+func (s *Server) accessRoutes(staticFS fs.FS) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("GET "+access.Prefix+"/static/", http.StripPrefix(access.Prefix+"/static/", cacheControl(http.FileServerFS(staticFS))))
+	mux.HandleFunc("GET "+access.Prefix+"/verify", s.accessVerify)
+	mux.HandleFunc("GET "+access.Prefix+"/login", s.accessLoginForm)
+	mux.HandleFunc("POST "+access.Prefix+"/login", s.accessLogin)
+	mux.HandleFunc(access.Prefix+"/logout", s.accessLogout)
+	return securityHeaders(mux)
+}
+
+// accessBack is the local path to return to after logging in.
+func accessBack(p string) string {
+	p = localPath(p, "/")
+	if strings.HasPrefix(p, access.Prefix+"/") {
+		return "/"
+	}
+	return p
+}
+
+// accessVerify answers the forward_auth check of Caddy: 200 lets the request
+// pass, anything else is returned to the visitor.
+func (s *Server) accessVerify(w http.ResponseWriter, r *http.Request) {
+	id, _ := strconv.ParseInt(r.URL.Query().Get("rule"), 10, 64)
+	rule, err := s.store.GetAccessRule(id)
+	if err != nil {
+		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		return
+	}
+	if !rule.HasLogin() {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	if ident, ok := s.access.Check(r, s.store, rule); ok {
+		if u := ident.User; u != nil {
+			w.Header().Set("X-CPM-User", u.DisplayName())
+			w.Header().Set("X-CPM-Email", u.Email)
+			if len(ident.Groups) > 0 {
+				w.Header().Set("X-CPM-Groups", strings.Join(ident.Groups, ", "))
+			}
+		}
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	if r.Header.Get("X-Forwarded-Method") != "" && r.Header.Get("X-Forwarded-Method") != http.MethodGet && r.Header.Get("X-Forwarded-Method") != http.MethodHead {
+		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
+		return
+	}
+	back := accessBack(r.Header.Get("X-Forwarded-Uri"))
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, access.Prefix+"/login?rd="+url.QueryEscape(back), http.StatusFound)
+}
+
+// accessRule returns the login rule Caddy named in the request.
+func (s *Server) accessRule(r *http.Request) (models.AccessRule, bool) {
+	id, err := strconv.ParseInt(r.Header.Get(access.RuleHeader), 10, 64)
+	if err != nil {
+		return models.AccessRule{}, false
+	}
+	rule, err := s.store.GetAccessRule(id)
+	return rule, err == nil && rule.HasLogin()
+}
+
+func accessCSRF(w http.ResponseWriter, r *http.Request) string {
+	if c, err := r.Cookie(accessCSRFCookie); err == nil && len(c.Value) == 64 {
+		return c.Value
+	}
+	buf := make([]byte, 32)
+	_, _ = rand.Read(buf)
+	token := hex.EncodeToString(buf)
+	http.SetCookie(w, &http.Cookie{
+		Name: accessCSRFCookie, Value: token, Path: access.Prefix + "/", HttpOnly: true,
+		Secure: secureRequest(r), SameSite: http.SameSiteStrictMode,
+	})
+	return token
+}
+
+func secureRequest(r *http.Request) bool {
+	return r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+}
+
+func (s *Server) renderAccessLogin(w http.ResponseWriter, r *http.Request, status int, rule models.AccessRule, d accessLoginData) {
+	d.Host = r.Host
+	d.RuleName = rule.Name
+	d.PasswordOnly = rule.AuthMode == models.AuthPassword
+	w.Header().Set("Cache-Control", "no-store")
+	s.r.execute(w, status, s.lang(r), "access_login", "access_login", &PageData{
+		Title: s.T(r, "access.login.title"),
+		CSRF:  accessCSRF(w, r),
+		D:     d,
+	})
+}
+
+func (s *Server) accessLoginForm(w http.ResponseWriter, r *http.Request) {
+	rule, ok := s.accessRule(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	back := accessBack(r.URL.Query().Get("rd"))
+	if _, ok := s.access.Check(r, s.store, rule); ok {
+		http.Redirect(w, r, back, http.StatusSeeOther)
+		return
+	}
+	s.renderAccessLogin(w, r, http.StatusOK, rule, accessLoginData{Back: back})
+}
+
+func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
+	rule, ok := s.accessRule(r)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	c, err := r.Cookie(accessCSRFCookie)
+	if err != nil || subtle.ConstantTimeCompare([]byte(c.Value), []byte(r.PostFormValue("csrf_token"))) != 1 {
+		http.Error(w, s.T(r, "error.csrf"), http.StatusForbidden)
+		return
+	}
+	d := accessLoginData{Back: accessBack(r.PostFormValue("rd")), Username: strings.TrimSpace(r.PostFormValue("username"))}
+	ip := access.ClientIP(r)
+	key := strconv.FormatInt(rule.ID, 10) + "|" + ip
+	if s.access.Limiter.Blocked(key) {
+		d.Error = s.T(r, "access.login.err.blocked")
+		s.renderAccessLogin(w, r, http.StatusTooManyRequests, rule, d)
+		return
+	}
+
+	password := r.PostFormValue("password")
+	var userID int64
+	var hash string
+	switch rule.AuthMode {
+	case models.AuthPassword:
+		if auth.CheckPassword(rule.PasswordHash, password) {
+			hash = rule.PasswordHash
+		}
+	case models.AuthUser:
+		if u, err := s.store.GetUserByEmail(d.Username); err == nil && auth.CheckPassword(u.PasswordHash, password) {
+			if groups, err := s.store.GetUserGroupIDs(u.ID); err == nil && rule.AllowsUser(u, groups) {
+				userID, hash = u.ID, u.PasswordHash
+			}
+		}
+	}
+	if hash == "" {
+		s.access.Limiter.Fail(key)
+		log.Printf("access: failed login for rule %q on %s from %s", rule.Name, r.Host, ip)
+		time.Sleep(accessFailDelay)
+		d.Error = s.T(r, "access.login.err.invalid")
+		if rule.AuthMode == models.AuthPassword {
+			d.Error = s.T(r, "access.login.err.password")
+		}
+		s.renderAccessLogin(w, r, http.StatusUnauthorized, rule, d)
+		return
+	}
+	s.access.Limiter.Reset(key)
+	sess := s.access.NewSession(rule, userID, hash)
+	http.SetCookie(w, &http.Cookie{
+		Name:     access.CookieName,
+		Value:    s.access.Encode(sess),
+		Path:     "/",
+		Expires:  time.Unix(sess.Expires, 0),
+		HttpOnly: true,
+		Secure:   secureRequest(r),
+		SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, d.Back, http.StatusSeeOther)
+}
+
+func (s *Server) accessLogout(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{Name: access.CookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: secureRequest(r)})
+	http.Redirect(w, r, access.Prefix+"/login", http.StatusSeeOther)
+}

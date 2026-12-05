@@ -1,0 +1,180 @@
+{
+	admin 0.0.0.0:2019
+	email me@example.com
+}
+
+(cpm_error_404) {
+	header Content-Type "text/html; charset=utf-8"
+	header Cache-Control "no-store"
+	respond <<CPM_HTML
+		<h1>Niet gevonden</h1>
+		CPM_HTML 404
+}
+
+(cpm_disabled) {
+	header Retry-After "3600"
+	header Content-Type "text/html; charset=utf-8"
+	header Cache-Control "no-store"
+	respond <<CPM_HTML
+		<style>
+			p { margin: 0 }
+		</style>
+
+		<p>{host} is uit</p>
+		CPM_HTML 503
+}
+
+(sec_headers) {
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+}
+
+(cors) {
+	header Access-Control-Allow-Origin *
+}
+
+(compression) {
+	encode zstd gzip
+}
+
+(logging) {
+	log
+}
+
+&(cpm_access_proxy_1) {
+	route {
+		request_header -X-CPM-User
+		request_header -X-CPM-Email
+		request_header -X-CPM-Groups
+		@cpm_outside_1 not client_ip private_ranges 203.0.113.0/24
+		error @cpm_outside_1 403
+	}
+}
+
+office.example.com {
+	invoke cpm_access_proxy_1
+	import logging
+	reverse_proxy 10.0.0.1:80
+}
+
+&(cpm_access_proxy_2) {
+	route {
+		request_header -X-CPM-User
+		request_header -X-CPM-Email
+		request_header -X-CPM-Groups
+		@cpm_deny_4 client_ip 198.51.100.7 2001:db8::/32
+		error @cpm_deny_4 403
+		reverse_proxy /.cpm-access/* 127.0.0.1:8080 {
+			header_up X-CPM-Rule 2
+		}
+		forward_auth 127.0.0.1:8080 {
+			uri /.cpm-access/verify?rule=2
+			copy_headers X-CPM-User X-CPM-Email X-CPM-Groups
+		}
+	}
+}
+
+team.example.com {
+	invoke cpm_access_proxy_2
+	import logging
+	reverse_proxy 10.0.0.2:80
+	handle /api/* {
+		respond "api"
+	}
+}
+
+&(cpm_access_proxy_3) {
+	route {
+		request_header -X-CPM-User
+		request_header -X-CPM-Email
+		request_header -X-CPM-Groups
+		@cpm_deny_4 client_ip 198.51.100.7 2001:db8::/32
+		error @cpm_deny_4 403
+		reverse_proxy /.cpm-access/* 127.0.0.1:8080 {
+			header_up X-CPM-Rule 3
+		}
+		@cpm_login_3 not client_ip 192.168.1.0/24
+		forward_auth @cpm_login_3 127.0.0.1:8080 {
+			uri /.cpm-access/verify?rule=3
+			copy_headers X-CPM-User X-CPM-Email X-CPM-Groups
+		}
+	}
+}
+
+mixed.example.com {
+	invoke cpm_access_proxy_3
+	import logging
+	reverse_proxy 10.0.0.3:80
+}
+
+&(cpm_access_proxy_4) {
+	route {
+		request_header -X-CPM-User
+		request_header -X-CPM-Email
+		request_header -X-CPM-Groups
+		@cpm_deny_4 client_ip 198.51.100.7 2001:db8::/32
+		error @cpm_deny_4 403
+	}
+}
+
+public.example.com {
+	invoke cpm_access_proxy_4
+	import logging
+	reverse_proxy 10.0.0.4:80
+}
+
+off.example.com {
+	import cpm_disabled
+}
+
+&(cpm_access_redirect_1) {
+	route {
+		request_header -X-CPM-User
+		request_header -X-CPM-Email
+		request_header -X-CPM-Groups
+		@cpm_deny_4 client_ip 198.51.100.7 2001:db8::/32
+		error @cpm_deny_4 403
+		@cpm_outside_5 not client_ip 10.0.0.0/8
+		error @cpm_outside_5 403
+		reverse_proxy /.cpm-access/* 127.0.0.1:8080 {
+			header_up X-CPM-Rule 5
+		}
+		forward_auth 127.0.0.1:8080 {
+			uri /.cpm-access/verify?rule=5
+			copy_headers X-CPM-User X-CPM-Email X-CPM-Groups
+		}
+		redir https://intranet.example.com 302
+	}
+}
+
+go.example.com {
+	invoke cpm_access_redirect_1
+	import logging
+}
+
+&(cpm_access_file_1) {
+	route {
+		request_header -X-CPM-User
+		request_header -X-CPM-Email
+		request_header -X-CPM-Groups
+		@cpm_deny_4 client_ip 198.51.100.7 2001:db8::/32
+		error @cpm_deny_4 403
+		reverse_proxy /.cpm-access/* 127.0.0.1:8080 {
+			header_up X-CPM-Rule 2
+		}
+		forward_auth 127.0.0.1:8080 {
+			uri /.cpm-access/verify?rule=2
+			copy_headers X-CPM-User X-CPM-Email X-CPM-Groups
+		}
+	}
+}
+
+files.example.com {
+	invoke cpm_access_file_1
+	import logging
+	root * /file_server/docs
+	file_server
+}
+

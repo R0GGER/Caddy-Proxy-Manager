@@ -41,6 +41,7 @@ func splitBlocks(caddyfile string) []block {
 	var out []block
 	var cur *block
 	var b strings.Builder
+	var route string
 	for _, line := range strings.Split(caddyfile, "\n") {
 		if cur == nil {
 			trimmed := strings.TrimSpace(line)
@@ -52,8 +53,15 @@ func splitBlocks(caddyfile string) []block {
 			continue
 		}
 		if line == "}" {
-			cur.text = b.String()
-			out = append(out, *cur)
+			// A named route is written just before the site that invokes
+			// it, so its changes count as changes of that site.
+			if strings.HasPrefix(cur.header, "&(") {
+				route += cur.header + "\n" + b.String()
+			} else {
+				cur.text = route + b.String()
+				route = ""
+				out = append(out, *cur)
+			}
 			cur = nil
 			continue
 		}

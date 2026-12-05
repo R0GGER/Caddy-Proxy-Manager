@@ -27,6 +27,9 @@ type Config struct {
 	// Initial values for the Admin listen and log address fields (Global page).
 	AdminListen string
 	LogAddress  string
+	// AccessAddress is the initial host:port where Caddy reaches CPM for the
+	// logins of access rules.
+	AccessAddress string
 	// CaddyRun is the command CPM starts Caddy with; empty means Caddy runs
 	// elsewhere.
 	CaddyRun []string
@@ -45,8 +48,13 @@ func Load() (*Config, error) {
 		CaddyConfigDir: env("CADDY_CONFIG_DIR", ""),
 		AdminListen:    env("ADMIN_LISTEN", ""),
 		LogAddress:     env("LOG_ADDRESS", ""),
+		AccessAddress:  env("ACCESS_ADDRESS", ""),
 		CaddyRun:       strings.Fields(env("CADDY_RUN", "")),
 		CaddyDataDir:   env("CADDY_DATA_DIR", ""),
+	}
+	if cfg.AccessAddress == "" && len(cfg.CaddyRun) > 0 {
+		// Caddy runs next to CPM, so it reaches CPM on the loopback address.
+		cfg.AccessAddress = "127.0.0.1:" + env("PORT", "8080")
 	}
 	switch mode := strings.ToLower(env("CONFIG_MODE", "")); mode {
 	case "":

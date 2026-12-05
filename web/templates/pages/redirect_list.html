@@ -3,7 +3,7 @@
 {{end}}
 
 {{define "content"}}
-<div class="card" data-host-filter>
+<div class="card bulk-off" data-host-filter>
   {{if .D.RedirectHosts}}{{template "host-filter"}}{{template "host-bulk-bar" $}}{{end}}
   <div class="table-responsive">
     <table class="table table-vcenter card-table">

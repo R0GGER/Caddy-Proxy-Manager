@@ -2,7 +2,7 @@
 {{range .Items}}
 <label class="form-check mb-3">
   <input class="form-check-input" type="checkbox" name="{{$.Name}}" value="{{.Value}}">
-  <span class="form-check-label">{{if eq $.Name "plugins"}}{{.Name}}{{else}}<code>import {{.Name}}</code>{{end}}{{if .ApplyAll}} <span class="tag tag-meta ms-1" title="{{t "hosttabs.apply_all_hint"}}">{{t "sets.all_hosts"}}</span>{{end}} <span class="text-secondary small ms-1">{{t "bulk.used" .Used $.Total}}</span></span>
+  <span class="form-check-label">{{if eq $.Name "plugins"}}{{.Name}}{{else if eq $.Name "access_rules"}}<i class="ti ti-lock-access icon text-secondary me-1"></i>{{.Name}}{{else}}<code>import {{.Name}}</code>{{end}}{{if .ApplyAll}} <span class="tag tag-meta ms-1" title="{{t "hosttabs.apply_all_hint"}}">{{t "sets.all_hosts"}}</span>{{end}} <span class="text-secondary small ms-1">{{t "bulk.used" .Used $.Total}}</span></span>
   {{if eq $.Name "plugins"}}<span class="form-check-description">{{tk "plugin." .Value ".description"}}</span>{{else if .Description}}<span class="form-check-description">{{.Description}}</span>{{end}}
 </label>
 {{else}}
@@ -36,6 +36,7 @@
       <li class="nav-item" role="presentation"><a href="#bulk-tab-headers" class="nav-link active" data-bs-toggle="tab" role="tab">{{t "nav.headers"}}</a></li>
       <li class="nav-item" role="presentation"><a href="#bulk-tab-snippets" class="nav-link" data-bs-toggle="tab" role="tab">{{t "nav.snippets"}}</a></li>
       {{if .Plugins}}<li class="nav-item" role="presentation"><a href="#bulk-tab-plugins" class="nav-link" data-bs-toggle="tab" role="tab">{{t "nav.plugins"}}</a></li>{{end}}
+      <li class="nav-item" role="presentation"><a href="#bulk-tab-access" class="nav-link" data-bs-toggle="tab" role="tab">{{t "hosttabs.access"}}</a></li>
     </ul>
     <div class="tab-content">
       <div class="tab-pane active show" id="bulk-tab-headers" role="tabpanel">
@@ -49,6 +50,9 @@
         {{template "bulk-link-items" (.Group "plugins" .Plugins)}}
       </div>
       {{end}}
+      <div class="tab-pane" id="bulk-tab-access" role="tabpanel">
+        {{template "bulk-link-items" (.Group "access_rules" .AccessRules)}}
+      </div>
     </div>
   </div>
   <div class="modal-footer">

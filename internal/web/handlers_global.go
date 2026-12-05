@@ -210,6 +210,12 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 			err = i18n.Errorf("global.err.log_address")
 		}
 	}
+	st.AccessAddress = strings.TrimSpace(r.PostFormValue("access_address"))
+	if err == nil && st.AccessAddress != "" {
+		if host, port, e := net.SplitHostPort(st.AccessAddress); e != nil || host == "" || port == "" || strings.ContainsAny(st.AccessAddress, " \t{}") {
+			err = i18n.Errorf("global.err.access_address")
+		}
+	}
 	if err == nil && strings.ContainsAny(st.AdminListen, " \t{}") {
 		err = i18n.Errorf("global.err.admin_listen")
 	}

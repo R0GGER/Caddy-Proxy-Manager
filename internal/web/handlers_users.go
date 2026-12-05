@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 
 	"cpm/internal/i18n"
@@ -9,9 +10,18 @@ import (
 )
 
 type userFormData struct {
-	User  models.User
-	IsNew bool
-	Error string
+	User   models.User
+	Groups []models.Group
+	IsNew  bool
+	Error  string
+}
+
+// InGroup reports whether the user being edited is a member of the group.
+func (d userFormData) InGroup(id int64) bool { return slices.Contains(d.User.GroupIDs, id) }
+
+type usersListData struct {
+	Users      []models.User
+	GroupNames map[int64]string
 }
 
 func (s *Server) usersList(w http.ResponseWriter, r *http.Request) {
@@ -20,7 +30,21 @@ func (s *Server) usersList(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.page(w, r, http.StatusOK, "users_list", s.T(r, "nav.users"), "users", users)
+	groups, err := s.store.ListGroups()
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d := usersListData{Users: users, GroupNames: map[int64]string{}}
+	for _, g := range groups {
+		d.GroupNames[g.ID] = g.Name
+	}
+	s.page(w, r, http.StatusOK, "users_list", s.T(r, "nav.users"), "users", d)
+}
+
+func (s *Server) userFormData(u models.User, isNew bool) (userFormData, error) {
+	groups, err := s.store.ListGroups()
+	return userFormData{User: u, Groups: groups, IsNew: isNew}, err
 }
 
 func (s *Server) userForm(w http.ResponseWriter, r *http.Request) {
@@ -29,14 +53,22 @@ func (s *Server) userForm(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	data := userFormData{IsNew: id == 0}
+	u := models.User{CanLogin: true}
 	if id > 0 {
-		u, err := s.store.GetUser(id)
-		if err != nil {
+		var err error
+		if u, err = s.store.GetUser(id); err != nil {
 			http.NotFound(w, r)
 			return
 		}
-		data.User = u
+		if u.GroupIDs, err = s.store.GetUserGroupIDs(id); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
+	data, err := s.userFormData(u, id == 0)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
 	}
 	s.fragment(w, r, http.StatusOK, "user_form", data)
 }
@@ -59,7 +91,9 @@ func (s *Server) userSave(w http.ResponseWriter, r *http.Request) {
 	u.Name = strings.TrimSpace(r.PostFormValue("name"))
 	u.Email = strings.TrimSpace(r.PostFormValue("email"))
 	u.IsAdmin = r.PostFormValue("is_admin") == "on"
+	u.CanLogin = r.PostFormValue("can_login") == "on" || u.IsAdmin
 	u.Language = formLanguage(r)
+	u.GroupIDs = formIDs(r, "groups")
 
 	err := validateUser(&u, r.PostFormValue("password"), r.PostFormValue("password_confirm"), id == 0)
 	if err == nil && wasAdmin && !u.IsAdmin {
@@ -73,10 +107,21 @@ func (s *Server) userSave(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err == nil {
-		err = s.store.SaveUser(&u)
+		err = s.store.InTx(func(tx *models.Store) error {
+			if err := tx.SaveUser(&u); err != nil {
+				return err
+			}
+			return tx.SetUserGroups(u.ID, u.GroupIDs)
+		})
 	}
 	if err != nil {
-		s.fragment(w, r, http.StatusUnprocessableEntity, "user_form", userFormData{User: u, IsNew: id == 0, Error: s.errText(r, err)})
+		d, derr := s.userFormData(u, id == 0)
+		if derr != nil {
+			s.serverError(w, r, derr)
+			return
+		}
+		d.Error = s.errText(r, err)
+		s.fragment(w, r, http.StatusUnprocessableEntity, "user_form", d)
 		return
 	}
 	setFlash(w, "success", s.T(r, "flash.user_saved", u.Email))

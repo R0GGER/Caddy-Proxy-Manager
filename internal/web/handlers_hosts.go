@@ -35,6 +35,7 @@ type hostListData struct {
 	Settings      models.Settings
 	HeaderNames   map[int64]string
 	SnippetNames  map[int64]string
+	AccessNames   map[int64]string
 	Snippets      []models.Set
 	ShowFavicons  bool
 	Favicons      map[string]string
@@ -109,6 +110,9 @@ func (d hostListData) Tags(l models.HostLinks) []hostTag {
 	for _, k := range l.ExcludedPlugins {
 		excluded[hostTag{Kind: "plugin", Name: k}] = true
 	}
+	for _, id := range l.ExcludedAccessRuleIDs {
+		excluded[hostTag{Kind: "access", Name: d.AccessNames[id]}] = true
+	}
 	var out []hostTag
 	seen := map[hostTag]bool{}
 	for _, tg := range d.Always {
@@ -132,6 +136,9 @@ func (d hostListData) Tags(l models.HostLinks) []hostTag {
 	}
 	for _, k := range l.Plugins {
 		add("plugin", k)
+	}
+	for _, id := range l.AccessRuleIDs {
+		add("access", d.AccessNames[id])
 	}
 	return out
 }
@@ -166,6 +173,7 @@ type hostFormData struct {
 	ShowFavicons  bool
 	Favicons      []faviconField
 	Certificates  []models.Certificate
+	AccessRules   []models.AccessRule
 	Error         string
 }
 
@@ -181,7 +189,7 @@ func (d hostFormData) Links() models.HostLinks {
 }
 
 func (s *Server) hostListData() (hostListData, error) {
-	d := hostListData{HeaderNames: map[int64]string{}, SnippetNames: map[int64]string{}}
+	d := hostListData{HeaderNames: map[int64]string{}, SnippetNames: map[int64]string{}, AccessNames: map[int64]string{}}
 	headers, err := s.store.ListSets(models.KindHeaderSets)
 	if err != nil {
 		return d, err
@@ -210,6 +218,16 @@ func (s *Server) hostListData() (hostListData, error) {
 	for _, def := range caddy.Plugins {
 		if p := plugins[def.Key]; def.PerHost && p.Enabled && p.ApplyAll {
 			d.Always = append(d.Always, hostTag{Kind: "plugin", Name: def.Key, Always: true})
+		}
+	}
+	rules, err := s.store.ListAccessRules()
+	if err != nil {
+		return d, err
+	}
+	for _, ar := range rules {
+		d.AccessNames[ar.ID] = ar.Name
+		if ar.ApplyAll {
+			d.Always = append(d.Always, hostTag{Kind: "access", Name: ar.Name, Always: true})
 		}
 	}
 	if d.Settings, err = s.store.GetSettings(); err != nil {
@@ -321,6 +339,9 @@ func (s *Server) hostFormData(kind string, isNew bool) (hostFormData, error) {
 	if d.Certificates, err = s.store.ListCertificates(); err != nil {
 		return d, err
 	}
+	if d.AccessRules, err = s.store.ListAccessRules(); err != nil {
+		return d, err
+	}
 	plugins, err := s.store.ListPlugins()
 	if err != nil {
 		return d, err
@@ -352,6 +373,7 @@ func parseLinks(r *http.Request) models.HostLinks {
 		}
 	}
 	l.Plugins, l.ExcludedPlugins = splitApplyAll(plugins, all)
+	l.AccessRuleIDs, l.ExcludedAccessRuleIDs = splitApplyAll(formIDs(r, "access_rules"), formIDs(r, "access_rules_all"))
 	if id, err := strconv.ParseInt(r.PostFormValue("certificate_id"), 10, 64); err == nil && id > 0 {
 		l.CertificateID = id
 	}

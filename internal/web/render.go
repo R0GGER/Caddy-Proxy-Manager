@@ -53,7 +53,16 @@ func (d *PageData) OptionsActive() bool {
 
 // SettingsActive reports whether the Settings dropdown should be highlighted.
 func (d *PageData) SettingsActive() bool {
-	return strings.HasPrefix(d.Active, "settings-") || d.Active == "users"
+	return strings.HasPrefix(d.Active, "settings-")
+}
+
+// PermissionsActive reports whether the Permissions dropdown should be highlighted.
+func (d *PageData) PermissionsActive() bool {
+	switch d.Active {
+	case "users", "groups", "access-rules":
+		return true
+	}
+	return false
 }
 
 // HelpActive reports whether the Help dropdown should be highlighted.

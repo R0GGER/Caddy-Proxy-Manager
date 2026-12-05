@@ -17,6 +17,7 @@ Most settings live in the web UI under **Settings > Global**. Environment variab
 | `CPM_CADDY_CONFIG_DIR` | same as above | The same folder as Caddy sees it (only when paths differ) |
 | `CPM_LOG_ADDRESS` | none | First value for **Logs to Caddy Proxy Manager** |
 | `CPM_ADMIN_LISTEN` | `0.0.0.0:2019` | First value for **Admin listen (in Caddy)** |
+| `CPM_ACCESS_ADDRESS` | `127.0.0.1:8080` in the all-in-one image, otherwise none | First value for **Access address (CPM for Caddy)**: where Caddy reaches the web UI of CPM to check the logins of [access rules](using-cpm.md#access-rules) |
 | `CPM_CADDY_RUN` | none | Command to start Caddy (all-in-one image only) |
 | `CPM_CADDY_DATA_DIR` | `$XDG_DATA_HOME/caddy`, else `/data/caddy` | Caddy's data folder as CPM sees it, for the [Certificates](using-cpm.md#certificates) page. The all-in-one image finds it on its own. With Caddy on the host, mount its data folder (usually `/var/lib/caddy/.local/share/caddy`) into CPM with write access and point this variable at it |
 | `GOMEMLIMIT` | none | Optional soft memory limit for CPM and Caddy, for example `300MiB`. See [Memory limit](#memory-limit-gomemlimit) |
@@ -103,7 +104,7 @@ services:
 | **Caddy connection** | **Caddy Admin URL**, **Admin listen (in Caddy)** |
 | **Certificates** | **ACME email address**, **Dry-run (no real certificates)**, **Cloudflare API token** |
 | **Interface** | **Primary color** (a color per menu item, or one fixed color for every page: blue, azure, indigo, purple, pink, red, orange, yellow, lime, green, teal, cyan or inverted), **Show favicons**, **Show Help menu**, **Check up/down status of hosts**, **Check interval (seconds)** |
-| **Logging** | **Logs to Caddy Proxy Manager** (for example `cpm:9514`), **Minimum log level** |
+| **Logging** | **Logs to Caddy Proxy Manager** (for example `cpm:9514`), **Minimum log level**, **Access address (CPM for Caddy)** (for example `cpm:8080`, needed for [access rules](using-cpm.md#access-rules) with a login) |
 | **Configuration storage** | **File + load** (recommended) or **Memory**, folders, **File server root** |
 
 Custom certificates are uploaded on the **Certificates** page, not here; see [Certificates](using-cpm.md#certificates).

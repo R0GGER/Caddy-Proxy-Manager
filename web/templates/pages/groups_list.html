@@ -1,0 +1,41 @@
+{{define "actions"}}
+<a href="/users" class="btn btn-outline-primary"><i class="ti ti-users icon"></i><span class="ms-1">{{t "nav.users"}}</span></a>
+<a href="#" class="btn btn-primary" data-modal-url="/groups/new/form"><i class="ti ti-plus icon"></i><span class="ms-1">{{t "groups.add"}}</span></a>
+{{end}}
+
+{{define "content"}}
+<div class="card">
+  <div class="card-body text-secondary small">{{th "groups.intro"}}</div>
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead>
+        <tr><th data-sort>{{t "groups.name"}}</th><th>{{t "groups.members"}}</th><th data-sort="num">{{t "users.created"}}</th><th class="w-1"></th></tr>
+      </thead>
+      <tbody>
+      {{$names := .D.UserNames}}
+      {{range .D.Groups}}
+        <tr>
+          <td data-sort-value="{{.Name}}">
+            <div>{{.Name}}</div>
+            {{if .Description}}<div class="text-secondary small">{{.Description}}</div>{{end}}
+          </td>
+          <td>{{range .MemberIDs}}{{with index $names .}}<span class="tag tag-meta">{{.}}</span>{{end}}{{else}}<span class="text-secondary">-</span>{{end}}</td>
+          <td class="text-secondary" data-sort-value="{{.CreatedAt}}">{{fmtTime .CreatedAt}}</td>
+          <td>
+            <div class="btn-list">
+              <a href="#" class="btn btn-icon btn-ghost-primary" title="{{t "common.edit"}}" data-modal-url="/groups/{{.ID}}/form"><i class="ti ti-pencil icon"></i></a>
+              <form method="post" action="/groups/{{.ID}}/delete">
+                <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                <button type="submit" class="btn btn-icon btn-ghost-danger" title="{{t "common.delete"}}" data-confirm="{{t "groups.confirm_delete" .Name}}"><i class="ti ti-trash icon"></i></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {{else}}
+        <tr><td colspan="4" class="text-center text-secondary py-4">{{t "groups.empty"}}</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}

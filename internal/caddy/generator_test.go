@@ -506,6 +506,95 @@ func TestGenerateDefaultSite(t *testing.T) {
 	}
 }
 
+func accessInput() Input {
+	in := baseInput()
+	in.Settings.AccessAddress = "127.0.0.1:8080"
+	in.AccessRules = []models.AccessRule{
+		{ID: 1, Name: "Office only", AuthMode: models.AuthNone, Satisfy: models.SatisfyAll, AllowIPs: "private_ranges\n203.0.113.0/24"},
+		{ID: 2, Name: "Team", AuthMode: models.AuthUser, Satisfy: models.SatisfyAll},
+		{ID: 3, Name: "Team or office", AuthMode: models.AuthUser, Satisfy: models.SatisfyAny, AllowIPs: "192.168.1.0/24"},
+		{ID: 4, Name: "Blacklist", AuthMode: models.AuthNone, Satisfy: models.SatisfyAll, DenyIPs: "198.51.100.7\n2001:db8::/32", ApplyAll: true},
+		{ID: 5, Name: "Shared password", AuthMode: models.AuthPassword, Satisfy: models.SatisfyAll, AllowIPs: "10.0.0.0/8"},
+	}
+	return in
+}
+
+func TestGenerateAccessRules(t *testing.T) {
+	in := accessInput()
+	in.ProxyHosts = []models.ProxyHost{
+		{ID: 1, Domains: "office.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "10.0.0.1:80", Enabled: true,
+			HostLinks: models.HostLinks{AccessRuleIDs: []int64{1}, ExcludedAccessRuleIDs: []int64{4}}},
+		{ID: 2, Domains: "team.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "10.0.0.2:80", Enabled: true,
+			HostLinks: models.HostLinks{AccessRuleIDs: []int64{2}}, ExtraConfig: "handle /api/* {\n\trespond \"api\"\n}"},
+		{ID: 3, Domains: "mixed.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "10.0.0.3:80", Enabled: true,
+			HostLinks: models.HostLinks{AccessRuleIDs: []int64{3}}},
+		{ID: 4, Domains: "public.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "10.0.0.4:80", Enabled: true},
+		{ID: 5, Domains: "off.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "10.0.0.5:80", Enabled: false,
+			HostLinks: models.HostLinks{AccessRuleIDs: []int64{2}}},
+	}
+	in.RedirectHosts = []models.RedirectHost{
+		{ID: 1, Domains: "go.example.com", Scheme: "auto", ForwardScheme: "https", Target: "intranet.example.com", StatusCode: 302, Enabled: true,
+			HostLinks: models.HostLinks{AccessRuleIDs: []int64{5}}},
+	}
+	in.FileHosts = []models.FileHost{
+		{ID: 1, Domains: "files.example.com", Scheme: "auto", Folder: "docs", Enabled: true,
+			HostLinks: models.HostLinks{AccessRuleIDs: []int64{2}}},
+	}
+	got, err := Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	golden(t, "access", got)
+
+	files, err := GenerateFiles(in, "/etc/caddy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var site string
+	for _, f := range files {
+		if strings.Contains(f.Content, "team.example.com {") {
+			site = f.Content
+		}
+	}
+	if i := strings.Index(site, "&(cpm_access_proxy_2) {"); i < 0 || i > strings.Index(site, "team.example.com {") {
+		t.Errorf("named route not before its site:\n%s", site)
+	}
+}
+
+func TestGenerateAccessErrors(t *testing.T) {
+	in := accessInput()
+	in.ProxyHosts = []models.ProxyHost{{ID: 1, Domains: "two.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "10.0.0.1:80", Enabled: true,
+		HostLinks: models.HostLinks{AccessRuleIDs: []int64{2, 5}}}}
+	if _, err := Generate(in); err == nil || !strings.Contains(err.Error(), "two.example.com") {
+		t.Errorf("two login rules: %v", err)
+	}
+
+	in.ProxyHosts[0].AccessRuleIDs = []int64{2}
+	in.Settings.AccessAddress = ""
+	if _, err := Generate(in); err == nil {
+		t.Error("login rule without access address accepted")
+	}
+	in.ProxyHosts[0].AccessRuleIDs = []int64{1}
+	if _, err := Generate(in); err != nil {
+		t.Errorf("IP-only rule needs no access address: %v", err)
+	}
+}
+
+func TestGenerateAccessLoginOnly(t *testing.T) {
+	in := accessInput()
+	in.AccessRules = append(in.AccessRules, models.AccessRule{ID: 6, Name: "Login only", AuthMode: models.AuthPassword,
+		Satisfy: models.SatisfyLogin, AllowIPs: "10.0.0.0/8"})
+	in.ProxyHosts = []models.ProxyHost{{ID: 1, Domains: "login.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "10.0.0.1:80", Enabled: true,
+		HostLinks: models.HostLinks{AccessRuleIDs: []int64{6}}}}
+	got, err := Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "\t\tforward_auth 127.0.0.1:8080 {") || strings.Contains(got, "10.0.0.0/8") {
+		t.Errorf("login only must always ask for the login and ignore the allow list:\n%s", got)
+	}
+}
+
 func TestImportGeneratedConfig(t *testing.T) {
 	in := baseInput()
 	in.Settings.ErrorPage404 = ""

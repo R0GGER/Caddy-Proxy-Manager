@@ -11,13 +11,27 @@ type User struct {
 	Language string
 	// Theme is "light", "dark", or empty to follow the system preference.
 	Theme string
+	// CanLogin allows logging in to CPM itself; without it the account only
+	// opens hosts protected by an access rule. Administrators always can.
+	CanLogin bool
+	// GroupIDs are the groups the user is a member of; only filled by
+	// ListUsers and GetUserGroupIDs.
+	GroupIDs []int64
 }
 
-const userCols = `id, email, name, password_hash, is_admin, created_at, language, theme`
+// DisplayName is the name of the user, or the email address without one.
+func (u User) DisplayName() string {
+	if u.Name != "" {
+		return u.Name
+	}
+	return u.Email
+}
+
+const userCols = `id, email, name, password_hash, is_admin, created_at, language, theme, can_login`
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.PasswordHash, &u.IsAdmin, &u.CreatedAt, &u.Language, &u.Theme)
+	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.PasswordHash, &u.IsAdmin, &u.CreatedAt, &u.Language, &u.Theme, &u.CanLogin)
 	return u, err
 }
 
@@ -38,16 +52,25 @@ func (s *Store) ListUsers() ([]User, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []User
 	for rows.Next() {
 		u, err := scanUser(rows)
 		if err != nil {
+			rows.Close()
 			return nil, err
 		}
 		out = append(out, u)
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if out[i].GroupIDs, err = s.GetUserGroupIDs(out[i].ID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 func (s *Store) GetUser(id int64) (User, error) {
@@ -61,18 +84,21 @@ func (s *Store) GetUserByEmail(email string) (User, error) {
 }
 
 func (s *Store) SaveUser(u *User) error {
+	if u.IsAdmin {
+		u.CanLogin = true
+	}
 	if u.ID == 0 {
 		u.CreatedAt = now()
-		res, err := s.q.Exec(`INSERT INTO users (email, name, password_hash, is_admin, created_at, language, theme) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			u.Email, u.Name, u.PasswordHash, boolInt(u.IsAdmin), u.CreatedAt, u.Language, u.Theme)
+		res, err := s.q.Exec(`INSERT INTO users (email, name, password_hash, is_admin, created_at, language, theme, can_login) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			u.Email, u.Name, u.PasswordHash, boolInt(u.IsAdmin), u.CreatedAt, u.Language, u.Theme, boolInt(u.CanLogin))
 		if err != nil {
 			return err
 		}
 		u.ID, err = res.LastInsertId()
 		return err
 	}
-	_, err := s.q.Exec(`UPDATE users SET email = ?, name = ?, password_hash = ?, is_admin = ?, language = ?, theme = ? WHERE id = ?`,
-		u.Email, u.Name, u.PasswordHash, boolInt(u.IsAdmin), u.Language, u.Theme, u.ID)
+	_, err := s.q.Exec(`UPDATE users SET email = ?, name = ?, password_hash = ?, is_admin = ?, language = ?, theme = ?, can_login = ? WHERE id = ?`,
+		u.Email, u.Name, u.PasswordHash, boolInt(u.IsAdmin), u.Language, u.Theme, boolInt(u.CanLogin), u.ID)
 	return err
 }
 
@@ -89,4 +115,23 @@ func (s *Store) SetUserTheme(id int64, theme string) error {
 func (s *Store) DeleteUser(id int64) error {
 	_, err := s.q.Exec(`DELETE FROM users WHERE id = ?`, id)
 	return err
+}
+
+// GetUserGroupIDs returns the groups the user is a member of.
+func (s *Store) GetUserGroupIDs(userID int64) ([]int64, error) {
+	return s.queryIDs(`SELECT group_id FROM user_group_members WHERE user_id = ? ORDER BY group_id`, userID)
+}
+
+// SetUserGroups replaces the group memberships of a user.
+func (s *Store) SetUserGroups(userID int64, groupIDs []int64) error {
+	if _, err := s.q.Exec(`DELETE FROM user_group_members WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	for _, gid := range groupIDs {
+		if _, err := s.q.Exec(`INSERT OR IGNORE INTO user_group_members (group_id, user_id)
+			SELECT id, ? FROM user_groups WHERE id = ?`, userID, gid); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -1,0 +1,28 @@
+{{define "fragment"}}{{with .D}}
+<form method="post" action="/groups/{{if .IsNew}}new{{else}}{{.Group.ID}}{{end}}" data-ajax autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <div class="modal-header">
+    <h5 class="modal-title">{{if .IsNew}}{{t "groups.add"}}{{else}}{{t "groups.edit"}}{{end}}</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t "common.close"}}"></button>
+  </div>
+  <div class="modal-body">
+    {{template "form-error" .Error}}
+    <div class="mb-3">
+      <label class="form-label required" for="name">{{t "groups.name"}}</label>
+      <input type="text" class="form-control" id="name" name="name" value="{{.Group.Name}}" required>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="description">{{t "groups.description"}}</label>
+      <input type="text" class="form-control" id="description" name="description" value="{{.Group.Description}}">
+    </div>
+    <label class="form-label">{{t "groups.members"}}</label>
+    {{range .Users}}
+    <label class="form-check">
+      <input class="form-check-input" type="checkbox" name="members" value="{{.ID}}" {{if $.D.IsMember .ID}}checked{{end}}>
+      <span class="form-check-label">{{.DisplayName}} <span class="text-secondary small">{{.Email}}</span></span>
+    </label>
+    {{end}}
+  </div>
+  {{template "modal-footer" .}}
+</form>
+{{end}}{{end}}

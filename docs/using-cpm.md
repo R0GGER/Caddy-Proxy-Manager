@@ -33,8 +33,8 @@ Turn on **Keep path and query** to send `old.com/page?x=1` to `new.com/page?x=1`
 Serve a static website or a download folder.
 
 - Each host serves one **Folder** below the **File server root** (default `/file_server`). An empty folder means the first domain is used, for example `/file_server/files.example.com`.
-- A folder that contains an `index.html` is always shown as a web page. **Directory listing (browse)** only affects folders without `index.html`: when it is on they show a file list, when it is off they return 404 Not Found.
-- The **Options** tab sets the Caddy `file_server` options of the host. Empty fields keep the Caddy defaults.
+- A folder that contains an index file (by default `index.html` or `index.txt`) is always shown as a web page. **Directory listing (browse)** only affects folders without an index file: when it is on they show a file list, when it is off they return 404 Not Found.
+- The **Options** tab of the file server dialog sets the Caddy `file_server` options of the host. Empty fields keep the Caddy defaults.
   - **Hide**: files and folders that are never served or listed, such as `.git` or `*.env`. A name without `/` matches in every folder.
   - **Index files**: the files shown as the page of a folder, in order. Empty means `index.html index.txt`.
   - **Disable canonical URIs**: stops the redirects that add a `/` to folder URLs and remove it from file URLs.
@@ -45,14 +45,14 @@ Serve a static website or a download folder.
 
 ## Changing many hosts at once
 
-On the **Proxy Hosts**, **Redirect Hosts** and **File Servers** pages, use the checkboxes in front of the rows to select hosts. The checkbox in the header selects all rows that match the current filter, and Shift-click selects a range. A bar with the actions appears above the table:
+On the **Proxy Hosts**, **Redirect Hosts** and **File Servers** pages, multi-select is off by default. Click the checkbox icon at the left of the filter bar to show checkboxes in front of the rows, then select hosts. The checkbox in the header selects all rows that match the current filter, and Shift-click selects a range. A bar with the actions appears above the table:
 
 - **Enable** / **Disable** switches all selected hosts on or off.
-- **Headers / Snippets / Plugins** opens a dialog. Choose **Apply** or **Remove**, then check the header sets, snippets and plugins to change. Items you don't check stay as they are on every host. Removing an item that applies to all hosts excludes it for the selected hosts, and applying it again removes that exclusion.
+- **Headers / Snippets / Plugins** opens a dialog. Choose **Apply** or **Remove**, then check the header sets, snippets, plugins and access rules to change. Items you don't check stay as they are on every host. Removing an item that applies to all hosts excludes it for the selected hosts, and applying it again removes that exclusion.
 
 Each action is checked by Caddy and applied as one change, with one entry in the [Audit Logs](#audit-logs-history-and-rollback).
 
-Don't need it? Click the crossed-out checkbox icon in the filter bar to hide the checkboxes, and click it again to show them. Your browser remembers this per list.
+Click the icon again (now crossed out) to hide the checkboxes. Your browser remembers this per list.
 
 ## Certificates
 
@@ -87,7 +87,7 @@ Good to know:
 | **Upload certificate** | Adds a custom certificate: the certificate, the intermediate CA (optional) and the private key, all in PEM format. You can paste them or choose a file. A full chain in the certificate field works too |
 | **Edit / replace** | Uploads a newer version of a custom certificate. Leave the private key empty to keep the current key |
 
-To **Renew** or **Delete** several certificates at once, select them with the checkboxes and use the bar above the table. Certificates the action doesn't apply to are skipped, for example uploaded certificates when renewing, or uploaded certificates that a host still uses when deleting. All automatic certificates that are in use are renewed together.
+To **Renew** or **Delete** several certificates at once, switch on multi-select with the checkbox icon at the left of the filter bar, select them and use the bar above the table. Certificates the action doesn't apply to are skipped, for example uploaded certificates when renewing, or uploaded certificates that a host still uses when deleting. All automatic certificates that are in use are renewed together.
 
 To use a custom certificate, open the host and choose it under **SSL certificate**. The certificate must be valid for all domains of the host; wildcards like `*.example.com` count. Caddy then serves that certificate and does not request one for the host. CPM writes the files to `cpm-certs/` next to the Caddyfile, so custom certificates need **File + load** storage.
 
@@ -100,6 +100,34 @@ Reusable pieces of Caddy config, found under **Options**.
 - **Apply to all hosts**: adds it to every host automatically. You can still switch it off for a single host.
 - **Default templates**: ready-made sets you activate with one click, such as `sec_headers`, `compression`, `block_ai_bots` and `cloudflare_headers`.
 - Snippets can show a **Badge** (text or a coloured dot) next to every host that uses it, so you see at a glance which hosts are protected.
+
+## Access rules
+
+Access rules decide who can open a proxy host, redirect host or file server. Manage them under **Permissions > Access rules** (administrators only) and choose them per host on the **Access** tab of the host.
+
+A rule combines:
+
+| Part | What it does |
+|---|---|
+| **Login** | **No login**, **Username and password** (a CPM account that the rule allows, directly or through a group) or **Password only** (one shared password) |
+| **Allow IPs** | Only these addresses get in. One IP or CIDR range per line, for example `192.168.1.0/24`. `private_ranges` covers all private networks. Empty means every IP |
+| **Deny IPs** | These addresses always get a `403`, even after a login |
+| **Login and allowed IPs** | **Both required**: visitors need an allowed IP and a login. **One is enough**: allowed IPs skip the login and everyone else logs in. **Login only**: only the login counts and **Allow IPs** is not used; **Deny IPs** still blocks |
+| **Session length** | How long a login stays valid (1 to 8760 hours, default 24) |
+| **Apply to all hosts** | The rule protects every host. Switch it off on the **Access** tab of a host to exclude that host |
+
+How it works:
+
+- The login page is served by CPM on the protected domain itself, below `/.cpm-access/`. Caddy asks CPM through `forward_auth` whether a request may pass, so CPM needs the **Access address** on **Settings > Global**. The all-in-one image fills it in itself; with separate containers use for example `cpm:8080`.
+- After a login, the upstream receives the headers `X-CPM-User`, `X-CPM-Email` and `X-CPM-Groups`. Caddy removes these headers from visitor requests, so they cannot be faked.
+- A host can use several rules. All deny lists and allow lists apply, but at most one rule per host can have a login.
+- Changing the shared password, the login type, or the password of a user ends the existing sessions. So does removing a user from the rule or its group.
+- A rule cannot be deleted while a host uses it, because that would silently open the host.
+- Visitors log out at `/.cpm-access/logout` on the protected domain.
+
+**Blacklist**: create a rule with **No login**, put the addresses under **Deny IPs** and switch on **Apply to all hosts**. It blocks those addresses on every host, also on hosts that use another rule with a login.
+
+**Users for sites only**: switch off **May log in to CPM** for a user. That user can log in to sites protected by an access rule, but not to CPM itself. **Groups** under **Permissions > Groups** bundle users, so a rule can allow a whole group at once.
 
 ## Error Pages
 
@@ -202,10 +230,11 @@ Checks run every 30 seconds by default. Switch them off with the **Up/down** but
 
 ## Users
 
-Under **Settings > Users** (administrators only):
+Under **Permissions > Users** (administrators only):
 
 - Add users with name, email, password and language. Tick the administrator role to let them manage users.
-- All users can manage hosts and settings. Only administrators can manage users.
+- All users can manage hosts and settings. Only administrators can manage users, groups and access rules.
+- Switch off **May log in to CPM** for accounts that only log in to sites protected by an [access rule](#access-rules). Choose their **Groups** in the same form.
 - You cannot delete yourself or remove the last administrator.
 
 Everyone can choose their own **Language** (9 languages) and **Theme** (light, dark or automatic) in the top bar.

@@ -1,0 +1,51 @@
+{{define "access_login"}}<!doctype html>
+<html lang="{{lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{.Title}} - {{.D.Host}}</title>
+  <link rel="icon" href="/.cpm-access{{asset "logo.svg"}}" type="image/svg+xml">
+  <script>(function(){document.documentElement.setAttribute("data-bs-theme",matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")})()</script>
+  <link href="/.cpm-access{{asset "tabler/tabler.min.css"}}" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css" rel="stylesheet">
+</head>
+<body>
+<div class="page page-center">
+  <div class="container container-tight py-4">
+    <div class="text-center mb-4">
+      <span class="navbar-brand d-inline-flex align-items-center gap-2">
+        <img src="/.cpm-access{{asset "logo.svg"}}" width="32" height="32" alt="">
+        <span class="h2 mb-0">{{.D.Host}}</span>
+      </span>
+    </div>
+    <div class="card card-md">
+      <div class="card-body">
+        <h2 class="h2 text-center mb-1">{{t "access.login.title"}}</h2>
+        <p class="text-secondary text-center mb-4">{{if .D.PasswordOnly}}{{t "access.login.intro_password"}}{{else}}{{t "access.login.intro_user"}}{{end}}</p>
+        {{template "form-error" .D.Error}}
+        <form method="post" action="/.cpm-access/login" autocomplete="on">
+          <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+          <input type="hidden" name="rd" value="{{.D.Back}}">
+          {{if not .D.PasswordOnly}}
+          <div class="mb-3">
+            <label class="form-label" for="username">{{t "users.email"}}</label>
+            <input type="email" class="form-control" id="username" name="username" value="{{.D.Username}}" required autofocus autocomplete="username">
+          </div>
+          {{end}}
+          <div class="mb-3">
+            <label class="form-label" for="password">{{t "users.password"}}</label>
+            <input type="password" class="form-control" id="password" name="password" required {{if .D.PasswordOnly}}autofocus{{end}} autocomplete="current-password">
+          </div>
+          <div class="form-footer">
+            <button type="submit" class="btn btn-primary w-100"><i class="ti ti-lock-open icon"></i><span class="ms-1">{{t "login.submit"}}</span></button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <p class="text-center text-secondary small mt-3">{{t "access.login.footer"}}</p>
+  </div>
+</div>
+</body>
+</html>
+{{end}}

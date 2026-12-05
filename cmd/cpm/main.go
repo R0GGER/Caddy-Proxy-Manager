@@ -49,6 +49,7 @@ func run() int {
 		models.KeyConfigDir:      cfg.ConfigDir,
 		models.KeyCaddyConfigDir: cfg.CaddyConfigDir,
 		models.KeyLogAddress:     cfg.LogAddress,
+		models.KeyAccessAddress:  cfg.AccessAddress,
 	} {
 		if value == "" {
 			continue

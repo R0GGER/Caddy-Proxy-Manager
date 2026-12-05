@@ -82,6 +82,12 @@ func (m *Manager) sign(payload string) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
+// Signer returns an HMAC signer for other cookies; the purpose keeps their
+// signatures apart from the session cookie and from each other.
+func (m *Manager) Signer(purpose string) func(payload string) string {
+	return func(payload string) string { return m.sign(purpose + "|" + payload) }
+}
+
 // SetSession issues a signed session cookie: base64(uid|expiry).signature
 func (m *Manager) SetSession(w http.ResponseWriter, r *http.Request, userID int64) {
 	exp := time.Now().Add(sessionTTL)
@@ -178,7 +184,7 @@ func (m *Manager) RequireUser(next http.Handler) http.Handler {
 		var user models.User
 		if ok {
 			user, err = m.store.GetUser(uid)
-			ok = err == nil
+			ok = err == nil && (user.CanLogin || user.IsAdmin)
 		}
 		if !ok {
 			m.ClearSession(w)

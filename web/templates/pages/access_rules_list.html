@@ -1,0 +1,59 @@
+{{define "actions"}}
+<a href="/groups" class="btn btn-outline-primary"><i class="ti ti-users-group icon"></i><span class="ms-1">{{t "nav.groups"}}</span></a>
+<a href="#" class="btn btn-primary" data-modal-url="/access-rules/new/form"><i class="ti ti-plus icon"></i><span class="ms-1">{{t "access.add"}}</span></a>
+{{end}}
+
+{{define "content"}}
+{{if .D.NoAddress}}
+<div class="alert alert-warning" role="alert">
+  <div class="d-flex"><div class="me-2"><i class="ti ti-alert-triangle icon"></i></div><div>{{th "access.no_address"}}</div></div>
+</div>
+{{end}}
+<div class="card">
+  <div class="card-body text-secondary small">{{th "access.intro"}}</div>
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead>
+        <tr><th data-sort>{{t "access.name"}}</th><th>{{t "access.auth_mode"}}</th><th>{{t "access.ip_rules"}}</th><th>{{t "access.hosts"}}</th><th class="w-1"></th></tr>
+      </thead>
+      <tbody>
+      {{$users := .D.UserNames}}{{$groups := .D.GroupNames}}
+      {{range .D.Rules}}
+        <tr>
+          <td data-sort-value="{{.Name}}">
+            <div><i class="ti {{if .HasLogin}}ti-lock{{else}}ti-shield{{end}} icon text-secondary me-1"></i>{{.Name}}</div>
+            {{if .Description}}<div class="text-secondary small">{{.Description}}</div>{{end}}
+          </td>
+          <td>
+            <div>{{tk "access.mode." .AuthMode}}</div>
+            {{if eq .AuthMode "user"}}<div>{{range .UserIDs}}{{with index $users .}}<span class="tag tag-meta">{{.}}</span>{{end}}{{end}}{{range .GroupIDs}}{{with index $groups .}}<span class="tag tag-meta"><i class="ti ti-users-group icon me-1"></i>{{.}}</span>{{end}}{{end}}</div>{{end}}
+            {{if .LoginSkippable}}<div class="text-secondary small">{{t "access.satisfy.any_short"}}</div>{{end}}
+          </td>
+          <td class="small">
+            {{with .AllowList}}<div><span class="text-success">{{t "access.allow"}}:</span> <code>{{range $i, $e := .}}{{if $i}}, {{end}}{{$e}}{{end}}</code></div>{{end}}
+            {{with .DenyList}}<div><span class="text-danger">{{t "access.deny"}}:</span> <code>{{range $i, $e := .}}{{if $i}}, {{end}}{{$e}}{{end}}</code></div>{{end}}
+            {{if and (not .AllowList) (not .DenyList)}}<span class="text-secondary">-</span>{{end}}
+          </td>
+          <td>
+            {{if .ApplyAll}}<span class="tag tag-meta" title="{{t "hosttabs.apply_all_hint"}}">{{t "sets.all_hosts"}}</span>{{end}}
+            {{range .Hosts}}<span class="tag tag-meta">{{.Domain}}</span>{{end}}
+            {{if and (not .ApplyAll) (not .Hosts)}}<span class="text-secondary">-</span>{{end}}
+          </td>
+          <td>
+            <div class="btn-list">
+              <a href="#" class="btn btn-icon btn-ghost-primary" title="{{t "common.edit"}}" data-modal-url="/access-rules/{{.ID}}/form"><i class="ti ti-pencil icon"></i></a>
+              <form method="post" action="/access-rules/{{.ID}}/delete">
+                <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                <button type="submit" class="btn btn-icon btn-ghost-danger" title="{{t "common.delete"}}" data-confirm="{{t "access.confirm_delete" .Name}}"><i class="ti ti-trash icon"></i></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {{else}}
+        <tr><td colspan="5" class="text-center text-secondary py-4">{{t "access.empty"}}</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}
