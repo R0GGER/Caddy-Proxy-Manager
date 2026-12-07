@@ -19,8 +19,8 @@ import (
 
 const accessCSRFCookie = "cpm_access_csrf"
 
-// accessFailDelay slows down guessing on top of the rate limiter.
-var accessFailDelay = 500 * time.Millisecond
+// loginFailDelay slows down guessing on top of the rate limiter.
+var loginFailDelay = 500 * time.Millisecond
 
 type accessLoginData struct {
 	Host         string
@@ -153,8 +153,13 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	d := accessLoginData{Back: accessBack(r.PostFormValue("rd")), Username: strings.TrimSpace(r.PostFormValue("username"))}
 	ip := access.ClientIP(r)
-	key := strconv.FormatInt(rule.ID, 10) + "|" + ip
-	if s.access.Limiter.Blocked(key) {
+	id := strconv.FormatInt(rule.ID, 10)
+	account := "rule|" + id
+	if rule.AuthMode == models.AuthUser {
+		account = access.AccountKey(d.Username)
+	}
+	attempt := s.loginAttempt(r, "rule|"+id, account)
+	if s.access.Blocked(attempt) {
 		d.Error = s.T(r, "access.login.err.blocked")
 		s.renderAccessLogin(w, r, http.StatusTooManyRequests, rule, d)
 		return
@@ -176,9 +181,9 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if hash == "" {
-		s.access.Limiter.Fail(key)
+		s.access.Fail(attempt)
 		log.Printf("access: failed login for rule %q on %s from %s", rule.Name, r.Host, ip)
-		time.Sleep(accessFailDelay)
+		time.Sleep(loginFailDelay)
 		d.Error = s.T(r, "access.login.err.invalid")
 		if rule.AuthMode == models.AuthPassword {
 			d.Error = s.T(r, "access.login.err.password")
@@ -186,7 +191,7 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 		s.renderAccessLogin(w, r, http.StatusUnauthorized, rule, d)
 		return
 	}
-	s.access.Limiter.Reset(key)
+	s.access.Succeed(attempt)
 	sess := s.access.NewSession(rule, userID, hash)
 	http.SetCookie(w, &http.Cookie{
 		Name:     access.CookieName,
@@ -198,6 +203,16 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 	})
 	http.Redirect(w, r, d.Back, http.StatusSeeOther)
+}
+
+// loginAttempt applies the login protection of the settings and names the
+// counters of a login from r on page.
+func (s *Server) loginAttempt(r *http.Request, page, account string) access.Attempt {
+	if st, err := s.store.GetSettings(); err == nil {
+		perClient, perAccount, window := st.LoginLimits()
+		s.access.SetLimits(access.Limits{PerClient: perClient, PerAccount: perAccount, Window: window, Exempt: strings.Fields(st.LoginExempt)})
+	}
+	return s.access.NewAttempt(r, page, account)
 }
 
 func (s *Server) accessLogout(w http.ResponseWriter, r *http.Request) {

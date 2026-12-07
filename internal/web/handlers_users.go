@@ -14,6 +14,9 @@ type userFormData struct {
 	Groups []models.Group
 	IsNew  bool
 	Error  string
+	// LastAdmin locks the admin and login switches: the user is the only
+	// administrator, so CPM would become unmanageable without them.
+	LastAdmin bool
 }
 
 // InGroup reports whether the user being edited is a member of the group.
@@ -44,7 +47,16 @@ func (s *Server) usersList(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) userFormData(u models.User, isNew bool) (userFormData, error) {
 	groups, err := s.store.ListGroups()
-	return userFormData{User: u, Groups: groups, IsNew: isNew}, err
+	if err != nil {
+		return userFormData{}, err
+	}
+	d := userFormData{User: u, Groups: groups, IsNew: isNew}
+	if !isNew {
+		if stored, err := s.store.GetUser(u.ID); err == nil && stored.IsAdmin {
+			d.LastAdmin = mustCount(s.store.CountAdmins()) <= 1
+		}
+	}
+	return d, nil
 }
 
 func (s *Server) userForm(w http.ResponseWriter, r *http.Request) {

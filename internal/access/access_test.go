@@ -107,4 +107,75 @@ func TestLimiter(t *testing.T) {
 	if len(l.fails) != 0 {
 		t.Error("reset kept failures")
 	}
+
+	l.Fail("old")
+	now = now.Add(time.Minute + time.Second)
+	l.Fail("new")
+	if _, ok := l.fails["old"]; ok || len(l.fails) != 1 {
+		t.Errorf("expired keys not swept: %v", l.fails)
+	}
+}
+
+func TestExempt(t *testing.T) {
+	now := time.Now()
+	m := testManager(&now)
+	m.SetLimits(Limits{PerClient: 1, PerAccount: 1, Window: time.Minute, Exempt: []string{"203.0.113.5", "10.1.0.0/16", "private_ranges", "nonsense"}})
+	if n := len(ParseNets([]string{"203.0.113.5", "10.1.0.0/16", "private_ranges", "nonsense"})); n != 8 {
+		t.Errorf("nets: %d", n)
+	}
+	attempt := func(peer, xff string) Attempt {
+		r := httptest.NewRequest("POST", "/login", nil)
+		r.RemoteAddr = peer + ":5000"
+		if xff != "" {
+			r.Header.Set("X-Forwarded-For", xff)
+		}
+		return m.NewAttempt(r, "cpm", "acct")
+	}
+	for _, c := range []struct {
+		peer, xff string
+		want      bool
+	}{
+		{"203.0.113.5", "", true},
+		{"127.0.0.1", "203.0.113.5", true},
+		{"127.0.0.1", "198.51.100.1", false},
+		{"192.168.1.2", "", true},
+		// A visitor who reaches CPM directly cannot pose as an exempt address.
+		{"198.51.100.1", "203.0.113.5", false},
+	} {
+		if got := attempt(c.peer, c.xff).Exempt; got != c.want {
+			t.Errorf("peer %s, forwarded %q: exempt %v, want %v", c.peer, c.xff, got, c.want)
+		}
+	}
+
+	ex := attempt("203.0.113.5", "")
+	m.Fail(ex)
+	m.Fail(ex)
+	if m.Blocked(ex) || m.Blocked(attempt("198.51.100.9", "")) {
+		t.Error("exempt failures counted or blocked")
+	}
+	other := attempt("198.51.100.9", "")
+	m.Fail(other)
+	if !m.Blocked(other) {
+		t.Error("configured limit of 1 not used")
+	}
+}
+
+func TestManagerAttempt(t *testing.T) {
+	now := time.Now()
+	m := testManager(&now)
+	for i := range 20 {
+		a := Attempt{Client: "ip" + strings.Repeat("x", i), Account: AccountKey(" Bob@Example.com ")}
+		if m.Blocked(a) {
+			t.Fatalf("blocked after %d failures", i)
+		}
+		m.Fail(a)
+	}
+	fresh := Attempt{Client: "fresh", Account: AccountKey("bob@example.com")}
+	if !m.Blocked(fresh) {
+		t.Fatal("account not blocked over all addresses")
+	}
+	m.Succeed(fresh)
+	if m.Blocked(fresh) {
+		t.Error("success kept the account blocked")
+	}
 }

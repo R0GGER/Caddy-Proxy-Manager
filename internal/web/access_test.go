@@ -69,12 +69,22 @@ func ruleHeader(id int64) http.Header {
 // login fetches the login page of the rule and posts the form.
 func (c *accessClient) login(rule int64, username, password, rd string) *http.Response {
 	c.t.Helper()
+	return c.loginFrom("", rule, username, password, rd)
+}
+
+// loginFrom logs in as if Caddy forwarded the visitor address ip.
+func (c *accessClient) loginFrom(ip string, rule int64, username, password, rd string) *http.Response {
+	c.t.Helper()
 	resp, body := c.do("GET", access.Prefix+"/login?rd="+url.QueryEscape(rd), ruleHeader(rule), nil)
 	m := accessCSRFRe.FindStringSubmatch(body)
 	if resp.StatusCode != http.StatusOK || m == nil {
 		c.t.Fatalf("login page: %d\n%s", resp.StatusCode, body)
 	}
-	resp, _ = c.do("POST", access.Prefix+"/login", ruleHeader(rule), url.Values{
+	h := ruleHeader(rule)
+	if ip != "" {
+		h.Set("X-Forwarded-For", ip)
+	}
+	resp, _ = c.do("POST", access.Prefix+"/login", h, url.Values{
 		"csrf_token": {m[1]}, "username": {username}, "password": {password}, "rd": {rd},
 	})
 	return resp
@@ -88,7 +98,7 @@ func (c *accessClient) verify(rule int64, method string) *http.Response {
 }
 
 func TestAccessRules(t *testing.T) {
-	accessFailDelay = 0
+	loginFailDelay = 0
 	fc := &fakeCaddy{}
 	caddySrv := httptest.NewServer(fc)
 	defer caddySrv.Close()
@@ -134,6 +144,17 @@ func TestAccessRules(t *testing.T) {
 	bc := &client{t: t, base: srv.URL, http: &http.Client{Jar: bobJar, CheckRedirect: noFollow}}
 	bc.get("/login", http.StatusOK)
 	bc.post("/login", url.Values{"email": {"bob@example.com"}, "password": {"bobpassword1"}}, http.StatusUnauthorized)
+
+	// The only administrator cannot switch off admin or login.
+	admin, _ := store.GetUserByEmail("admin@example.com")
+	adminForm := "/users/" + strconv.FormatInt(admin.ID, 10) + "/form"
+	locked := regexp.MustCompile(`name="is_admin"[^>]*disabled`)
+	if !locked.MatchString(c.get(adminForm, http.StatusOK)) {
+		t.Fatal("last admin switches not locked")
+	}
+	if locked.MatchString(c.get("/users/"+strconv.FormatInt(bob.ID, 10)+"/form", http.StatusOK)) {
+		t.Fatal("non-admin switches locked")
+	}
 
 	c.get("/groups", http.StatusOK)
 	c.post("/groups/new", url.Values{"name": {"Team"}, "members": {strconv.FormatInt(bob.ID, 10)}}, http.StatusNoContent)
@@ -283,6 +304,61 @@ func TestAccessRules(t *testing.T) {
 	}
 	if resp := rc.login(ids["Shared"], "", "newshared1", "/"); resp.StatusCode != http.StatusTooManyRequests {
 		t.Fatalf("rate limit: %d", resp.StatusCode)
+	}
+
+	// Guessing one account from ever new addresses is blocked as well.
+	for i := range 20 {
+		(&accessClient{t: t, base: srv.URL, cookies: map[string]string{}}).loginFrom("203.0.113."+strconv.Itoa(i+1), team, "BOB@example.com", "nope-nope", "/")
+	}
+	if resp := (&accessClient{t: t, base: srv.URL, cookies: map[string]string{}}).login(team, "bob@example.com", "bobpassword1", "/"); resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("account limit: %d", resp.StatusCode)
+	}
+
+	// The CPM login page has the same limit per address; the failed login of
+	// Bob above already counts.
+	lcJar, _ := cookiejar.New(nil)
+	lc := &client{t: t, base: srv.URL, http: &http.Client{Jar: lcJar, CheckRedirect: noFollow}}
+	lc.get("/login", http.StatusOK)
+	for i := range 9 {
+		lc.post("/login", url.Values{"email": {"guess" + strconv.Itoa(i) + "@example.com"}, "password": {"nope-nope"}}, http.StatusUnauthorized)
+	}
+	lc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme123"}}, http.StatusTooManyRequests)
+
+	// The limits and the exempt addresses are set on Settings > Global.
+	c.get("/global", http.StatusOK)
+	global := func(extra url.Values, status int) {
+		form := url.Values{"caddy_admin_url": {caddySrv.URL}, "access_address": {"127.0.0.1:8080"}}
+		for k, v := range extra {
+			form[k] = v
+		}
+		c.post("/global", form, status)
+	}
+	global(url.Values{}, http.StatusSeeOther)
+	for k, v := range map[string]string{"login_window": "0", "login_max_client": "abc", "login_max_account": "1001", "login_exempt": "10.0.0.0/33"} {
+		global(url.Values{k: {v}}, http.StatusUnprocessableEntity)
+	}
+	global(url.Values{"login_max_client": {"2"}, "login_max_account": {""}, "login_window": {"30"}, "login_exempt": {"198.51.100.7, 127.0.0.1"}}, http.StatusSeeOther)
+	if st, _ := store.GetSettings(); st.LoginMaxClient != 2 || st.LoginMaxAccount != 0 || st.LoginWindow != 30 || st.LoginExempt != "198.51.100.7\n127.0.0.1" {
+		t.Fatalf("login settings: %+v", st)
+	}
+	if body := c.get("/global", http.StatusOK); !strings.Contains(body, `name="login_max_client" min="1" max="1000" step="1"`) || !strings.Contains(body, "198.51.100.7\n127.0.0.1</textarea>") {
+		t.Fatal("login settings missing on the global page")
+	}
+	// The blocked address is exempt now, so the right password works again.
+	lc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme123"}}, http.StatusSeeOther)
+	// A forwarded address only counts against the new limit of 2...
+	for range 2 {
+		(&accessClient{t: t, base: srv.URL, cookies: map[string]string{}}).loginFrom("203.0.113.99", ids["Shared"], "", "nope-nope", "/")
+	}
+	if resp := (&accessClient{t: t, base: srv.URL, cookies: map[string]string{}}).loginFrom("203.0.113.99", ids["Shared"], "", "newshared1", "/"); resp.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("configured limit: %d", resp.StatusCode)
+	}
+	// ...and an exempt one is never blocked.
+	for range 5 {
+		(&accessClient{t: t, base: srv.URL, cookies: map[string]string{}}).loginFrom("198.51.100.7", ids["Shared"], "", "nope-nope", "/")
+	}
+	if resp := (&accessClient{t: t, base: srv.URL, cookies: map[string]string{}}).loginFrom("198.51.100.7", ids["Shared"], "", "newshared1", "/"); resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("exempt address: %d", resp.StatusCode)
 	}
 
 	// The access pages bring their own assets and never touch the CPM session.

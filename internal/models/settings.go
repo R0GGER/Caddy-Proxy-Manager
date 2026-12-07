@@ -39,6 +39,22 @@ const (
 	KeyHealthInterval     = "health_interval"
 	KeyHealthStyle        = "health_style"
 	KeyPrimaryColor       = "primary_color"
+	KeyLoginMaxClient     = "login_max_client"
+	KeyLoginMaxAccount    = "login_max_account"
+	KeyLoginWindow        = "login_window"
+	KeyLoginExempt        = "login_exempt"
+)
+
+// Bounds and defaults of the login protection: failed logins per address,
+// per account and the window in minutes they are counted in.
+const (
+	LoginMaxMin            = 1
+	LoginMaxMax            = 1000
+	LoginMaxClientDefault  = 10
+	LoginMaxAccountDefault = 20
+	LoginWindowMin         = 1
+	LoginWindowMax         = 1440
+	LoginWindowDefault     = 15
 )
 
 // PrimaryColors are the values of Tabler's data-bs-theme-primary attribute.
@@ -119,9 +135,32 @@ type Settings struct {
 	// PrimaryColor is one fixed accent color for every page, one of
 	// PrimaryColors; empty gives each menu item its own color.
 	PrimaryColor string
+	// LoginMaxClient, LoginMaxAccount and LoginWindow (minutes) limit failed
+	// logins; 0 means the default.
+	LoginMaxClient  int
+	LoginMaxAccount int
+	LoginWindow     int
+	// LoginExempt holds IP addresses and CIDR ranges, one per line, that are
+	// never blocked on the login pages.
+	LoginExempt string
 }
 
 func (s Settings) FileMode() bool { return s.ConfigMode == ConfigModeFile }
+
+func orDefault(v, lo, hi, def int) int {
+	if v < lo || v > hi {
+		return def
+	}
+	return v
+}
+
+// LoginLimits returns the failed logins per address and per account, and the
+// window they are counted in, with defaults for unset values.
+func (s Settings) LoginLimits() (perClient, perAccount int, window time.Duration) {
+	return orDefault(s.LoginMaxClient, LoginMaxMin, LoginMaxMax, LoginMaxClientDefault),
+		orDefault(s.LoginMaxAccount, LoginMaxMin, LoginMaxMax, LoginMaxAccountDefault),
+		time.Duration(orDefault(s.LoginWindow, LoginWindowMin, LoginWindowMax, LoginWindowDefault)) * time.Minute
+}
 
 // HealthSeconds returns the up/down check interval, or the default when unset.
 func (s Settings) HealthSeconds() int {
@@ -212,6 +251,9 @@ func (s *Store) GetSettings() (Settings, error) {
 	}
 	last, _ := strconv.ParseInt(kv[KeyLastApplyAt], 10, 64)
 	healthInterval, _ := strconv.Atoi(kv[KeyHealthInterval])
+	loginMaxClient, _ := strconv.Atoi(kv[KeyLoginMaxClient])
+	loginMaxAccount, _ := strconv.Atoi(kv[KeyLoginMaxAccount])
+	loginWindow, _ := strconv.Atoi(kv[KeyLoginWindow])
 	return Settings{
 		CaddyAdminURL:      kv[KeyCaddyAdminURL],
 		AdminListen:        kv[KeyAdminListen],
@@ -244,6 +286,10 @@ func (s *Store) GetSettings() (Settings, error) {
 		HealthInterval:   healthInterval,
 		HealthStyle:      kv[KeyHealthStyle],
 		PrimaryColor:     kv[KeyPrimaryColor],
+		LoginMaxClient:   loginMaxClient,
+		LoginMaxAccount:  loginMaxAccount,
+		LoginWindow:      loginWindow,
+		LoginExempt:      kv[KeyLoginExempt],
 	}, rows.Err()
 }
 
@@ -279,7 +325,17 @@ func (s *Store) SaveGlobalSettings(st Settings) error {
 	if st.HealthInterval > 0 {
 		healthInterval = strconv.Itoa(st.HealthInterval)
 	}
+	optional := func(n int) string {
+		if n > 0 {
+			return strconv.Itoa(n)
+		}
+		return ""
+	}
 	for k, v := range map[string]string{
+		KeyLoginMaxClient:     optional(st.LoginMaxClient),
+		KeyLoginMaxAccount:    optional(st.LoginMaxAccount),
+		KeyLoginWindow:        optional(st.LoginWindow),
+		KeyLoginExempt:        st.LoginExempt,
 		KeyFaviconsDisabled:   noFavicons,
 		KeyHelpDisabled:       noHelp,
 		KeyHealthDisabled:     noHealth,

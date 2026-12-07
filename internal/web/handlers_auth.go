@@ -1,11 +1,13 @@
 package web
 
 import (
+	"log"
 	"net/http"
 	"net/mail"
 	"strings"
 	"time"
 
+	"cpm/internal/access"
 	"cpm/internal/auth"
 	"cpm/internal/i18n"
 	"cpm/internal/models"
@@ -36,13 +38,23 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	email := strings.TrimSpace(r.PostFormValue("email"))
+	ip := access.ClientIP(r)
+	attempt := s.loginAttempt(r, "cpm", access.AccountKey(email))
+	if s.access.Blocked(attempt) {
+		s.barePage(w, r, http.StatusTooManyRequests, "login", s.T(r, "login.title"),
+			authFormData{Email: email, Error: s.T(r, "login.err.blocked")})
+		return
+	}
 	u, err := s.store.GetUserByEmail(email)
 	if err != nil || !auth.CheckPassword(u.PasswordHash, r.PostFormValue("password")) || !(u.CanLogin || u.IsAdmin) {
-		time.Sleep(500 * time.Millisecond)
+		s.access.Fail(attempt)
+		log.Printf("login: failed login for %q from %s", email, ip)
+		time.Sleep(loginFailDelay)
 		s.barePage(w, r, http.StatusUnauthorized, "login", s.T(r, "login.title"),
 			authFormData{Email: email, Error: s.T(r, "login.err.invalid")})
 		return
 	}
+	s.access.Succeed(attempt)
 	s.auth.SetSession(w, r, u.ID)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

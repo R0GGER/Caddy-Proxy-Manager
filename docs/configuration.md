@@ -106,6 +106,7 @@ services:
 | **Interface** | **Primary color** (a color per menu item, or one fixed color for every page: blue, azure, indigo, purple, pink, red, orange, yellow, lime, green, teal, cyan or inverted), **Show favicons**, **Show Help menu**, **Check up/down status of hosts**, **Check interval (seconds)** |
 | **Logging** | **Logs to Caddy Proxy Manager** (for example `cpm:9514`), **Minimum log level**, **Access address (CPM for Caddy)** (for example `cpm:8080`, needed for [access rules](using-cpm.md#access-rules) with a login) |
 | **Configuration storage** | **File + load** (recommended) or **Memory**, folders, **File server root** |
+| **Login protection** | **Failed logins per IP** (default 10), **Failed logins per account** (default 20), **Window (minutes)** (default 15), **Never block** (IP addresses and ranges that are never blocked). See [Security](security.md#good-to-know) |
 
 Custom certificates are uploaded on the **Certificates** page, not here; see [Certificates](using-cpm.md#certificates).
 

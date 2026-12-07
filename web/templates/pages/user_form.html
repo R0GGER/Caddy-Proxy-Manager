@@ -30,16 +30,23 @@
         {{template "language-select" .User.Language}}
       </div>
     </div>
+    {{if .LastAdmin}}
+    <input type="hidden" name="is_admin" value="on">
+    <input type="hidden" name="can_login" value="on">
+    {{end}}
     <label class="form-check form-switch">
-      <input class="form-check-input" type="checkbox" name="is_admin" {{if .User.IsAdmin}}checked{{end}}>
+      <input class="form-check-input" type="checkbox" name="is_admin" {{if or .User.IsAdmin .LastAdmin}}checked{{end}} {{if .LastAdmin}}disabled{{end}}>
       <span class="form-check-label">{{t "role.admin"}}</span>
       <span class="form-check-description">{{t "users.admin_hint"}}</span>
     </label>
     <label class="form-check form-switch">
-      <input class="form-check-input" type="checkbox" name="can_login" {{if or .User.CanLogin .User.IsAdmin}}checked{{end}}>
+      <input class="form-check-input" type="checkbox" name="can_login" {{if or .User.CanLogin .User.IsAdmin .LastAdmin}}checked{{end}} {{if .LastAdmin}}disabled{{end}}>
       <span class="form-check-label">{{t "users.can_login"}}</span>
       <span class="form-check-description">{{t "users.can_login_hint"}}</span>
     </label>
+    {{if .LastAdmin}}
+    <div class="text-secondary small"><i class="ti ti-lock icon me-1"></i>{{t "users.err.last_admin_demote"}}</div>
+    {{end}}
     <div class="mt-3">
       <label class="form-label">{{t "users.groups"}}</label>
       {{range .Groups}}

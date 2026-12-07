@@ -222,6 +222,38 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 	if err == nil && healthInterval != "" && (st.HealthInterval < models.HealthIntervalMin || st.HealthInterval > models.HealthIntervalMax) {
 		err = i18n.Errorf("global.err.health_interval", models.HealthIntervalMin, models.HealthIntervalMax)
 	}
+	for _, f := range []struct {
+		name     string
+		dst      *int
+		lo, hi   int
+		errorKey string
+	}{
+		{"login_max_client", &st.LoginMaxClient, models.LoginMaxMin, models.LoginMaxMax, "global.err.login_max"},
+		{"login_max_account", &st.LoginMaxAccount, models.LoginMaxMin, models.LoginMaxMax, "global.err.login_max"},
+		{"login_window", &st.LoginWindow, models.LoginWindowMin, models.LoginWindowMax, "global.err.login_window"},
+	} {
+		if _, posted := r.PostForm[f.name]; !posted {
+			continue
+		}
+		raw := strings.TrimSpace(r.PostFormValue(f.name))
+		n, convErr := strconv.Atoi(raw)
+		*f.dst = n
+		if raw == "" {
+			*f.dst = 0
+		} else if err == nil && (convErr != nil || n < f.lo || n > f.hi) {
+			err = i18n.Errorf(f.errorKey, f.lo, f.hi)
+		}
+	}
+	if _, posted := r.PostForm["login_exempt"]; posted {
+		exempt, bad := models.NormalizeIPList(r.PostFormValue("login_exempt"))
+		st.LoginExempt = exempt
+		if bad != "" {
+			st.LoginExempt = r.PostFormValue("login_exempt")
+			if err == nil {
+				err = i18n.Errorf("access.err.ip", strconv.Quote(bad))
+			}
+		}
+	}
 
 	f, storageErr := parseStorageForm(r)
 	st.ConfigMode, st.ConfigDir, st.CaddyConfigDir = f.Mode, f.Dir, f.CaddyDir

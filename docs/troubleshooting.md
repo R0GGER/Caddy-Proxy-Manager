@@ -70,6 +70,25 @@ Check the spelling in **Hide**: names are case sensitive. A name with a `/` is a
 
 There is no reset link. Ask another administrator to set a new password under **Permissions > Users**.
 
+Forgot the password of the only administrator? Reset it from the command line of the Docker host. CPM can keep running.
+
+All-in-one image (`cpm`):
+
+```bash
+docker exec cpm /usr/bin/cpm reset-password admin@example.com
+```
+
+App-only image (`cpm-app`):
+
+```bash
+docker exec cpm /cpm reset-password admin@example.com
+```
+
+- CPM generates a new password and prints it. Log in with it and change it under **Permissions > Users**.
+- To choose the password yourself, add it after the email address: `... reset-password admin@example.com 'MyNewPassword'`. It needs at least 8 characters. Note that it ends up in your shell history.
+- Forgot the email address too? Run the command without an email address to list the administrators: `docker exec cpm /usr/bin/cpm reset-password`.
+- Use the name of your container instead of `cpm` if it differs (`docker ps` shows it).
+
 ---
 
 [Back to overview](README.md) | Previous: [Security](security.md)

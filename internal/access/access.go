@@ -48,13 +48,122 @@ func Fingerprint(authMode, passwordHash string) string {
 
 // Manager signs sessions and limits login attempts.
 type Manager struct {
-	sign    func(string) string
-	Limiter *Limiter
-	now     func() time.Time
+	sign func(string) string
+	// Clients counts failures per login page and visitor address, Accounts
+	// per account over all addresses, so changing address does not help.
+	Clients  *Limiter
+	Accounts *Limiter
+	mu       sync.RWMutex
+	exempt   []*net.IPNet
+	now      func() time.Time
 }
 
 func NewManager(sign func(string) string) *Manager {
-	return &Manager{sign: sign, Limiter: NewLimiter(10, 15*time.Minute), now: time.Now}
+	return &Manager{
+		sign:     sign,
+		Clients:  NewLimiter(10, 15*time.Minute),
+		Accounts: NewLimiter(20, 15*time.Minute),
+		now:      time.Now,
+	}
+}
+
+// Limits configures the protection of the login pages.
+type Limits struct {
+	PerClient  int
+	PerAccount int
+	Window     time.Duration
+	// Exempt holds IP addresses, CIDR ranges and private_ranges that are
+	// never blocked and not counted.
+	Exempt []string
+}
+
+func (m *Manager) SetLimits(l Limits) {
+	m.Clients.Configure(l.PerClient, l.Window)
+	m.Accounts.Configure(l.PerAccount, l.Window)
+	nets := ParseNets(l.Exempt)
+	m.mu.Lock()
+	m.exempt = nets
+	m.mu.Unlock()
+}
+
+// privateRanges are the networks of the Caddy shortcut private_ranges.
+var privateRanges = []string{"192.168.0.0/16", "172.16.0.0/12", "10.0.0.0/8", "127.0.0.1/8", "fd00::/8", "::1/128"}
+
+// ParseNets turns IP addresses, CIDR ranges and private_ranges into networks,
+// skipping invalid entries.
+func ParseNets(list []string) []*net.IPNet {
+	var out []*net.IPNet
+	for _, e := range list {
+		entries := []string{e}
+		if strings.EqualFold(e, models.PrivateRanges) {
+			entries = privateRanges
+		}
+		for _, v := range entries {
+			if !strings.Contains(v, "/") {
+				if ip := net.ParseIP(v); ip != nil && ip.To4() != nil {
+					v += "/32"
+				} else {
+					v += "/128"
+				}
+			}
+			if _, n, err := net.ParseCIDR(v); err == nil {
+				out = append(out, n)
+			}
+		}
+	}
+	return out
+}
+
+func (m *Manager) exempted(ip net.IP) bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for _, n := range m.exempt {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// Attempt names the counters of one login: Client for the address on one
+// login page, Account for the user or shared password being guessed.
+// Exempt attempts are never blocked or counted.
+type Attempt struct {
+	Client  string
+	Account string
+	Exempt  bool
+}
+
+// NewAttempt names the counters of a login from r on page.
+func (m *Manager) NewAttempt(r *http.Request, page, account string) Attempt {
+	a := Attempt{Client: page + "|" + ClientIP(r), Account: account}
+	if ip := net.ParseIP(trustedClientIP(r)); ip != nil {
+		a.Exempt = m.exempted(ip)
+	}
+	return a
+}
+
+// Blocked reports whether the address or the account has used up its attempts.
+func (m *Manager) Blocked(a Attempt) bool {
+	return !a.Exempt && (m.Clients.Blocked(a.Client) || m.Accounts.Blocked(a.Account))
+}
+
+func (m *Manager) Fail(a Attempt) {
+	if a.Exempt {
+		return
+	}
+	m.Clients.Fail(a.Client)
+	m.Accounts.Fail(a.Account)
+}
+
+func (m *Manager) Succeed(a Attempt) {
+	m.Clients.Reset(a.Client)
+	m.Accounts.Reset(a.Account)
+}
+
+// AccountKey is the Accounts key of a user, independent of letter case.
+func AccountKey(email string) string {
+	return "user|" + strings.ToLower(strings.TrimSpace(email))
 }
 
 func (m *Manager) Encode(s Session) string {
@@ -154,6 +263,10 @@ func ClientIP(r *http.Request) string {
 			return ip
 		}
 	}
+	return peerIP(r)
+}
+
+func peerIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
@@ -161,13 +274,28 @@ func ClientIP(r *http.Request) string {
 	return host
 }
 
+// trustedClientIP is ClientIP, but only believes X-Forwarded-For from a peer
+// on a loopback or private address, such as Caddy. Anyone who reaches CPM
+// directly could otherwise pose as an exempt address.
+func trustedClientIP(r *http.Request) string {
+	if peer := net.ParseIP(peerIP(r)); peer == nil || !(peer.IsLoopback() || peer.IsPrivate()) {
+		return peerIP(r)
+	}
+	return ClientIP(r)
+}
+
+// limiterSweep is how often Fail drops expired keys of other visitors, so
+// made-up addresses or user names cannot fill the memory.
+const limiterSweep = time.Minute
+
 // Limiter counts failed logins per key within a sliding window.
 type Limiter struct {
-	mu     sync.Mutex
-	max    int
-	window time.Duration
-	fails  map[string][]time.Time
-	now    func() time.Time
+	mu        sync.Mutex
+	max       int
+	window    time.Duration
+	fails     map[string][]time.Time
+	lastSweep time.Time
+	now       func() time.Time
 }
 
 func NewLimiter(max int, window time.Duration) *Limiter {
@@ -190,6 +318,13 @@ func (l *Limiter) recent(key string) []time.Time {
 	return keep
 }
 
+// Configure changes the limit; failures already counted are kept.
+func (l *Limiter) Configure(max int, window time.Duration) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.max, l.window = max, window
+}
+
 // Blocked reports whether the key has used up its attempts.
 func (l *Limiter) Blocked(key string) bool {
 	l.mu.Lock()
@@ -201,6 +336,12 @@ func (l *Limiter) Fail(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.fails[key] = append(l.recent(key), l.now())
+	if l.now().Sub(l.lastSweep) >= limiterSweep {
+		l.lastSweep = l.now()
+		for k := range l.fails {
+			l.recent(k)
+		}
+	}
 }
 
 func (l *Limiter) Reset(key string) {

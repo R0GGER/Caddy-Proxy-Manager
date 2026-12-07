@@ -36,6 +36,8 @@ The CPM login stays in place, so visitors need both the SSO login and a CPM acco
 ## Good to know
 
 - Passwords are stored hashed (bcrypt). Logins stay valid for 7 days.
+- Every login page is protected against guessing. After 10 failed logins within 15 minutes, an IP address is blocked on that login page for a while. After 20 failed logins for one account within 15 minutes (a user, or the shared password of an access rule), that account is blocked from every address, also with the right password. A block ends once enough failures are older than the window. Failed logins are written to the log of CPM, including the IP address.
+- Change these numbers under **Login protection** on **Settings > Global**. Addresses and ranges under **Never block** (for example your LAN, or `private_ranges`) are never blocked and do not count, so you can still log in while an account is blocked. CPM only believes the forwarded visitor address (`X-Forwarded-For`) for this list when the request comes from a proxy on a private or loopback address, such as Caddy.
 - API tokens of plugins are also visible in the generated Caddyfile and in **Audit Logs**, so treat every CPM user as trusted.
 - Every CPM user can manage hosts, files and settings. Only managing users is limited to administrators.
 - If you put CPM itself behind a reverse proxy with HTTPS, make sure it sends `X-Forwarded-Proto: https`, so CPM marks its cookies as secure.
@@ -46,7 +48,7 @@ The CPM login stays in place, so visitors need both the SSO login and a CPM acco
 
 - Caddy checks every request with CPM through `forward_auth` at the **Access address**. Caddy must reach port `8080` for that, but the port itself stays closed to the internet: visitors only see the login page through the protected domain, below `/.cpm-access/`.
 - Logins are kept in a signed cookie per domain (`cpm_access`, HttpOnly, SameSite Lax, secure over HTTPS). It is separate from the CPM login, so a session on a protected site gives no access to CPM.
-- After 10 failed logins within 15 minutes, an IP address is blocked for that rule for a while.
+- The login page has the same protection against guessing as the CPM login, see [Good to know](#good-to-know).
 - Caddy removes `X-CPM-User`, `X-CPM-Email` and `X-CPM-Groups` from visitor requests before the check, so the upstream can trust them.
 - IP checks use the client IP as Caddy sees it. Behind Cloudflare or another proxy, set `trusted_proxies` in the global options, or every visitor gets the IP of the proxy.
 - The checks run before `handle` blocks from snippets or advanced config, so those cannot skip them. Directives that Caddy runs earlier, such as `redir` in advanced config, do run first.
