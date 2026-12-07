@@ -53,7 +53,7 @@ func TestProcessUnexpectedExit(t *testing.T) {
 
 func TestProcessStopForwardsSIGTERM(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("SIGTERM bestaat niet op Windows")
+		t.Skip("SIGTERM does not exist on Windows")
 	}
 	p := startHelper(t, "wait-term")
 	time.Sleep(200 * time.Millisecond)
@@ -66,7 +66,7 @@ func TestProcessStopKillsAfterTimeout(t *testing.T) {
 	t.Setenv("CPM_TEST_HELPER", "")
 	p, err := StartProcess(sleepCommand())
 	if err != nil {
-		t.Skip("geen sleep-commando beschikbaar")
+		t.Skip("no sleep command available")
 	}
 	start := time.Now()
 	_ = p.Stop(500 * time.Millisecond)

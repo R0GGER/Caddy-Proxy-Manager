@@ -38,7 +38,7 @@ type Entry struct {
 
 const timeLayout = "2006-01-02T15:04:05.000Z"
 
-var errNotJSON = errors.New("geen JSON-logregel")
+var errNotJSON = errors.New("not a JSON log line")
 
 // Parse turns one JSON line from Caddy into an Entry.
 func Parse(line []byte) (Entry, error) {

@@ -40,6 +40,7 @@ type Applier struct {
 	store   *models.Store
 	mu      sync.Mutex
 	dataDir string
+	version string
 }
 
 func NewApplier(store *models.Store) *Applier {
@@ -55,6 +56,12 @@ func (a *Applier) SetDataDir(dir string) {
 
 // DataDir is the Caddy data dir as CPM sees it.
 func (a *Applier) DataDir() string { return a.dataDir }
+
+// SetVersion sets the version of the Caddy binary; call it before serving requests.
+func (a *Applier) SetVersion(v string) { a.version = v }
+
+// Version is the Caddy version, or an empty string when it is unknown.
+func (a *Applier) Version() string { return a.version }
 
 // Preview renders the Caddyfile for the current database state.
 func (a *Applier) Preview() (string, error) {
@@ -333,22 +340,22 @@ func (a *Applier) StartupApply() {
 		return
 	}
 	if removed, err := a.store.DeleteUnchangedHistory(deliberateNote); err != nil {
-		log.Printf("caddy: opschonen geschiedenis mislukt: %v", err)
+		log.Printf("caddy: history cleanup failed: %v", err)
 	} else if removed > 0 {
-		log.Printf("caddy: %d ongewijzigde versies uit de geschiedenis verwijderd", removed)
+		log.Printf("caddy: %d unchanged versions removed from history", removed)
 	}
 	for attempt := 1; attempt <= 5; attempt++ {
 		err := a.apply(0, i18n.T(i18n.Default, "note.startup_apply"), true)
 		if err == nil {
-			log.Printf("caddy: configuratie toegepast bij opstarten")
+			log.Printf("caddy: config applied at startup")
 			return
 		}
 		var rejected *RejectedError
 		if errors.As(err, &rejected) {
-			log.Printf("caddy: configuratie geweigerd bij opstarten: %v", err)
+			log.Printf("caddy: config rejected at startup: %v", err)
 			return
 		}
-		log.Printf("caddy: poging %d mislukt: %v", attempt, err)
+		log.Printf("caddy: attempt %d failed: %v", attempt, err)
 		time.Sleep(time.Duration(attempt) * 5 * time.Second)
 	}
 }

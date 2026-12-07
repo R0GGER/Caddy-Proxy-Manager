@@ -74,7 +74,7 @@ func run() int {
 	defer logStore.Close()
 	collector, err := logs.Listen(cfg.LogListen, cfg.LogAllow, logStore)
 	if err != nil {
-		log.Printf("logs: collector niet gestart op %s: %v", cfg.LogListen, err)
+		log.Printf("logs: collector not started on %s: %v", cfg.LogListen, err)
 	} else {
 		log.Printf("Log collector listening on %s", cfg.LogListen)
 		go collector.Serve()
@@ -98,11 +98,14 @@ func run() int {
 			log.Fatalf("%v", err)
 		}
 		caddyDone = caddyProc.Done()
-		log.Printf("Caddy gestart: %s", strings.Join(cfg.CaddyRun, " "))
+		log.Printf("Caddy started: %s", strings.Join(cfg.CaddyRun, " "))
 	}
 
 	applier := caddy.NewApplier(store)
 	applier.SetDataDir(cfg.CaddyDataDir)
+	if len(cfg.CaddyRun) > 0 {
+		applier.SetVersion(caddy.BinaryVersion(cfg.CaddyRun[0]))
+	}
 	go func() {
 		if caddyProc != nil {
 			applier.WaitReachable(10 * time.Second)
@@ -141,7 +144,7 @@ func run() int {
 	case <-ctx.Done():
 	case <-caddyDone:
 		if ctx.Err() == nil {
-			log.Printf("caddy: onverwacht gestopt: %v", caddyProc.Err())
+			log.Printf("caddy: stopped unexpectedly: %v", caddyProc.Err())
 			exitCode = 1
 		}
 	}
@@ -150,7 +153,7 @@ func run() int {
 	cancel()
 	if caddyProc != nil {
 		if err := caddyProc.Stop(10 * time.Second); err != nil {
-			log.Printf("caddy: gestopt: %v", err)
+			log.Printf("caddy: stop: %v", err)
 		}
 	}
 	return exitCode
@@ -175,6 +178,6 @@ func migrateLegacyDB(oldPath, newPath string) error {
 	if err := os.Rename(oldPath, newPath); err != nil {
 		return err
 	}
-	log.Printf("Database %s hernoemd naar %s", filepath.Base(oldPath), filepath.Base(newPath))
+	log.Printf("Database %s renamed to %s", filepath.Base(oldPath), filepath.Base(newPath))
 	return nil
 }

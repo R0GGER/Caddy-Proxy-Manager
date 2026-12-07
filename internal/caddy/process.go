@@ -1,6 +1,7 @@
 package caddy
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -22,13 +23,13 @@ type Process struct {
 // the output of CPM, so `docker logs` keeps showing the Caddy logs.
 func StartProcess(args []string) (*Process, error) {
 	if len(args) == 0 {
-		return nil, errors.New("caddy: geen commando opgegeven")
+		return nil, errors.New("caddy: no command given")
 	}
 	cmd := exec.Command(args[0], args[1:]...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("caddy starten: %w", err)
+		return nil, fmt.Errorf("caddy start: %w", err)
 	}
 	p := &Process{cmd: cmd, done: make(chan struct{})}
 	go func() {
@@ -64,6 +65,21 @@ func (p *Process) Stop(timeout time.Duration) error {
 		<-p.done
 	}
 	return p.err
+}
+
+// BinaryVersion runs `<bin> version` and returns the version (e.g. v2.11.9),
+// or an empty string when it cannot be determined.
+func BinaryVersion(bin string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, bin, "version").Output()
+	if err != nil {
+		return ""
+	}
+	if f := strings.Fields(string(out)); len(f) > 0 {
+		return f[0]
+	}
+	return ""
 }
 
 // ConfigPath returns the value of --config in a `caddy run` command line, or

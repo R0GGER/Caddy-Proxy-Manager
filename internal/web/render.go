@@ -39,7 +39,9 @@ type PageData struct {
 	PrimaryColor string
 	// Path is the current request URI, to return to after a language switch.
 	Path string
-	D    any
+	// CaddyVersion is shown in the footer, only to admins.
+	CaddyVersion string
+	D            any
 }
 
 // OptionsActive reports whether the Options dropdown should be highlighted.
@@ -223,15 +225,21 @@ func (s *Server) pageData(w http.ResponseWriter, r *http.Request, title, active 
 	if st, err := s.store.GetSettings(); err == nil {
 		showHelp, primary = !st.HelpDisabled, st.PrimaryColor
 	}
+	user := auth.UserFrom(r.Context())
+	caddyVersion := ""
+	if user != nil && user.IsAdmin {
+		caddyVersion = s.applier.Version()
+	}
 	return &PageData{
 		Title:        title,
 		Active:       active,
-		User:         auth.UserFrom(r.Context()),
+		User:         user,
 		CSRF:         auth.CSRFToken(r.Context()),
 		Flash:        popFlash(w, r),
 		ShowHelp:     showHelp,
 		PrimaryColor: primary,
 		Path:         r.URL.RequestURI(),
+		CaddyVersion: caddyVersion,
 		D:            d,
 	}
 }

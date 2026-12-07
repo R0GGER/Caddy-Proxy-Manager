@@ -43,7 +43,7 @@ func (c *Collector) Serve() {
 			return
 		}
 		if !c.allowed(conn.RemoteAddr()) {
-			log.Printf("logs: verbinding van %s geweigerd (CPM_LOG_ALLOW)", conn.RemoteAddr())
+			log.Printf("logs: connection from %s refused (CPM_LOG_ALLOW)", conn.RemoteAddr())
 			conn.Close()
 			continue
 		}
@@ -89,12 +89,12 @@ func (c *Collector) handle(conn net.Conn) {
 	warned := false
 	for sc.Scan() {
 		if err := c.store.Add(sc.Bytes()); err != nil && !warned {
-			log.Printf("logs: regel van %s overgeslagen: %v", conn.RemoteAddr(), err)
+			log.Printf("logs: line from %s skipped: %v", conn.RemoteAddr(), err)
 			warned = true
 		}
 	}
 	if err := sc.Err(); err != nil && !errors.Is(err, net.ErrClosed) {
-		log.Printf("logs: verbinding %s: %v", conn.RemoteAddr(), err)
+		log.Printf("logs: connection %s: %v", conn.RemoteAddr(), err)
 	}
 }
 

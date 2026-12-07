@@ -61,7 +61,7 @@ func Load() (*Config, error) {
 	case "memory", "file":
 		cfg.ConfigMode = mode
 	default:
-		return nil, fmt.Errorf("CPM_CONFIG_MODE: %q is ongeldig, gebruik memory of file", mode)
+		return nil, fmt.Errorf("CPM_CONFIG_MODE: %q is invalid, use memory or file", mode)
 	}
 	var err error
 	if cfg.LogAllow, err = parseAllow(env("LOG_ALLOW", "")); err != nil {
@@ -103,7 +103,7 @@ func parseAllow(raw string) ([]*net.IPNet, error) {
 		if !strings.Contains(part, "/") {
 			ip := net.ParseIP(part)
 			if ip == nil {
-				return nil, fmt.Errorf("CPM_LOG_ALLOW: %q is geen IP-adres of CIDR", part)
+				return nil, fmt.Errorf("CPM_LOG_ALLOW: %q is not an IP address or CIDR", part)
 			}
 			bits := 32
 			if ip.To4() == nil {
@@ -114,7 +114,7 @@ func parseAllow(raw string) ([]*net.IPNet, error) {
 		}
 		_, n, err := net.ParseCIDR(part)
 		if err != nil {
-			return nil, fmt.Errorf("CPM_LOG_ALLOW: %q is geen IP-adres of CIDR", part)
+			return nil, fmt.Errorf("CPM_LOG_ALLOW: %q is not an IP address or CIDR", part)
 		}
 		out = append(out, n)
 	}
