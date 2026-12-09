@@ -1,9 +1,12 @@
 {{define "actions"}}{{template "settings-actions" .}}{{end}}
 
 {{define "content"}}
+<div class="row g-3">
+  <div class="col-lg-3">{{template "settings-nav" .}}</div>
+  <div class="col-lg-9">
 {{with .D}}
 <div class="row row-cards">
-  <div class="col-lg-6">
+  <div class="col-xl-6">
     <div class="card h-100">
       <div class="card-header">
         <h3 class="card-title"><i class="ti ti-file-export icon me-2"></i>{{t "backup.export"}}</h3>
@@ -20,7 +23,7 @@
     </div>
   </div>
 
-  <div class="col-lg-6">
+  <div class="col-xl-6">
     <form method="post" action="/global/backup/import" enctype="multipart/form-data" class="card h-100" data-confirm-replace="{{t "backup.import_replace_confirm"}}">
       <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
       <div class="card-header">
@@ -55,4 +58,6 @@
   </div>
 </div>
 {{end}}
+  </div>
+</div>
 {{end}}

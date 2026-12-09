@@ -61,8 +61,7 @@ html:not([data-bs-theme-primary]) body.page-snippets { --accent: var(--npm-blue)
 html:not([data-bs-theme-primary]) body.page-plugins  { --accent: var(--npm-purple); }
 html:not([data-bs-theme-primary]) body.page-audit    { --accent: var(--npm-indigo); }
 html:not([data-bs-theme-primary]) body.page-logs     { --accent: var(--npm-teal); }
-html:not([data-bs-theme-primary]) body.page-settings-global,
-html:not([data-bs-theme-primary]) body.page-settings-caddyfile { --accent: var(--npm-red); }
+html:not([data-bs-theme-primary]) body[class^="page-settings-"] { --accent: var(--npm-red); }
 html:not([data-bs-theme-primary]) body.page-users,
 html:not([data-bs-theme-primary]) body.page-groups,
 html:not([data-bs-theme-primary]) body.page-access-rules { --accent: var(--npm-cyan); }
@@ -864,3 +863,13 @@ tr:has(> .bulk-col input:checked) > td { background: var(--tblr-primary-lt); }
 .cert-status-expiring { background: rgba(245, 159, 0, .14); color: #b57600; }
 .cert-status-expired { background: rgba(205, 32, 31, .1); color: var(--npm-red); }
 .cert-status-unused { background: var(--npm-chip); color: var(--npm-muted); }
+
+/* Settings sidebar: the list sits directly in the card, not in a padded card-body. */
+.settings-nav.list-group-transparent { margin: 0; padding: .375rem; }
+.settings-nav .list-group-item { border-radius: var(--tblr-border-radius); }
+.settings-nav .list-group-item:hover { background: color-mix(in oklab, var(--accent) 8%, transparent); }
+.settings-nav .list-group-item.active { background: color-mix(in oklab, var(--accent) 12%, transparent); color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
+.settings-nav .list-group-item.active .icon { color: var(--accent); }
+
+.color-swatches .form-colorinput { --tblr-form-colorinput-size: 2rem; }
+.color-swatch-per-page { background: conic-gradient(var(--npm-green), var(--npm-orange), var(--npm-pink), var(--npm-blue), var(--npm-purple), var(--npm-indigo), var(--npm-teal), var(--npm-red), var(--npm-green)); }

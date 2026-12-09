@@ -1,9 +1,11 @@
 {{define "actions"}}
-<a href="/users" class="btn btn-outline-primary"><i class="ti ti-users icon"></i><span class="ms-1">{{t "nav.users"}}</span></a>
 <a href="#" class="btn btn-primary" data-modal-url="/groups/new/form"><i class="ti ti-plus icon"></i><span class="ms-1">{{t "groups.add"}}</span></a>
 {{end}}
 
 {{define "content"}}
+<div class="row g-3">
+  <div class="col-lg-3 col-xl-2">{{template "permissions-nav" .}}</div>
+  <div class="col-lg-9 col-xl-10">
 <div class="card">
   <div class="card-body text-secondary small">{{th "groups.intro"}}</div>
   <div class="table-responsive">
@@ -20,7 +22,7 @@
             {{if .Description}}<div class="text-secondary small">{{.Description}}</div>{{end}}
           </td>
           <td>{{range .MemberIDs}}{{with index $names .}}<span class="tag tag-meta">{{.}}</span>{{end}}{{else}}<span class="text-secondary">-</span>{{end}}</td>
-          <td class="text-secondary" data-sort-value="{{.CreatedAt}}">{{fmtTime .CreatedAt}}</td>
+          <td class="text-secondary text-nowrap" data-sort-value="{{.CreatedAt}}">{{fmtTime .CreatedAt}}</td>
           <td>
             <div class="btn-list">
               <a href="#" class="btn btn-icon btn-ghost-primary" title="{{t "common.edit"}}" data-modal-url="/groups/{{.ID}}/form"><i class="ti ti-pencil icon"></i></a>
@@ -36,6 +38,8 @@
       {{end}}
       </tbody>
     </table>
+  </div>
+</div>
   </div>
 </div>
 {{end}}

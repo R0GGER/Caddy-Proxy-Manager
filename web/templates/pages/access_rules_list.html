@@ -1,9 +1,11 @@
 {{define "actions"}}
-<a href="/groups" class="btn btn-outline-primary"><i class="ti ti-users-group icon"></i><span class="ms-1">{{t "nav.groups"}}</span></a>
 <a href="#" class="btn btn-primary" data-modal-url="/access-rules/new/form"><i class="ti ti-plus icon"></i><span class="ms-1">{{t "access.add"}}</span></a>
 {{end}}
 
 {{define "content"}}
+<div class="row g-3">
+  <div class="col-lg-3 col-xl-2">{{template "permissions-nav" .}}</div>
+  <div class="col-lg-9 col-xl-10">
 {{if .D.NoAddress}}
 <div class="alert alert-warning" role="alert">
   <div class="d-flex"><div class="me-2"><i class="ti ti-alert-triangle icon"></i></div><div>{{th "access.no_address"}}</div></div>
@@ -54,6 +56,8 @@
       {{end}}
       </tbody>
     </table>
+  </div>
+</div>
   </div>
 </div>
 {{end}}

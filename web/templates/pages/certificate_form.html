@@ -1,6 +1,7 @@
 {{define "fragment"}}{{with .D}}
 <form method="post" action="/certificates/{{if .IsNew}}new{{else}}{{.Cert.ID}}{{end}}" data-ajax autocomplete="off">
   <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <input type="hidden" name="back" value="{{.Back}}">
   <div class="modal-header">
     <h5 class="modal-title">{{if .IsNew}}{{t "certs.upload"}}{{else}}{{t "certs.edit"}}{{end}}</h5>
     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t "common.close"}}"></button>

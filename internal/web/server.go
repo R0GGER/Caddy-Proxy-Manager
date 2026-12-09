@@ -117,6 +117,10 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 
 	user("GET /global", s.settingsPage(pageGlobal))
 	user("POST /global", s.globalSave)
+	user("GET /global/certificates", s.settingsPage(pageCertificates))
+	user("GET /global/interface", s.settingsPage(pageInterface))
+	user("GET /global/login", s.settingsPage(pageLogin))
+	user("GET /global/storage", s.settingsPage(pageStorage))
 	user("GET /global/caddyfile", s.settingsPage(pageCaddyfile))
 	user("GET /global/history", s.settingsPage(pageHistory))
 	user("POST /global/extra", s.globalExtraSave)

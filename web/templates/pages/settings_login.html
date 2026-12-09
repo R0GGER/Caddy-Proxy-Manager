@@ -1,0 +1,46 @@
+{{define "actions"}}{{template "settings-actions" .}}{{end}}
+
+{{define "content"}}
+<div class="row g-3">
+  <div class="col-lg-3">{{template "settings-nav" .}}</div>
+  <div class="col-lg-9">
+{{with .D}}
+<form method="post" action="/global" id="global-form" class="card">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <input type="hidden" name="section" value="login">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-lock icon"></i><span class="ms-2">{{t "global.section_login"}}</span></h3>
+  </div>
+  <div class="card-body">
+    {{template "form-error" .Error}}
+    <div class="row g-2 mb-3">
+      <div class="col-sm-6">
+        <label class="form-label" for="login_max_client">{{t "global.login_max_client"}}</label>
+        <input type="number" class="form-control" id="login_max_client" name="login_max_client" min="1" max="1000" step="1"
+               value="{{if .Settings.LoginMaxClient}}{{.Settings.LoginMaxClient}}{{end}}" placeholder="10">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="login_max_account">{{t "global.login_max_account"}}</label>
+        <input type="number" class="form-control" id="login_max_account" name="login_max_account" min="1" max="1000" step="1"
+               value="{{if .Settings.LoginMaxAccount}}{{.Settings.LoginMaxAccount}}{{end}}" placeholder="20">
+      </div>
+      <small class="form-hint mt-1">{{t "global.login_max_hint"}}</small>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="login_window">{{t "global.login_window"}}</label>
+      <input type="number" class="form-control" id="login_window" name="login_window" min="1" max="1440" step="1"
+             value="{{if .Settings.LoginWindow}}{{.Settings.LoginWindow}}{{end}}" placeholder="15">
+      <small class="form-hint">{{t "global.login_window_hint"}}</small>
+    </div>
+    <div class="mb-0">
+      <label class="form-label" for="login_exempt">{{t "global.login_exempt"}}</label>
+      <textarea class="form-control font-monospace" id="login_exempt" name="login_exempt" rows="3" placeholder="192.168.1.0/24&#10;private_ranges" spellcheck="false">{{.Settings.LoginExempt}}</textarea>
+      <small class="form-hint">{{th "global.login_exempt_hint"}}</small>
+    </div>
+  </div>
+  {{template "settings-save"}}
+</form>
+{{end}}
+  </div>
+</div>
+{{end}}

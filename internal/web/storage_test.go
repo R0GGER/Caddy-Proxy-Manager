@@ -49,13 +49,13 @@ func TestStorageFileMode(t *testing.T) {
 	}}}
 	c.get("/setup", http.StatusOK)
 	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme123"}, "password_confirm": {"changeme123"}}, http.StatusSeeOther)
-	c.get("/global", http.StatusOK)
+	c.get("/global/storage", http.StatusOK)
+	c.post("/global", url.Values{"section": {"general"}, "caddy_admin_url": {caddySrv.URL}}, http.StatusSeeOther)
 
 	dir := t.TempDir()
 	mode := func() string { st, _ := store.GetSettings(); return st.ConfigMode }
-	// The storage fields are part of the Global form, which also posts the Admin URL.
 	save := func(v url.Values, status int) {
-		v.Set("caddy_admin_url", caddySrv.URL)
+		v.Set("section", "storage")
 		c.post("/global", v, status)
 	}
 
@@ -91,8 +91,8 @@ func TestStorageFileMode(t *testing.T) {
 	if !strings.HasPrefix(fc.loaded, caddy.ManagedMarker) {
 		t.Fatalf("main file not loaded:\n%s", fc.loaded)
 	}
-	if body := c.get("/global", http.StatusOK); !strings.Contains(body, "cpm/cpm.caddy") {
-		t.Fatal("file list missing on the Global page")
+	if body := c.get("/global/storage", http.StatusOK); !strings.Contains(body, "cpm/cpm.caddy") {
+		t.Fatal("file list missing on the Storage page")
 	}
 	c.get("/global/history/1", http.StatusOK)
 

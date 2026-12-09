@@ -127,10 +127,23 @@ func TestCertificates(t *testing.T) {
 
 	// Upload a custom certificate and use it on a host.
 	certPEM, keyPEM := selfSigned(t, "*.corp.lan")
-	c.post("/certificates/new", url.Values{"name": {"corp"}, "cert_pem": {certPEM}, "key_pem": {keyPEM}}, http.StatusNoContent)
+	// Uploaded from Settings > Certificates, the save returns there.
+	if body := c.get("/certificates/new/form?back=/global/certificates", http.StatusOK); !strings.Contains(body, `name="back" value="/global/certificates"`) {
+		t.Fatal("return page missing in the upload form")
+	}
+	resp := c.post("/certificates/new", url.Values{"name": {"corp"}, "cert_pem": {certPEM}, "key_pem": {keyPEM}, "back": {"/global/certificates"}}, http.StatusNoContent)
+	if got := resp.Header.Get("X-Redirect"); got != "/global/certificates" {
+		t.Fatalf("redirect after upload from settings: %q", got)
+	}
 	certs, _ := store.ListCertificates()
 	if len(certs) != 1 || certs[0].Domains != "*.corp.lan" {
 		t.Fatalf("certificate not saved: %+v", certs)
+	}
+	if body := c.get("/global/certificates", http.StatusOK); !strings.Contains(body, "<code>*.corp.lan</code>") {
+		t.Fatal("uploaded certificate missing on Settings > Certificates")
+	}
+	if got := c.post("/certificates/1", url.Values{"name": {"corp"}, "cert_pem": {certPEM}, "back": {"https://evil.example"}}, http.StatusNoContent).Header.Get("X-Redirect"); got != "/certificates" {
+		t.Fatalf("unknown return page accepted: %q", got)
 	}
 	id := certs[0].ID
 	c.get("/certificates/1/form", http.StatusOK)

@@ -58,6 +58,8 @@ type globalData struct {
 	// Files is the generated file set in file mode.
 	Files        []caddy.File
 	StorageError string
+	// Certificates are the uploaded certificates, on the Certificates page.
+	Certificates []models.Certificate
 }
 
 // settingsView is one page of the Settings menu.
@@ -66,11 +68,24 @@ type settingsView struct {
 }
 
 var (
-	pageCaddyfile = settingsView{"settings_caddyfile", "settings-caddyfile", "nav.settings_caddyfile", "/global/caddyfile"}
-	pageGlobal    = settingsView{"global", "settings-global", "nav.settings_global", "/global"}
-	pageHistory   = settingsView{"settings_history", "audit", "nav.audit_logs", "/global/history"}
-	pageBackup    = settingsView{"settings_backup", "settings-backup", "nav.settings_backup", "/global/backup"}
+	pageGlobal       = settingsView{"settings_general", "settings-global", "nav.settings_global", "/global"}
+	pageCertificates = settingsView{"settings_certificates", "settings-certificates", "nav.settings_certificates", "/global/certificates"}
+	pageInterface    = settingsView{"settings_interface", "settings-interface", "nav.settings_interface", "/global/interface"}
+	pageLogin        = settingsView{"settings_login", "settings-login", "nav.settings_login", "/global/login"}
+	pageStorage      = settingsView{"settings_storage", "settings-storage", "nav.settings_storage", "/global/storage"}
+	pageCaddyfile    = settingsView{"settings_caddyfile", "settings-caddyfile", "nav.settings_caddyfile", "/global/caddyfile"}
+	pageHistory      = settingsView{"settings_history", "audit", "nav.audit_logs", "/global/history"}
+	pageBackup       = settingsView{"settings_backup", "settings-backup", "nav.settings_backup", "/global/backup"}
 )
+
+// settingsSections maps the section posted by a settings form to its page.
+var settingsSections = map[string]settingsView{
+	"general":      pageGlobal,
+	"certificates": pageCertificates,
+	"interface":    pageInterface,
+	"login":        pageLogin,
+	"storage":      pageStorage,
+}
 
 func (s *Server) globalData(st models.Settings) globalData {
 	d := globalData{Settings: st, HasToken: st.CloudflareAPIToken != ""}
@@ -87,8 +102,10 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 		if d.Preview, err = s.applier.Preview(); err != nil {
 			d.PreviewErr = s.errText(r, err)
 		}
-	case pageGlobal:
+	case pageStorage:
 		d.Files, _ = s.applier.Files()
+	case pageCertificates:
+		d.Certificates, _ = s.store.ListCertificates()
 	case pageHistory:
 		s.loadHistoryPage(r, &d)
 	}
@@ -178,51 +195,66 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	// A form posts only its own section; without one, every section is read.
+	section := r.PostFormValue("section")
+	view, ok := settingsSections[section]
+	if !ok {
+		section, view = "", pageGlobal
+	}
+	has := func(s string) bool { return section == "" || section == s }
+
 	st := current
-	st.AdminListen = strings.TrimSpace(r.PostFormValue("admin_listen"))
-	st.ACMEEmail = strings.TrimSpace(r.PostFormValue("acme_email"))
-	st.DryRun = r.PostFormValue("dry_run") == "on"
-	st.FaviconsDisabled = r.PostFormValue("favicons") != "on"
-	st.HelpDisabled = r.PostFormValue("help") != "on"
-	st.HealthDisabled = r.PostFormValue("health") != "on"
-	healthInterval := strings.TrimSpace(r.PostFormValue("health_interval"))
-	// The interval field is disabled, and so not posted, while checks are off.
-	if _, posted := r.PostForm["health_interval"]; posted {
-		st.HealthInterval, _ = strconv.Atoi(healthInterval)
-	}
-	if _, posted := r.PostForm["primary_color"]; posted {
-		st.PrimaryColor = oneOf(r.PostFormValue("primary_color"), "", models.PrimaryColors...)
-	}
-	if _, posted := r.PostForm["health_style"]; posted {
-		st.HealthStyle = oneOf(r.PostFormValue("health_style"), models.HealthStyleBar, models.HealthStyleDots)
-	}
-	if token := strings.TrimSpace(r.PostFormValue("cloudflare_api_token")); token != "" {
-		st.CloudflareAPIToken = token
-	} else if r.PostFormValue("clear_cloudflare_token") == "on" {
-		st.CloudflareAPIToken = ""
-	}
-
-	st.LogAddress = strings.TrimSpace(r.PostFormValue("log_address"))
-	st.LogLevel = oneOf(r.PostFormValue("log_level"), "INFO", "DEBUG", "INFO", "WARN", "ERROR")
-
-	st.CaddyAdminURL, err = normalizeAdminURL(r.PostFormValue("caddy_admin_url"))
-	if err == nil && st.LogAddress != "" {
-		if host, port, e := net.SplitHostPort(st.LogAddress); e != nil || host == "" || port == "" || strings.ContainsAny(st.LogAddress, " \t{}") {
-			err = i18n.Errorf("global.err.log_address")
+	if has("general") {
+		st.AdminListen = strings.TrimSpace(r.PostFormValue("admin_listen"))
+		st.LogAddress = strings.TrimSpace(r.PostFormValue("log_address"))
+		st.LogLevel = oneOf(r.PostFormValue("log_level"), "INFO", "DEBUG", "INFO", "WARN", "ERROR")
+		st.CaddyAdminURL, err = normalizeAdminURL(r.PostFormValue("caddy_admin_url"))
+		if err == nil && st.LogAddress != "" {
+			if host, port, e := net.SplitHostPort(st.LogAddress); e != nil || host == "" || port == "" || strings.ContainsAny(st.LogAddress, " \t{}") {
+				err = i18n.Errorf("global.err.log_address")
+			}
+		}
+		st.AccessAddress = strings.TrimSpace(r.PostFormValue("access_address"))
+		if err == nil && st.AccessAddress != "" {
+			if host, port, e := net.SplitHostPort(st.AccessAddress); e != nil || host == "" || port == "" || strings.ContainsAny(st.AccessAddress, " \t{}") {
+				err = i18n.Errorf("global.err.access_address")
+			}
+		}
+		if err == nil && strings.ContainsAny(st.AdminListen, " \t{}") {
+			err = i18n.Errorf("global.err.admin_listen")
 		}
 	}
-	st.AccessAddress = strings.TrimSpace(r.PostFormValue("access_address"))
-	if err == nil && st.AccessAddress != "" {
-		if host, port, e := net.SplitHostPort(st.AccessAddress); e != nil || host == "" || port == "" || strings.ContainsAny(st.AccessAddress, " \t{}") {
-			err = i18n.Errorf("global.err.access_address")
+
+	if has("certificates") {
+		st.ACMEEmail = strings.TrimSpace(r.PostFormValue("acme_email"))
+		st.DryRun = r.PostFormValue("dry_run") == "on"
+		if token := strings.TrimSpace(r.PostFormValue("cloudflare_api_token")); token != "" {
+			st.CloudflareAPIToken = token
+		} else if r.PostFormValue("clear_cloudflare_token") == "on" {
+			st.CloudflareAPIToken = ""
 		}
 	}
-	if err == nil && strings.ContainsAny(st.AdminListen, " \t{}") {
-		err = i18n.Errorf("global.err.admin_listen")
+
+	if has("interface") {
+		st.FaviconsDisabled = r.PostFormValue("favicons") != "on"
+		st.HelpDisabled = r.PostFormValue("help") != "on"
+		st.HealthDisabled = r.PostFormValue("health") != "on"
+		healthInterval := strings.TrimSpace(r.PostFormValue("health_interval"))
+		// The interval field is disabled, and so not posted, while checks are off.
+		if _, posted := r.PostForm["health_interval"]; posted {
+			st.HealthInterval, _ = strconv.Atoi(healthInterval)
+		}
+		if _, posted := r.PostForm["primary_color"]; posted {
+			st.PrimaryColor = oneOf(r.PostFormValue("primary_color"), "", models.PrimaryColors...)
+		}
+		if _, posted := r.PostForm["health_style"]; posted {
+			st.HealthStyle = oneOf(r.PostFormValue("health_style"), models.HealthStyleBar, models.HealthStyleDots)
+		}
+		if err == nil && healthInterval != "" && (st.HealthInterval < models.HealthIntervalMin || st.HealthInterval > models.HealthIntervalMax) {
+			err = i18n.Errorf("global.err.health_interval", models.HealthIntervalMin, models.HealthIntervalMax)
+		}
 	}
-	if err == nil && healthInterval != "" && (st.HealthInterval < models.HealthIntervalMin || st.HealthInterval > models.HealthIntervalMax) {
-		err = i18n.Errorf("global.err.health_interval", models.HealthIntervalMin, models.HealthIntervalMax)
-	}
+
 	for _, f := range []struct {
 		name     string
 		dst      *int
@@ -233,7 +265,7 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 		{"login_max_account", &st.LoginMaxAccount, models.LoginMaxMin, models.LoginMaxMax, "global.err.login_max"},
 		{"login_window", &st.LoginWindow, models.LoginWindowMin, models.LoginWindowMax, "global.err.login_window"},
 	} {
-		if _, posted := r.PostForm[f.name]; !posted {
+		if _, posted := r.PostForm[f.name]; !posted || !has("login") {
 			continue
 		}
 		raw := strings.TrimSpace(r.PostFormValue(f.name))
@@ -245,7 +277,7 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 			err = i18n.Errorf(f.errorKey, f.lo, f.hi)
 		}
 	}
-	if _, posted := r.PostForm["login_exempt"]; posted {
+	if _, posted := r.PostForm["login_exempt"]; posted && has("login") {
 		exempt, bad := models.NormalizeIPList(r.PostFormValue("login_exempt"))
 		st.LoginExempt = exempt
 		if bad != "" {
@@ -256,14 +288,18 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	f, storageErr := parseStorageForm(r)
-	st.ConfigMode, st.ConfigDir, st.CaddyConfigDir = f.Mode, f.Dir, f.CaddyDir
-	st.FileServerRoot = strings.TrimSpace(r.PostFormValue("file_server_root"))
-	if storageErr == nil && st.FileServerRoot != "" && (!isAbsAnyOS(st.FileServerRoot) || strings.ContainsAny(st.FileServerRoot, "{}\"\n\r")) {
-		storageErr = i18n.Errorf("global.err.file_root")
-	}
-	if err == nil && storageErr == nil && f.Mode == models.ConfigModeFile {
-		storageErr = s.applier.Probe(st.CaddyAdminURL, f.Dir, f.CaddyDir)
+	var f storageForm
+	var storageErr error
+	if has("storage") {
+		f, storageErr = parseStorageForm(r)
+		st.ConfigMode, st.ConfigDir, st.CaddyConfigDir = f.Mode, f.Dir, f.CaddyDir
+		st.FileServerRoot = strings.TrimSpace(r.PostFormValue("file_server_root"))
+		if storageErr == nil && st.FileServerRoot != "" && (!isAbsAnyOS(st.FileServerRoot) || strings.ContainsAny(st.FileServerRoot, "{}\"\n\r")) {
+			storageErr = i18n.Errorf("global.err.file_root")
+		}
+		if err == nil && storageErr == nil && f.Mode == models.ConfigModeFile {
+			storageErr = s.applier.Probe(st.CaddyAdminURL, f.Dir, f.CaddyDir)
+		}
 	}
 
 	var warning error
@@ -272,12 +308,18 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 			if err := tx.SaveGlobalSettings(st); err != nil {
 				return err
 			}
+			if !has("storage") {
+				return nil
+			}
 			return tx.SaveStorage(f.Mode, f.Dir, f.CaddyDir)
 		})
 	}
 	if err != nil || storageErr != nil {
-		if st.CaddyAdminURL == "" {
+		if has("general") && st.CaddyAdminURL == "" {
 			st.CaddyAdminURL = r.PostFormValue("caddy_admin_url")
+		}
+		if section == "" && err == nil {
+			view = pageStorage
 		}
 		d := s.globalData(current)
 		d.Settings = st
@@ -288,12 +330,12 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 		if storageErr != nil {
 			d.StorageError = s.errText(r, storageErr)
 		}
-		s.renderSettings(w, r, http.StatusUnprocessableEntity, pageGlobal, d)
+		s.renderSettings(w, r, http.StatusUnprocessableEntity, view, d)
 		return
 	}
 	s.health.Kick()
 	s.flashResult(w, r, s.T(r, "flash.settings_saved"), warning)
-	http.Redirect(w, r, pageGlobal.path, http.StatusSeeOther)
+	http.Redirect(w, r, view.path, http.StatusSeeOther)
 }
 
 func (s *Server) globalExtraSave(w http.ResponseWriter, r *http.Request) {

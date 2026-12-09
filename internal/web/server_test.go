@@ -138,7 +138,7 @@ func TestEndToEnd(t *testing.T) {
 
 	c.get("/", http.StatusSeeOther)
 	for _, p := range []string{"/hosts/proxy", "/hosts/redirect", "/hosts/file", "/headers", "/headers/new", "/snippets", "/snippets/1",
-		"/global", "/global/caddyfile", "/global/history", "/options/plugins", "/logs", "/users", "/hosts/proxy/new/form", "/hosts/redirect/new/form", "/hosts/file/new/form", "/users/new/form", "/users/1/form", "/docs", "/docs/installation"} {
+		"/global", "/global/certificates", "/global/interface", "/global/login", "/global/storage", "/global/caddyfile", "/global/history", "/options/plugins", "/logs", "/users", "/hosts/proxy/new/form", "/hosts/redirect/new/form", "/hosts/file/new/form", "/users/new/form", "/users/1/form", "/docs", "/docs/installation"} {
 		c.get(p, http.StatusOK)
 	}
 	if body := c.get("/docs", http.StatusOK); !strings.Contains(body, `href="/docs/installation"`) || !strings.Contains(body, "Caddy Proxy Manager documentation") {
@@ -176,14 +176,22 @@ func TestEndToEnd(t *testing.T) {
 	if body := c.get("/hosts/proxy", http.StatusOK); strings.Contains(body, `data-bs-theme-primary`) {
 		t.Fatal("primary color rendered without being set")
 	}
-	c.post("/global", url.Values{"caddy_admin_url": {caddySrv.URL}, "favicons": {"on"}, "help": {"on"}, "primary_color": {"teal"}}, http.StatusSeeOther)
+	c.post("/global", url.Values{"section": {"certificates"}, "acme_email": {"me@example.com"}, "dry_run": {"on"}}, http.StatusSeeOther)
+	c.post("/global", url.Values{"section": {"interface"}, "favicons": {"on"}, "help": {"on"}, "primary_color": {"teal"}}, http.StatusSeeOther)
+	if st, _ := store.GetSettings(); !st.DryRun || st.ACMEEmail != "me@example.com" || st.CaddyAdminURL != caddySrv.URL {
+		t.Fatalf("saving the interface section changed other sections: %+v", st)
+	}
+	c.post("/global", url.Values{"section": {"certificates"}}, http.StatusSeeOther)
+	if st, _ := store.GetSettings(); st.DryRun || st.PrimaryColor != "teal" || st.HelpDisabled {
+		t.Fatalf("saving the certificates section: %+v", st)
+	}
 	if st, _ := store.GetSettings(); st.PrimaryColor != "teal" {
 		t.Fatalf("primary color not saved: %q", st.PrimaryColor)
 	}
 	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `data-bs-theme-primary="teal"`) {
 		t.Fatal("primary color not rendered")
 	}
-	if body := c.get("/global", http.StatusOK); !regexp.MustCompile(`<option value="teal"\s+selected>`).MatchString(body) {
+	if body := c.get("/global/interface", http.StatusOK); !regexp.MustCompile(`value="teal" class="form-colorinput-input"[^>]*checked>`).MatchString(body) {
 		t.Fatal("primary color not selected in the form")
 	}
 	c.post("/global", url.Values{"caddy_admin_url": {caddySrv.URL}, "favicons": {"on"}, "help": {"on"}, "primary_color": {"blue"}}, http.StatusSeeOther)

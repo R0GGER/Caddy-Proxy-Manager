@@ -130,8 +130,12 @@ func TestAccessRules(t *testing.T) {
 	for _, p := range []string{"/groups", "/groups/new/form", "/access-rules", "/access-rules/new/form", "/users/new/form"} {
 		c.get(p, http.StatusOK)
 	}
-	if body := c.get("/access-rules", http.StatusOK); !regexp.MustCompile(`(?s)nav-item dropdown active">\s*<a[^>]+href="#navbar-permissions"`).MatchString(body) {
+	body := c.get("/access-rules", http.StatusOK)
+	if !regexp.MustCompile(`(?s)nav-item active">\s*<a class="nav-link" href="/users"`).MatchString(body) {
 		t.Fatal("Permissions menu missing or not highlighted")
+	}
+	if !regexp.MustCompile(`list-group-item[^"]*active" href="/access-rules"`).MatchString(body) {
+		t.Fatal("Access Rules sidebar item missing or not highlighted")
 	}
 
 	// A site-only user cannot log in to CPM itself.
@@ -324,25 +328,25 @@ func TestAccessRules(t *testing.T) {
 	}
 	lc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme123"}}, http.StatusTooManyRequests)
 
-	// The limits and the exempt addresses are set on Settings > Global.
-	c.get("/global", http.StatusOK)
-	global := func(extra url.Values, status int) {
-		form := url.Values{"caddy_admin_url": {caddySrv.URL}, "access_address": {"127.0.0.1:8080"}}
-		for k, v := range extra {
-			form[k] = v
-		}
+	// The limits and the exempt addresses are set on Settings > Login protection.
+	c.get("/global/login", http.StatusOK)
+	c.post("/global", url.Values{"section": {"general"}, "caddy_admin_url": {caddySrv.URL}, "access_address": {"127.0.0.1:8080"}}, http.StatusSeeOther)
+	login := func(form url.Values, status int) {
+		form.Set("section", "login")
 		c.post("/global", form, status)
 	}
-	global(url.Values{}, http.StatusSeeOther)
 	for k, v := range map[string]string{"login_window": "0", "login_max_client": "abc", "login_max_account": "1001", "login_exempt": "10.0.0.0/33"} {
-		global(url.Values{k: {v}}, http.StatusUnprocessableEntity)
+		login(url.Values{k: {v}}, http.StatusUnprocessableEntity)
 	}
-	global(url.Values{"login_max_client": {"2"}, "login_max_account": {""}, "login_window": {"30"}, "login_exempt": {"198.51.100.7, 127.0.0.1"}}, http.StatusSeeOther)
+	login(url.Values{"login_max_client": {"2"}, "login_max_account": {""}, "login_window": {"30"}, "login_exempt": {"198.51.100.7, 127.0.0.1"}}, http.StatusSeeOther)
 	if st, _ := store.GetSettings(); st.LoginMaxClient != 2 || st.LoginMaxAccount != 0 || st.LoginWindow != 30 || st.LoginExempt != "198.51.100.7\n127.0.0.1" {
 		t.Fatalf("login settings: %+v", st)
 	}
-	if body := c.get("/global", http.StatusOK); !strings.Contains(body, `name="login_max_client" min="1" max="1000" step="1"`) || !strings.Contains(body, "198.51.100.7\n127.0.0.1</textarea>") {
-		t.Fatal("login settings missing on the global page")
+	if st, _ := store.GetSettings(); st.AccessAddress != "127.0.0.1:8080" || st.CaddyAdminURL != caddySrv.URL {
+		t.Fatalf("saving login protection changed the general settings: %+v", st)
+	}
+	if body := c.get("/global/login", http.StatusOK); !strings.Contains(body, `name="login_max_client" min="1" max="1000" step="1"`) || !strings.Contains(body, "198.51.100.7\n127.0.0.1</textarea>") {
+		t.Fatal("login settings missing on the login protection page")
 	}
 	// The blocked address is exempt now, so the right password works again.
 	lc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme123"}}, http.StatusSeeOther)

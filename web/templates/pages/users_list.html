@@ -1,9 +1,11 @@
 {{define "actions"}}
-<a href="/groups" class="btn btn-outline-primary"><i class="ti ti-users-group icon"></i><span class="ms-1">{{t "nav.groups"}}</span></a>
 <a href="#" class="btn btn-primary" data-modal-url="/users/new/form"><i class="ti ti-plus icon"></i><span class="ms-1">{{t "users.add"}}</span></a>
 {{end}}
 
 {{define "content"}}
+<div class="row g-3">
+  <div class="col-lg-3 col-xl-2">{{template "permissions-nav" .}}</div>
+  <div class="col-lg-9 col-xl-10">
 <div class="card">
   <div class="table-responsive">
     <table class="table table-vcenter card-table">
@@ -24,8 +26,8 @@
           <td>{{.Email}}</td>
           <td>{{if .IsAdmin}}<span class="tag tag-header">{{t "role.admin"}}</span>{{else if .CanLogin}}<span class="tag tag-meta">{{t "role.user"}}</span>{{else}}<span class="tag tag-meta" title="{{t "users.site_only_hint"}}"><i class="ti ti-lock icon me-1"></i>{{t "users.site_only"}}</span>{{end}}</td>
           <td>{{range .GroupIDs}}{{with index $names .}}<span class="tag tag-meta">{{.}}</span>{{end}}{{else}}<span class="text-secondary">-</span>{{end}}</td>
-          <td class="text-secondary">{{$code := .Language}}{{range languages}}{{if eq .Code $code}}{{.Name}}{{end}}{{end}}{{if eq $code ""}}{{t "lang.auto"}}{{end}}</td>
-          <td class="text-secondary" data-sort-value="{{.CreatedAt}}">{{fmtTime .CreatedAt}}</td>
+          <td class="text-secondary text-nowrap">{{$code := .Language}}{{range languages}}{{if eq .Code $code}}{{.Name}}{{end}}{{end}}{{if eq $code ""}}{{t "lang.auto"}}{{end}}</td>
+          <td class="text-secondary text-nowrap" data-sort-value="{{.CreatedAt}}">{{fmtTime .CreatedAt}}</td>
           <td>
             <div class="btn-list">
               <a href="#" class="btn btn-icon btn-ghost-primary" title="{{t "common.edit"}}" data-modal-url="/users/{{.ID}}/form"><i class="ti ti-pencil icon"></i></a>
@@ -41,6 +43,8 @@
       {{end}}
       </tbody>
     </table>
+  </div>
+</div>
   </div>
 </div>
 {{end}}

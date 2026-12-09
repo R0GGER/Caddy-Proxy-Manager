@@ -1,6 +1,9 @@
 {{define "actions"}}{{template "settings-actions" .}}{{end}}
 
 {{define "content"}}
+<div class="row g-3">
+  <div class="col-lg-3">{{template "settings-nav" .}}</div>
+  <div class="col-lg-9">
 {{with .D}}
 {{$open := "preview"}}{{if .ImportError}}{{$open = "import"}}{{else if .ExtraError}}{{$open = "extra"}}{{end}}
 <div class="accordion accordion-inverted plugin-accordion" id="caddyfile-accordion">
@@ -84,4 +87,6 @@
     </div>
 </div>
 {{end}}
+  </div>
+</div>
 {{end}}

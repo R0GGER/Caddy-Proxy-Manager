@@ -277,6 +277,16 @@ type certFormData struct {
 	FileMode bool
 	Hosts    []models.HostRef
 	Error    string
+	// Back is the page to return to after saving.
+	Back string
+}
+
+// certBack limits the return page after a certificate save to known pages.
+func certBack(v string) string {
+	if v == pageCertificates.path {
+		return v
+	}
+	return "/certificates"
 }
 
 func (s *Server) certificateForm(w http.ResponseWriter, r *http.Request) {
@@ -290,7 +300,7 @@ func (s *Server) certificateForm(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	d := certFormData{IsNew: id == 0, FileMode: st.FileMode()}
+	d := certFormData{IsNew: id == 0, FileMode: st.FileMode(), Back: certBack(r.URL.Query().Get("back"))}
 	if id > 0 {
 		if d.Cert, err = s.store.GetCertificate(id); err != nil {
 			http.NotFound(w, r)
@@ -319,6 +329,7 @@ func (s *Server) certificateSave(w http.ResponseWriter, r *http.Request) {
 		ChainPEM: r.PostFormValue("chain_pem"),
 		KeyPEM:   r.PostFormValue("key_pem"),
 	}
+	back := certBack(r.PostFormValue("back"))
 	var hosts []models.HostRef
 	var err error
 	if id > 0 {
@@ -358,7 +369,7 @@ func (s *Server) certificateSave(w http.ResponseWriter, r *http.Request) {
 		st, _ := s.store.GetSettings()
 		c.KeyPEM = ""
 		s.fragment(w, r, http.StatusUnprocessableEntity, "certificate_form", certFormData{
-			Cert: c, IsNew: id == 0, FileMode: st.FileMode(), Hosts: hosts, Error: s.errText(r, err),
+			Cert: c, IsNew: id == 0, FileMode: st.FileMode(), Hosts: hosts, Error: s.errText(r, err), Back: back,
 		})
 		return
 	}
@@ -366,7 +377,7 @@ func (s *Server) certificateSave(w http.ResponseWriter, r *http.Request) {
 		warning = chainWarning
 	}
 	s.flashResult(w, r, s.T(r, "flash.cert_saved", c.Name), warning)
-	ajaxRedirect(w, "/certificates")
+	ajaxRedirect(w, back)
 }
 
 func (s *Server) certificateDelete(w http.ResponseWriter, r *http.Request) {

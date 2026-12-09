@@ -1,0 +1,58 @@
+{{define "actions"}}{{template "settings-actions" .}}{{end}}
+
+{{define "content"}}
+<div class="row g-3">
+  <div class="col-lg-3">{{template "settings-nav" .}}</div>
+  <div class="col-lg-9">
+{{with .D}}
+<form method="post" action="/global" id="global-form" class="card">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <input type="hidden" name="section" value="general">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-world icon"></i><span class="ms-2">{{t "global.general_settings"}}</span></h3>
+  </div>
+  <div class="card-body">
+    {{template "form-error" .Error}}
+    <div class="mb-3">
+      <label class="form-label" for="caddy_admin_url">{{t "global.admin_url"}}</label>
+      <div class="input-group">
+        <input type="url" class="form-control" id="caddy_admin_url" name="caddy_admin_url" value="{{.Settings.CaddyAdminURL}}" placeholder="http://192.168.1.10:2019">
+        <button type="button" class="btn" data-test-connection="#caddy_admin_url" data-test-result="#test-result"><i class="ti ti-plug-connected icon"></i><span class="ms-1">{{t "common.test"}}</span></button>
+      </div>
+      <small class="form-hint" id="test-result">{{t "global.admin_url_hint"}}</small>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="admin_listen">{{t "global.admin_listen"}}</label>
+      <input type="text" class="form-control" id="admin_listen" name="admin_listen" value="{{.Settings.AdminListen}}" placeholder="0.0.0.0:2019">
+      <small class="form-hint">{{th "global.admin_listen_hint"}}</small>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="log_address">{{t "global.log_address"}}</label>
+      <div class="row g-2">
+        <div class="col">
+          <input type="text" class="form-control" id="log_address" name="log_address" value="{{.Settings.LogAddress}}" placeholder="192.168.1.20:9514">
+        </div>
+        <div class="col-auto">
+          <select class="form-select" name="log_level" aria-label="{{t "global.log_level"}}">
+            {{$lvl := .Settings.LogLevel}}
+            <option value="DEBUG" {{if eq $lvl "DEBUG"}}selected{{end}}>DEBUG</option>
+            <option value="INFO" {{if or (eq $lvl "INFO") (eq $lvl "")}}selected{{end}}>INFO</option>
+            <option value="WARN" {{if eq $lvl "WARN"}}selected{{end}}>WARN</option>
+            <option value="ERROR" {{if eq $lvl "ERROR"}}selected{{end}}>ERROR</option>
+          </select>
+        </div>
+      </div>
+      <small class="form-hint">{{th "global.log_address_hint"}}</small>
+    </div>
+    <div class="mb-0">
+      <label class="form-label" for="access_address">{{t "global.access_address"}}</label>
+      <input type="text" class="form-control" id="access_address" name="access_address" value="{{.Settings.AccessAddress}}" placeholder="192.168.1.20:8080">
+      <small class="form-hint">{{th "global.access_address_hint"}}</small>
+    </div>
+  </div>
+  {{template "settings-save"}}
+</form>
+{{end}}
+  </div>
+</div>
+{{end}}

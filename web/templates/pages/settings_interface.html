@@ -1,0 +1,76 @@
+{{define "actions"}}{{template "settings-actions" .}}{{end}}
+
+{{define "content"}}
+<div class="row g-3">
+  <div class="col-lg-3">{{template "settings-nav" .}}</div>
+  <div class="col-lg-9">
+{{with .D}}
+<form method="post" action="/global" id="global-form" class="card">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <input type="hidden" name="section" value="interface">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-layout icon"></i><span class="ms-2">{{t "global.section_interface"}}</span></h3>
+  </div>
+  <div class="card-body">
+    {{template "form-error" .Error}}
+    <div class="mb-3">
+      <div class="form-label" id="primary_color_label">{{t "global.primary_color"}}</div>
+      {{$primary := .Settings.PrimaryColor}}
+      <div class="d-flex flex-wrap gap-2 color-swatches" role="radiogroup" aria-labelledby="primary_color_label">
+        <label class="form-colorinput" title="{{t "global.primary_color_per_page"}}">
+          <input name="primary_color" type="radio" value="" class="form-colorinput-input" aria-label="{{t "global.primary_color_per_page"}}"{{if eq $primary ""}} checked{{end}}>
+          <span class="form-colorinput-color color-swatch-per-page"></span>
+        </label>
+        {{range primaryColors}}
+        <label class="form-colorinput" title="{{tk "global.primary_color_" .}}">
+          <input name="primary_color" type="radio" value="{{.}}" class="form-colorinput-input" aria-label="{{tk "global.primary_color_" .}}"{{if eq . $primary}} checked{{end}}>
+          <span class="form-colorinput-color bg-{{.}}"></span>
+        </label>
+        {{end}}
+      </div>
+      <small class="form-hint">{{t "global.primary_color_hint"}}</small>
+    </div>
+    <div class="mb-0">
+      <label class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" name="help" {{if not .Settings.HelpDisabled}}checked{{end}}>
+        <span class="form-check-label">{{t "global.help"}}</span>
+      </label>
+      <small class="form-hint">{{t "global.help_hint"}}</small>
+    </div>
+    <div class="mt-3 mb-0">
+      <label class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" name="favicons" {{if not .Settings.FaviconsDisabled}}checked{{end}}>
+        <span class="form-check-label">{{t "global.favicons"}}</span>
+      </label>
+      <small class="form-hint">{{t "global.favicons_hint"}}</small>
+    </div>
+    <div class="mt-3 mb-3">
+      <label class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" name="health" data-health-switch {{if not .Settings.HealthDisabled}}checked{{end}}>
+        <span class="form-check-label">{{t "global.health"}}</span>
+      </label>
+      <small class="form-hint">{{t "global.health_hint"}}</small>
+    </div>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label" for="health_interval">{{t "global.health_interval"}}</label>
+        <input type="number" class="form-control" id="health_interval" name="health_interval" min="10" max="3600" step="1"
+               value="{{if .Settings.HealthInterval}}{{.Settings.HealthInterval}}{{end}}" placeholder="30" data-health-interval{{if .Settings.HealthDisabled}} disabled{{end}}>
+        <small class="form-hint">{{t "global.health_interval_hint"}}</small>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="health_style">{{t "global.health_style"}}</label>
+        <select class="form-select" id="health_style" name="health_style" data-health-interval{{if .Settings.HealthDisabled}} disabled{{end}}>
+          <option value="">{{t "global.health_style_bar"}}</option>
+          <option value="dots"{{if eq .Settings.HealthStyle "dots"}} selected{{end}}>{{t "global.health_style_dots"}}</option>
+        </select>
+        <small class="form-hint">{{t "global.health_style_hint"}}</small>
+      </div>
+    </div>
+  </div>
+  {{template "settings-save"}}
+</form>
+{{end}}
+  </div>
+</div>
+{{end}}

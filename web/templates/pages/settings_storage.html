@@ -1,0 +1,75 @@
+{{define "actions"}}{{template "settings-actions" .}}{{end}}
+
+{{define "content"}}
+<div class="row g-3">
+  <div class="col-lg-3">{{template "settings-nav" .}}</div>
+  <div class="col-lg-9">
+{{with .D}}
+<form method="post" action="/global" id="global-form" class="card">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <input type="hidden" name="section" value="storage">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-device-floppy icon"></i><span class="ms-2">{{t "global.storage"}}</span></h3>
+  </div>
+  <div class="card-body">
+    {{template "form-error" .Error}}
+    {{template "form-error" .StorageError}}
+    <div class="mb-3">
+      <label class="form-check">
+        <input class="form-check-input" type="radio" name="config_mode" value="file" {{if .Settings.FileMode}}checked{{end}}>
+        <span class="form-check-label fw-bold">{{t "global.storage_file"}} <span class="badge bg-blue-lt ms-1 fw-normal">{{t "global.recommended"}}</span></span>
+        <span class="form-check-description">{{th "global.storage_file_hint"}}</span>
+      </label>
+      <label class="form-check">
+        <input class="form-check-input" type="radio" name="config_mode" value="memory" {{if not .Settings.FileMode}}checked{{end}}>
+        <span class="form-check-label fw-bold">{{t "global.storage_memory"}}</span>
+        <span class="form-check-description">{{th "global.storage_memory_hint"}}</span>
+      </label>
+    </div>
+    <div data-show-when="config_mode=file">
+      <div class="mb-3">
+        <label class="form-label" for="config_dir">{{t "global.config_dir"}}</label>
+        <input type="text" class="form-control" id="config_dir" name="config_dir" value="{{.Settings.ConfigDir}}" placeholder="/etc/caddy">
+        <small class="form-hint">{{th "global.config_dir_hint"}}</small>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="caddy_config_dir">{{t "global.caddy_config_dir"}}</label>
+        <input type="text" class="form-control" id="caddy_config_dir" name="caddy_config_dir" value="{{.Settings.CaddyConfigDir}}" placeholder="{{t "global.caddy_config_dir_placeholder"}}">
+        <small class="form-hint">{{th "global.caddy_config_dir_hint"}}</small>
+      </div>
+      <div class="mb-3">
+        <button type="button" class="btn" data-test-storage="#global-form" data-test-result="#storage-result"><i class="ti ti-plug-connected icon"></i><span class="ms-1">{{t "common.test"}}</span></button>
+        <small class="form-hint" id="storage-result">{{t "global.storage_test_hint"}}</small>
+      </div>
+    </div>
+    <small class="form-hint mb-3" data-show-when="config_mode=memory">{{t "global.storage_memory_back_hint"}}</small>
+    <div class="mb-0">
+      <label class="form-label" for="file_server_root">{{t "global.file_root"}}</label>
+      <input type="text" class="form-control font-monospace" id="file_server_root" name="file_server_root" value="{{.Settings.FileServerRoot}}" placeholder="/file_server" spellcheck="false">
+      <small class="form-hint">{{th "global.file_root_hint"}}</small>
+    </div>
+  </div>
+  {{template "settings-save"}}
+</form>
+
+<div class="accordion accordion-inverted plugin-accordion mt-3">
+  <div class="accordion-item">
+    <h2 class="accordion-header">
+      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#acc-files" aria-expanded="false" aria-controls="acc-files">
+        <span class="accordion-button-toggle"><i class="ti ti-chevron-down icon"></i></span>
+        <span class="d-flex align-items-center gap-2 w-100 me-3"><span class="plugin-icon"><i class="ti ti-file-text icon"></i></span><span class="plugin-name">{{t "global.files_title"}}</span>{{if .Files}}<span class="plugin-desc ms-auto d-none d-md-block">{{t "global.files_count" (len .Files) .Settings.ConfigDir}}</span>{{end}}</span>
+      </button>
+    </h2>
+    <div id="acc-files" class="accordion-collapse collapse">
+      {{if .Files}}
+      {{template "config-files" .Files}}
+      {{else}}
+      <div class="accordion-body text-secondary">{{t "global.files_memory"}}</div>
+      {{end}}
+    </div>
+  </div>
+</div>
+{{end}}
+  </div>
+</div>
+{{end}}
