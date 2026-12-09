@@ -156,6 +156,10 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	admin("POST /groups/{id}", s.groupSave)
 	admin("POST /groups/{id}/delete", s.groupDelete)
 
+	admin("GET /global/backup", s.settingsPage(pageBackup))
+	admin("GET /global/backup/export", s.backupExport)
+	admin("POST /global/backup/import", s.backupImport)
+
 	admin("GET /access-rules", s.accessRulesList)
 	admin("GET /access-rules/{id}/form", s.accessRuleForm)
 	admin("POST /access-rules/{id}", s.accessRuleSave)

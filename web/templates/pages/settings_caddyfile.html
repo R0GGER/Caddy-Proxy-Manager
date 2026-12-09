@@ -24,11 +24,13 @@
               <label class="form-label">{{t "global.import_mode"}}</label>
               <label class="form-check">
                 <input class="form-check-input" type="radio" name="mode" value="merge" {{if ne .ImportMode "replace"}}checked{{end}}>
-                <span class="form-check-label">{{th "global.import_merge"}}</span>
+                <span class="form-check-label fw-bold">{{t "global.import_merge"}}</span>
+                <span class="form-check-description">{{t "global.import_merge_hint"}}</span>
               </label>
               <label class="form-check">
                 <input class="form-check-input" type="radio" name="mode" value="replace" {{if eq .ImportMode "replace"}}checked{{end}}>
-                <span class="form-check-label">{{th "global.import_replace"}}</span>
+                <span class="form-check-label fw-bold">{{t "global.import_replace"}}</span>
+                <span class="form-check-description">{{t "global.import_replace_hint"}}</span>
               </label>
             </div>
             <div class="text-end">

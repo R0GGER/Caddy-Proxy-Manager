@@ -1,0 +1,58 @@
+{{define "actions"}}{{template "settings-actions" .}}{{end}}
+
+{{define "content"}}
+{{with .D}}
+<div class="row row-cards">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">
+        <h3 class="card-title"><i class="ti ti-file-export icon me-2"></i>{{t "backup.export"}}</h3>
+      </div>
+      <div class="card-body">
+        <p class="text-secondary">{{t "backup.export_intro"}}</p>
+        <div class="alert alert-warning" role="alert">
+          <div class="d-flex gap-2"><i class="ti ti-alert-triangle icon alert-icon"></i><div>{{t "backup.export_secrets"}}</div></div>
+        </div>
+      </div>
+      <div class="card-footer text-end">
+        <a href="/global/backup/export" class="btn btn-primary" download><i class="ti ti-download icon"></i><span class="ms-1">{{t "backup.export_submit"}}</span></a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <form method="post" action="/global/backup/import" enctype="multipart/form-data" class="card h-100" data-confirm-replace="{{t "backup.import_replace_confirm"}}">
+      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+      <div class="card-header">
+        <h3 class="card-title"><i class="ti ti-file-import icon me-2"></i>{{t "backup.import"}}</h3>
+      </div>
+      <div class="card-body">
+        {{template "form-error" .ImportError}}
+        <p class="text-secondary">{{t "backup.import_intro"}}</p>
+        <div class="mb-3">
+          <label class="form-label required" for="backup-file">{{t "backup.import_file"}}</label>
+          <input type="file" class="form-control" id="backup-file" name="bundle" accept=".json,application/json" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">{{t "global.import_mode"}}</label>
+          <label class="form-check">
+            <input class="form-check-input" type="radio" name="mode" value="merge" {{if ne .ImportMode "replace"}}checked{{end}}>
+            <span class="form-check-label fw-bold">{{t "backup.import_merge"}}</span>
+            <span class="form-check-description">{{t "backup.import_merge_hint"}}</span>
+          </label>
+          <label class="form-check">
+            <input class="form-check-input" type="radio" name="mode" value="replace" {{if eq .ImportMode "replace"}}checked{{end}}>
+            <span class="form-check-label fw-bold">{{t "backup.import_replace"}}</span>
+            <span class="form-check-description">{{t "backup.import_replace_hint"}}</span>
+          </label>
+        </div>
+        <small class="form-hint">{{t "backup.import_hint"}}</small>
+      </div>
+      <div class="card-footer text-end">
+        <button type="submit" class="btn btn-primary"><i class="ti ti-upload icon"></i><span class="ms-1">{{t "global.import_submit"}}</span></button>
+      </div>
+    </form>
+  </div>
+</div>
+{{end}}
+{{end}}

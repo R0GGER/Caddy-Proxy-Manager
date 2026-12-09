@@ -236,18 +236,9 @@ func (d DefaultSite) HTTPSDomain() string {
 }
 
 func (s *Store) GetSettings() (Settings, error) {
-	rows, err := s.q.Query(`SELECT key, value FROM global_settings`)
+	kv, err := s.SettingValues()
 	if err != nil {
 		return Settings{}, err
-	}
-	defer rows.Close()
-	kv := map[string]string{}
-	for rows.Next() {
-		var k, v string
-		if err := rows.Scan(&k, &v); err != nil {
-			return Settings{}, err
-		}
-		kv[k] = v
 	}
 	last, _ := strconv.ParseInt(kv[KeyLastApplyAt], 10, 64)
 	healthInterval, _ := strconv.Atoi(kv[KeyHealthInterval])
@@ -290,7 +281,7 @@ func (s *Store) GetSettings() (Settings, error) {
 		LoginMaxAccount:  loginMaxAccount,
 		LoginWindow:      loginWindow,
 		LoginExempt:      kv[KeyLoginExempt],
-	}, rows.Err()
+	}, nil
 }
 
 // SaveStorage stores how the config reaches Caddy.
@@ -393,6 +384,24 @@ func (s *Store) SaveDefaultSite(d DefaultSite) error {
 		}
 	}
 	return nil
+}
+
+// SettingValues returns the stored value of every setting by key.
+func (s *Store) SettingValues() (map[string]string, error) {
+	rows, err := s.q.Query(`SELECT key, value FROM global_settings`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	kv := map[string]string{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		kv[k] = v
+	}
+	return kv, rows.Err()
 }
 
 func (s *Store) SetSetting(key, value string) error {

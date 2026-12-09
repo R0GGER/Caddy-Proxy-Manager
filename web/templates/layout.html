@@ -143,6 +143,7 @@
               <div class="dropdown-menu">
                 <a class="dropdown-item {{if eq .Active "settings-global"}}active{{end}}" href="/global"><i class="ti ti-world icon"></i><span class="ms-2">{{t "nav.settings_global"}}</span></a>
                 <a class="dropdown-item {{if eq .Active "settings-caddyfile"}}active{{end}}" href="/global/caddyfile"><i class="ti ti-code icon"></i><span class="ms-2">{{t "nav.settings_caddyfile"}}</span></a>
+                {{if .User.IsAdmin}}<a class="dropdown-item {{if eq .Active "settings-backup"}}active{{end}}" href="/global/backup"><i class="ti ti-file-export icon"></i><span class="ms-2">{{t "nav.settings_backup"}}</span></a>{{end}}
               </div>
             </li>
             {{if .ShowHelp}}

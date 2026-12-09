@@ -56,7 +56,7 @@ func TestParseFileFormOptions(t *testing.T) {
 			t.Errorf("%s=%q accepted", field, value)
 		}
 	}
-	if validFolder(".CPM-assets") || !validFolder("media/.cpm-assets") {
+	if models.ValidFolder(".CPM-assets") || !models.ValidFolder("media/.cpm-assets") {
 		t.Error("only the template folder itself must be reserved")
 	}
 

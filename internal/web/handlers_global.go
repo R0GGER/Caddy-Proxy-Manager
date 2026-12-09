@@ -69,6 +69,7 @@ var (
 	pageCaddyfile = settingsView{"settings_caddyfile", "settings-caddyfile", "nav.settings_caddyfile", "/global/caddyfile"}
 	pageGlobal    = settingsView{"global", "settings-global", "nav.settings_global", "/global"}
 	pageHistory   = settingsView{"settings_history", "audit", "nav.audit_logs", "/global/history"}
+	pageBackup    = settingsView{"settings_backup", "settings-backup", "nav.settings_backup", "/global/backup"}
 )
 
 func (s *Server) globalData(st models.Settings) globalData {

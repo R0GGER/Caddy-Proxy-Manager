@@ -740,27 +740,12 @@ func (s *Server) redirectDelete(w http.ResponseWriter, r *http.Request) {
 
 // ---- file hosts ----
 
-var folderRe = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
-
 // defaultFolder is the folder of a file host whose folder field is empty.
 func defaultFolder(domains []string) string {
 	if len(domains) == 0 {
 		return ""
 	}
 	return strings.NewReplacer("*", "wildcard", ":", "_").Replace(strings.ToLower(domains[0]))
-}
-
-func validFolder(folder string) bool {
-	if !folderRe.MatchString(folder) {
-		return false
-	}
-	segs := strings.Split(folder, "/")
-	for _, seg := range segs {
-		if seg == "." || seg == ".." {
-			return false
-		}
-	}
-	return !strings.EqualFold(segs[0], models.TemplateAssetsDir)
 }
 
 // ensureFolder creates the folder of a file host when the file server root is
@@ -826,7 +811,7 @@ func parseFileForm(r *http.Request, h *models.FileHost) error {
 	if h.Folder == "" {
 		h.Folder = defaultFolder(h.DomainList())
 	}
-	if !validFolder(h.Folder) {
+	if !models.ValidFolder(h.Folder) {
 		return i18n.Errorf("hosts.err.file_folder", strconv.Quote(h.Folder))
 	}
 	return optErr
