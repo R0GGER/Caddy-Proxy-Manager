@@ -105,7 +105,7 @@ func (s *Server) userForm(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	u := models.User{CanLogin: true}
+	var u models.User
 	if id > 0 {
 		var err error
 		if u, err = s.store.GetUser(id); err != nil {
