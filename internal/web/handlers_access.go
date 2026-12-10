@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
+	"fmt"
 	"io/fs"
 	"log"
 	"net/http"
@@ -215,21 +216,32 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 	password := r.PostFormValue("password")
 	var userID int64
 	var hash string
+	reason := "wrong password"
 	switch rule.AuthMode {
 	case models.AuthPassword:
 		if auth.CheckPassword(rule.PasswordHash, password) {
 			hash = rule.PasswordHash
 		}
 	case models.AuthUser:
-		if u, err := s.store.GetUserByEmail(d.Username); err == nil && auth.CheckPassword(u.PasswordHash, password) {
-			if groups, err := s.store.GetUserGroupIDs(u.ID); err == nil && rule.AllowsUser(u, groups) {
+		u, err := s.store.GetUserByEmail(d.Username)
+		switch {
+		case err != nil:
+			reason = fmt.Sprintf("unknown account %q", d.Username)
+		case !auth.CheckPassword(u.PasswordHash, password):
+			reason = fmt.Sprintf("wrong password for %q", d.Username)
+		default:
+			if groups, err := s.store.GetUserGroupIDs(u.ID); err != nil {
+				reason = fmt.Sprintf("groups of %q: %v", d.Username, err)
+			} else if !rule.AllowsUser(u, groups) {
+				reason = fmt.Sprintf("%q not allowed by the rule", d.Username)
+			} else {
 				userID, hash = u.ID, u.PasswordHash
 			}
 		}
 	}
 	if hash == "" {
 		s.access.Fail(attempt)
-		log.Printf("access: failed login for rule %q on %s from %s", rule.Name, r.Host, ip)
+		log.Printf("access: failed login for rule %q on %s from %s: %s", rule.Name, r.Host, ip, reason)
 		time.Sleep(loginFailDelay)
 		d.Error = s.T(r, "access.login.err.invalid")
 		if rule.AuthMode == models.AuthPassword {
