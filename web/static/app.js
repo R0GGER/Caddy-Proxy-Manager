@@ -247,6 +247,39 @@
     if (e.target.matches('input[type="radio"], input[type="checkbox"], select')) syncShowWhen();
   });
 
+  // The Turnstile test widget on Settings > Login protection uses the site key
+  // in the form, so saving can prove that the keys work before enabling them.
+  const turnstileBox = document.querySelector('[data-turnstile-test]');
+  if (turnstileBox) {
+    const widget = turnstileBox.querySelector('[data-turnstile-widget]');
+    const enabled = turnstileBox.querySelector('[name="turnstile_enabled"]');
+    const siteKey = turnstileBox.querySelector('[name="turnstile_site_key"]');
+    let widgetId = null;
+    let loading = null;
+    const loadScript = () => loading || (loading = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.async = true;
+      s.onload = () => resolve(window.turnstile);
+      s.onerror = () => { loading = null; reject(new Error('Turnstile script not loaded')); };
+      document.head.appendChild(s);
+    }));
+    const renderTest = async () => {
+      const key = siteKey.value.trim();
+      if (!enabled.checked || key === '') return;
+      try {
+        const ts = await loadScript();
+        if (widgetId !== null) ts.remove(widgetId);
+        widgetId = ts.render(widget, { sitekey: key, language: document.documentElement.lang || 'auto' });
+      } catch (err) {
+        widget.textContent = String(err);
+      }
+    };
+    enabled.addEventListener('change', renderTest);
+    siteKey.addEventListener('change', renderTest);
+    renderTest();
+  }
+
   // The badge preview in the snippet form follows its text, colours and style.
   function syncBadgePreview(form) {
     const preview = form.querySelector('[data-badge-preview]');

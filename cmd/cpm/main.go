@@ -114,7 +114,12 @@ func run() int {
 	}()
 
 	monitor := health.New(store)
-	handler, err := web.New(store, auth.NewManager(cfg.Secret, store), applier, logStore, monitor, len(cfg.CaddyRun) > 0)
+	var opts []web.Option
+	if cfg.TurnstileOff {
+		log.Printf("Turnstile: switched off by CPM_TURNSTILE=off")
+		opts = append(opts, web.TurnstileOff())
+	}
+	handler, err := web.New(store, auth.NewManager(cfg.Secret, store), applier, logStore, monitor, len(cfg.CaddyRun) > 0, opts...)
 	if err != nil {
 		log.Fatalf("web: %v", err)
 	}

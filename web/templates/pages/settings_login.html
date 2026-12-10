@@ -38,6 +38,42 @@
       <small class="form-hint">{{th "global.login_exempt_hint"}}</small>
     </div>
   </div>
+  <div class="card-body border-top" data-turnstile-test>
+    <h4 class="mb-1"><i class="ti ti-shield-check icon"></i><span class="ms-2">{{t "global.turnstile"}}</span></h4>
+    <p class="text-secondary mb-3">{{th "global.turnstile_intro"}}</p>
+    {{if .TurnstileOff}}
+    <div class="alert alert-warning" role="alert">{{th "global.turnstile_env_off"}}</div>
+    {{end}}
+    <div class="mb-3">
+      <label class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" name="turnstile_enabled" {{if .Settings.TurnstileEnabled}}checked{{end}}>
+        <span class="form-check-label">{{t "global.turnstile_enabled"}}</span>
+      </label>
+    </div>
+    <div class="row g-2 mb-3">
+      <div class="col-sm-6">
+        <label class="form-label" for="turnstile_site_key">{{t "global.turnstile_site_key"}}</label>
+        <input type="text" class="form-control font-monospace" id="turnstile_site_key" name="turnstile_site_key" value="{{.Settings.TurnstileSiteKey}}" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="turnstile_secret_key">{{t "global.turnstile_secret_key"}}</label>
+        <input type="password" class="form-control font-monospace" id="turnstile_secret_key" name="turnstile_secret_key" autocomplete="new-password"
+               placeholder="{{if .HasTurnstileSecret}}{{t "common.secret_set"}}{{else}}{{t "common.not_set"}}{{end}}">
+        {{if .HasTurnstileSecret}}
+        <label class="form-check mt-2">
+          <input class="form-check-input" type="checkbox" name="clear_turnstile_secret">
+          <span class="form-check-label">{{t "global.turnstile_secret_clear"}}</span>
+        </label>
+        {{end}}
+      </div>
+      <small class="form-hint mt-1">{{th "global.turnstile_keys_hint"}}</small>
+    </div>
+    <div class="mb-0" data-show-when="turnstile_enabled=on">
+      <label class="form-label">{{t "global.turnstile_test"}}</label>
+      <div data-turnstile-widget></div>
+      <small class="form-hint">{{t "global.turnstile_test_hint"}}</small>
+    </div>
+  </div>
   {{template "settings-save"}}
 </form>
 {{end}}

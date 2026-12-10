@@ -26,15 +26,20 @@ type Server struct {
 	// bundledCaddy is true when CPM runs Caddy itself (all-in-one image).
 	bundledCaddy bool
 	access       *access.Manager
+	// turnstileOff ignores the Turnstile settings (CPM_TURNSTILE=off).
+	turnstileOff bool
 }
 
-func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore *logs.Store, monitor *health.Monitor, bundledCaddy bool) (http.Handler, error) {
+func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore *logs.Store, monitor *health.Monitor, bundledCaddy bool, opts ...Option) (http.Handler, error) {
 	r, err := newRenderer(assets.FS)
 	if err != nil {
 		return nil, err
 	}
 	s := &Server{store: store, auth: am, applier: applier, logs: logStore, health: monitor, r: r, favicons: newFaviconCache(), bundledCaddy: bundledCaddy,
 		access: access.NewManager(am.Signer("access"))}
+	for _, o := range opts {
+		o(s)
+	}
 
 	staticFS, err := fs.Sub(assets.FS, "static")
 	if err != nil {

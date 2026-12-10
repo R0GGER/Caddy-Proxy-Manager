@@ -29,6 +29,8 @@ type accessLoginData struct {
 	Username     string
 	Back         string
 	Error        string
+	// TurnstileSiteKey shows the Turnstile widget when not empty.
+	TurnstileSiteKey string
 }
 
 // accessRoutes serves the pages below access.Prefix. Caddy proxies them on
@@ -118,6 +120,7 @@ func (s *Server) renderAccessLogin(w http.ResponseWriter, r *http.Request, statu
 	d.Host = r.Host
 	d.RuleName = rule.Name
 	d.PasswordOnly = rule.AuthMode == models.AuthPassword
+	d.TurnstileSiteKey = s.turnstileSiteKey(r)
 	w.Header().Set("Cache-Control", "no-store")
 	s.r.execute(w, status, s.lang(r), "access_login", "access_login", &PageData{
 		Title: s.T(r, "access.login.title"),
@@ -158,10 +161,20 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 	if rule.AuthMode == models.AuthUser {
 		account = access.AccountKey(d.Username)
 	}
-	attempt := s.loginAttempt(r, "rule|"+id, account)
+	attempt, st := s.loginAttempt(r, "rule|"+id, account)
 	if s.access.Blocked(attempt) {
 		d.Error = s.T(r, "access.login.err.blocked")
 		s.renderAccessLogin(w, r, http.StatusTooManyRequests, rule, d)
+		return
+	}
+	if err := s.checkTurnstile(r, st, attempt); err != nil {
+		status, key := turnstileStatus(err, "access.login.")
+		if status == http.StatusUnauthorized {
+			s.access.Fail(attempt)
+			log.Printf("access: failed Turnstile check for rule %q on %s from %s", rule.Name, r.Host, ip)
+		}
+		d.Error = s.T(r, key)
+		s.renderAccessLogin(w, r, status, rule, d)
 		return
 	}
 
@@ -206,13 +219,14 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 // loginAttempt applies the login protection of the settings and names the
-// counters of a login from r on page.
-func (s *Server) loginAttempt(r *http.Request, page, account string) access.Attempt {
-	if st, err := s.store.GetSettings(); err == nil {
+// counters of a login from r on page. It also returns the settings.
+func (s *Server) loginAttempt(r *http.Request, page, account string) (access.Attempt, models.Settings) {
+	st, err := s.store.GetSettings()
+	if err == nil {
 		perClient, perAccount, window := st.LoginLimits()
 		s.access.SetLimits(access.Limits{PerClient: perClient, PerAccount: perAccount, Window: window, Exempt: strings.Fields(st.LoginExempt)})
 	}
-	return s.access.NewAttempt(r, page, account)
+	return s.access.NewAttempt(r, page, account), st
 }
 
 func (s *Server) accessLogout(w http.ResponseWriter, r *http.Request) {

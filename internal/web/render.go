@@ -37,6 +37,8 @@ type PageData struct {
 	ShowHelp bool
 	// PrimaryColor is the data-bs-theme-primary value; empty means a color per menu item.
 	PrimaryColor string
+	// LogoColor is the Tabler color of the logo background, never empty.
+	LogoColor string
 	// Path is the current request URI, to return to after a language switch.
 	Path string
 	// CaddyVersion is shown in the footer, only to admins.
@@ -104,6 +106,7 @@ func langFuncs(lang string, assetVersion string) template.FuncMap {
 		"year":          func() int { return time.Now().Year() },
 		"faviconSrc":    faviconSrc,
 		"primaryColors": func() []string { return models.PrimaryColors },
+		"logoColors":    func() []string { return models.LogoColors },
 		"jsMessages": func() map[string]string {
 			return i18n.Messages(lang, "js.")
 		},
@@ -221,9 +224,10 @@ func (s *Server) errText(r *http.Request, err error) string {
 }
 
 func (s *Server) pageData(w http.ResponseWriter, r *http.Request, title, active string, d any) *PageData {
-	showHelp, primary := true, ""
+	showHelp, primary, logo := true, "", models.LogoColorDefault
 	if st, err := s.store.GetSettings(); err == nil {
 		showHelp, primary = !st.HelpDisabled, st.PrimaryColor
+		logo = oneOf(st.LogoColor, models.LogoColorDefault, models.LogoColors...)
 	}
 	user := auth.UserFrom(r.Context())
 	caddyVersion := ""
@@ -238,6 +242,7 @@ func (s *Server) pageData(w http.ResponseWriter, r *http.Request, title, active 
 		Flash:        popFlash(w, r),
 		ShowHelp:     showHelp,
 		PrimaryColor: primary,
+		LogoColor:    logo,
 		Path:         r.URL.RequestURI(),
 		CaddyVersion: caddyVersion,
 		D:            d,

@@ -13,6 +13,10 @@
         <label class="form-label" for="password">{{t "users.password"}}</label>
         <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password">
       </div>
+      {{if .D.TurnstileSiteKey}}
+      <div class="cf-turnstile mb-3" data-sitekey="{{.D.TurnstileSiteKey}}" data-language="{{lang}}" data-size="flexible"></div>
+      <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+      {{end}}
       <div class="form-footer">
         <button type="submit" class="btn btn-primary w-100"><i class="ti ti-lock icon"></i><span class="ms-1">{{t "login.submit"}}</span></button>
       </div>

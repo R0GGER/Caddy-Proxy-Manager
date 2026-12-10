@@ -63,10 +63,14 @@ var SettingKeys = []string{
 	models.KeyHealthInterval,
 	models.KeyHealthStyle,
 	models.KeyPrimaryColor,
+	models.KeyLogoColor,
 	models.KeyLoginMaxClient,
 	models.KeyLoginMaxAccount,
 	models.KeyLoginWindow,
 	models.KeyLoginExempt,
+	models.KeyTurnstileEnabled,
+	models.KeyTurnstileSiteKey,
+	models.KeyTurnstileSecretKey,
 }
 
 func settingKey(k string) bool { return slices.Contains(SettingKeys, k) }

@@ -30,6 +30,19 @@
       </div>
       <small class="form-hint">{{t "global.primary_color_hint"}}</small>
     </div>
+    <div class="mb-3">
+      <div class="form-label" id="logo_color_label">{{t "global.logo_color"}}</div>
+      {{$logo := or .Settings.LogoColor $.LogoColor}}
+      <div class="d-flex flex-wrap gap-2 color-swatches" role="radiogroup" aria-labelledby="logo_color_label">
+        {{range logoColors}}
+        <label class="form-colorinput" title="{{tk "global.primary_color_" .}}">
+          <input name="logo_color" type="radio" value="{{.}}" class="form-colorinput-input" aria-label="{{tk "global.primary_color_" .}}"{{if eq . $logo}} checked{{end}}>
+          <span class="form-colorinput-color bg-{{.}}"></span>
+        </label>
+        {{end}}
+      </div>
+      <small class="form-hint">{{t "global.logo_color_hint"}}</small>
+    </div>
     <div class="mb-0">
       <label class="form-check form-switch">
         <input class="form-check-input" type="checkbox" name="help" {{if not .Settings.HelpDisabled}}checked{{end}}>

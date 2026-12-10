@@ -87,7 +87,7 @@ Only use it if you cannot run CPM on the Caddy machine, and limit port `2019` to
 
 1. Open `http://<host>:8080`.
 2. Fill in name, email, password (at least 8 characters) and language. This first account is an administrator.
-3. You land on **Settings > Global**. Check that the badge says **Caddy online**.
+3. You land on **Settings > General Settings**. Check that the badge says **Caddy online**.
 4. Fill in the **ACME email address** and save. You are ready to add your first proxy host.
 
 ## Upgrading

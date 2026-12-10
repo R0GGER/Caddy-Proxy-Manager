@@ -89,10 +89,9 @@ body {
   font-weight: 600;
 }
 
-.navbar-brand-image {
-  width: 2rem;
-  height: 2rem;
-  border-radius: .5rem;
+/* Logo: achtergrond uit Settings > Interface (--logo-color op <html>). */
+.app-logo-bg {
+  fill: var(--logo-color, var(--tblr-blue));
 }
 
 .navbar-nav .nav-link,

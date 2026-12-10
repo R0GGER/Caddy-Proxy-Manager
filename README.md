@@ -32,7 +32,7 @@ services:
       - cpm_data:/data          # Caddy certs (/data/caddy) and CPM (/data/cpm)
       - caddy_config:/config    # Caddy autosave.json
       - caddy_etc:/etc/caddy    # Caddyfile + cpm/ import files
-      - file_server:/file_server  # File Servers: one folder per host (root is set on Settings)
+      - file_server:/file_server  # File Servers: one folder per host (root is set on Settings > Storage)
 volumes:
   cpm_data:
   caddy_config:
@@ -58,7 +58,7 @@ services:
       - cpm_data:/data
       - /etc/caddy:/etc/caddy
       # File Servers: Caddy on the host serves the files from the root set on
-      # Settings (default /file_server). Mount it here too so CPM can create
+      # Settings > Storage (default /file_server). Mount it here too so CPM can create
       # the folder of each host (it needs write access, CPM runs as uid 65532).
       # - /file_server:/file_server
 

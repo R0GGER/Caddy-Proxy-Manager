@@ -2,7 +2,7 @@
 
 ## The badge says "Caddy offline"
 
-- Check the **Caddy Admin URL** on **Settings > Global** and click **Test**.
+- Check the **Caddy Admin URL** on **Settings > General Settings** and click **Test**.
 - With `cpm-app`, do not use `localhost`: that is the CPM container itself. Use the IP of the host, for example `http://192.168.1.10:2019`.
 - Make sure Caddy listens on the network: `admin 0.0.0.0:2019` in the global options of the Caddyfile.
 
@@ -15,7 +15,7 @@ Caddy rejected the new config. The message shows the line and the reason. Common
 
 ## After a Caddy restart all my sites are gone
 
-You use **Memory** storage. Click **Re-apply**, or switch to **File + load** on **Settings > Global** so Caddy keeps its config after a restart.
+You use **Memory** storage. Click **Re-apply**, or switch to **File + load** on **Settings > Storage** so Caddy keeps its config after a restart.
 
 ## "Permission denied" when saving with File + load
 
@@ -38,7 +38,7 @@ CPM cannot reach the service. With `cpm-app`, `localhost` points to the CPM cont
 
 ## The Logs page is empty
 
-- Set **Logs to Caddy Proxy Manager** on **Settings > Global**, for example `192.168.1.20:9514` (or `cpm:9514` in the same Docker network).
+- Set **Logs to Caddy Proxy Manager** on **Settings > General Settings**, for example `192.168.1.20:9514` (or `cpm:9514` in the same Docker network).
 - Port `9514` must be reachable from Caddy. If `CPM_LOG_ALLOW` is set, it must include the IP of Caddy.
 
 ## The Files button says CPM cannot reach the folder

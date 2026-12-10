@@ -18,6 +18,8 @@ type authFormData struct {
 	Email    string
 	Language string
 	Error    string
+	// TurnstileSiteKey shows the Turnstile widget when not empty.
+	TurnstileSiteKey string
 }
 
 // formLanguage reads a posted language code; unsupported values mean "follow the browser".
@@ -33,16 +35,28 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/setup", http.StatusSeeOther)
 		return
 	}
-	s.barePage(w, r, http.StatusOK, "login", s.T(r, "login.title"), authFormData{})
+	s.barePage(w, r, http.StatusOK, "login", s.T(r, "login.title"), authFormData{TurnstileSiteKey: s.turnstileSiteKey(r)})
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	email := strings.TrimSpace(r.PostFormValue("email"))
 	ip := access.ClientIP(r)
-	attempt := s.loginAttempt(r, "cpm", access.AccountKey(email))
+	attempt, st := s.loginAttempt(r, "cpm", access.AccountKey(email))
+	fail := func(status int, key string) {
+		s.barePage(w, r, status, "login", s.T(r, "login.title"),
+			authFormData{Email: email, Error: s.T(r, key), TurnstileSiteKey: s.turnstileSiteKey(r)})
+	}
 	if s.access.Blocked(attempt) {
-		s.barePage(w, r, http.StatusTooManyRequests, "login", s.T(r, "login.title"),
-			authFormData{Email: email, Error: s.T(r, "login.err.blocked")})
+		fail(http.StatusTooManyRequests, "login.err.blocked")
+		return
+	}
+	if err := s.checkTurnstile(r, st, attempt); err != nil {
+		status, key := turnstileStatus(err, "login.")
+		if status == http.StatusUnauthorized {
+			s.access.Fail(attempt)
+			log.Printf("login: failed Turnstile check for %q from %s", email, ip)
+		}
+		fail(status, key)
 		return
 	}
 	u, err := s.store.GetUserByEmail(email)
@@ -50,8 +64,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		s.access.Fail(attempt)
 		log.Printf("login: failed login for %q from %s", email, ip)
 		time.Sleep(loginFailDelay)
-		s.barePage(w, r, http.StatusUnauthorized, "login", s.T(r, "login.title"),
-			authFormData{Email: email, Error: s.T(r, "login.err.invalid")})
+		fail(http.StatusUnauthorized, "login.err.invalid")
 		return
 	}
 	s.access.Succeed(attempt)

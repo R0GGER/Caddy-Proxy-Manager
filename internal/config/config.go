@@ -36,6 +36,9 @@ type Config struct {
 	// CaddyDataDir is Caddy's data dir (with the certificate storage) as CPM
 	// sees it; empty means $XDG_DATA_HOME/caddy or /data/caddy.
 	CaddyDataDir string
+	// TurnstileOff ignores the Turnstile settings of the login pages, to get
+	// back in after a wrong site key or secret key.
+	TurnstileOff bool
 }
 
 func Load() (*Config, error) {
@@ -62,6 +65,13 @@ func Load() (*Config, error) {
 		cfg.ConfigMode = mode
 	default:
 		return nil, fmt.Errorf("CPM_CONFIG_MODE: %q is invalid, use memory or file", mode)
+	}
+	switch v := strings.ToLower(env("TURNSTILE", "")); v {
+	case "", "on":
+	case "off":
+		cfg.TurnstileOff = true
+	default:
+		return nil, fmt.Errorf("CPM_TURNSTILE: %q is invalid, use off or on", v)
 	}
 	var err error
 	if cfg.LogAllow, err = parseAllow(env("LOG_ALLOW", "")); err != nil {

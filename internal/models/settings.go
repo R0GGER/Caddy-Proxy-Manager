@@ -39,10 +39,14 @@ const (
 	KeyHealthInterval     = "health_interval"
 	KeyHealthStyle        = "health_style"
 	KeyPrimaryColor       = "primary_color"
+	KeyLogoColor          = "logo_color"
 	KeyLoginMaxClient     = "login_max_client"
 	KeyLoginMaxAccount    = "login_max_account"
 	KeyLoginWindow        = "login_window"
 	KeyLoginExempt        = "login_exempt"
+	KeyTurnstileEnabled   = "turnstile_enabled"
+	KeyTurnstileSiteKey   = "turnstile_site_key"
+	KeyTurnstileSecretKey = "turnstile_secret_key"
 )
 
 // Bounds and defaults of the login protection: failed logins per address,
@@ -62,6 +66,15 @@ var PrimaryColors = []string{
 	"blue", "azure", "indigo", "purple", "pink", "red", "orange",
 	"yellow", "lime", "green", "teal", "cyan", "inverted",
 }
+
+// LogoColors are the Tabler colors (--tblr-<name>) of the logo background.
+var LogoColors = []string{
+	"blue", "azure", "indigo", "purple", "pink", "red", "orange",
+	"yellow", "lime", "green", "teal", "cyan", "dark",
+}
+
+// LogoColorDefault is the logo background when none is set.
+const LogoColorDefault = "blue"
 
 // Values of Settings.HealthStyle.
 const (
@@ -135,6 +148,9 @@ type Settings struct {
 	// PrimaryColor is one fixed accent color for every page, one of
 	// PrimaryColors; empty gives each menu item its own color.
 	PrimaryColor string
+	// LogoColor is the background of the logo, one of LogoColors; empty
+	// means LogoColorDefault.
+	LogoColor string
 	// LoginMaxClient, LoginMaxAccount and LoginWindow (minutes) limit failed
 	// logins; 0 means the default.
 	LoginMaxClient  int
@@ -143,9 +159,19 @@ type Settings struct {
 	// LoginExempt holds IP addresses and CIDR ranges, one per line, that are
 	// never blocked on the login pages.
 	LoginExempt string
+	// TurnstileEnabled asks for a Cloudflare Turnstile check on the login
+	// pages, with TurnstileSiteKey and TurnstileSecretKey of the widget.
+	TurnstileEnabled   bool
+	TurnstileSiteKey   string
+	TurnstileSecretKey string
 }
 
 func (s Settings) FileMode() bool { return s.ConfigMode == ConfigModeFile }
+
+// TurnstileActive reports whether the login pages ask for a Turnstile check.
+func (s Settings) TurnstileActive() bool {
+	return s.TurnstileEnabled && s.TurnstileSiteKey != "" && s.TurnstileSecretKey != ""
+}
 
 func orDefault(v, lo, hi, def int) int {
 	if v < lo || v > hi {
@@ -277,10 +303,15 @@ func (s *Store) GetSettings() (Settings, error) {
 		HealthInterval:   healthInterval,
 		HealthStyle:      kv[KeyHealthStyle],
 		PrimaryColor:     kv[KeyPrimaryColor],
+		LogoColor:        kv[KeyLogoColor],
 		LoginMaxClient:   loginMaxClient,
 		LoginMaxAccount:  loginMaxAccount,
 		LoginWindow:      loginWindow,
 		LoginExempt:      kv[KeyLoginExempt],
+
+		TurnstileEnabled:   kv[KeyTurnstileEnabled] == "1",
+		TurnstileSiteKey:   kv[KeyTurnstileSiteKey],
+		TurnstileSecretKey: kv[KeyTurnstileSecretKey],
 	}, nil
 }
 
@@ -316,6 +347,10 @@ func (s *Store) SaveGlobalSettings(st Settings) error {
 	if st.HealthInterval > 0 {
 		healthInterval = strconv.Itoa(st.HealthInterval)
 	}
+	turnstile := ""
+	if st.TurnstileEnabled {
+		turnstile = "1"
+	}
 	optional := func(n int) string {
 		if n > 0 {
 			return strconv.Itoa(n)
@@ -327,12 +362,16 @@ func (s *Store) SaveGlobalSettings(st Settings) error {
 		KeyLoginMaxAccount:    optional(st.LoginMaxAccount),
 		KeyLoginWindow:        optional(st.LoginWindow),
 		KeyLoginExempt:        st.LoginExempt,
+		KeyTurnstileEnabled:   turnstile,
+		KeyTurnstileSiteKey:   st.TurnstileSiteKey,
+		KeyTurnstileSecretKey: st.TurnstileSecretKey,
 		KeyFaviconsDisabled:   noFavicons,
 		KeyHelpDisabled:       noHelp,
 		KeyHealthDisabled:     noHealth,
 		KeyHealthInterval:     healthInterval,
 		KeyHealthStyle:        st.HealthStyle,
 		KeyPrimaryColor:       st.PrimaryColor,
+		KeyLogoColor:          st.LogoColor,
 		KeyCaddyAdminURL:      st.CaddyAdminURL,
 		KeyAdminListen:        st.AdminListen,
 		KeyACMEEmail:          st.ACMEEmail,

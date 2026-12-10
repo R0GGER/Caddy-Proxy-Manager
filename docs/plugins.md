@@ -8,7 +8,7 @@ If you enable a plugin that is missing from your Caddy build, Caddy rejects the 
 
 | Plugin | What it does | Applies to |
 |---|---|---|
-| **Cloudflare DNS** | Certificates via Cloudflare DNS, needed for wildcards. Token goes on **Settings > Global** | All hosts |
+| **Cloudflare DNS** | Certificates via Cloudflare DNS, needed for wildcards. Token goes on **Settings > Certificates** | All hosts |
 | **TransIP DNS** | Certificates via TransIP DNS | All hosts |
 | **Hetzner DNS** | Certificates via Hetzner DNS | All hosts |
 | **DuckDNS** | Certificates via DuckDNS | All hosts |

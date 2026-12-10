@@ -1,6 +1,6 @@
 # Configuration
 
-Most settings live in the web UI under **Settings > Global**. Environment variables are only needed for the start-up and for first-time defaults.
+Most settings live in the web UI under **Settings**. Environment variables are only needed for the start-up and for first-time defaults.
 
 ## Environment variables
 
@@ -20,6 +20,7 @@ Most settings live in the web UI under **Settings > Global**. Environment variab
 | `CPM_ACCESS_ADDRESS` | `127.0.0.1:8080` in the all-in-one image, otherwise none | First value for **Access address (CPM for Caddy)**: where Caddy reaches the web UI of CPM to check the logins of [access rules](using-cpm.md#access-rules) |
 | `CPM_CADDY_RUN` | none | Command to start Caddy (all-in-one image only) |
 | `CPM_CADDY_DATA_DIR` | `$XDG_DATA_HOME/caddy`, else `/data/caddy` | Caddy's data folder as CPM sees it, for the [Certificates](using-cpm.md#certificates) page. The all-in-one image finds it on its own. With Caddy on the host, mount its data folder (usually `/var/lib/caddy/.local/share/caddy`) into CPM with write access and point this variable at it |
+| `CPM_TURNSTILE` | none | Set to `off` to ignore the [Cloudflare Turnstile](#cloudflare-turnstile) settings, for example after a wrong key locked you out. The settings stay saved |
 | `GOMEMLIMIT` | none | Optional soft memory limit for CPM and Caddy, for example `300MiB`. See [Memory limit](#memory-limit-gomemlimit) |
 
 ### Memory limit (`GOMEMLIMIT`)
@@ -65,7 +66,7 @@ The storage mode only matters when **Caddy restarts on its own** while CPM keeps
 | **File + load** (recommended) | Also writes the Caddyfile to disk | Caddy reads the same files, even without CPM |
 | **Memory** | Sends the config to Caddy only | Caddy is empty until you click **Re-apply** (or Caddy runs with `--resume`) |
 
-Use **File + load**. **Memory** is only for Caddy on another machine, which is [not recommended](installation.md#which-setup-fits-you). The **Test** button checks that CPM can write the files and Caddy can read them.
+Choose the mode on **Settings > Storage**. Use **File + load**. **Memory** is only for Caddy on another machine, which is [not recommended](installation.md#which-setup-fits-you). The **Test** button checks that CPM can write the files and Caddy can read them.
 
 ### Memory mode: start Caddy with `--resume`
 
@@ -97,20 +98,75 @@ services:
 
 `--config` is only used the very first time, when there is no `autosave.json` yet. In Docker, keep the `/config` volume, or `--resume` has nothing to load after the container is recreated.
 
-## Settings > Global
+## Settings
 
-| Section | Options |
+**Settings** opens with a menu on the left. Each item is its own page with its own **Save** button, and saving one page leaves the others as they are.
+
+| Menu item | Options |
 |---|---|
-| **Caddy connection** | **Caddy Admin URL**, **Admin listen (in Caddy)** |
+| **General Settings** | **Caddy Admin URL** (with a **Test** button), **Admin listen (in Caddy)**, **Logs to Caddy Proxy Manager** (for example `cpm:9514`) with the **Minimum log level**, **Access address (CPM for Caddy)** (for example `cpm:8080`, needed for [access rules](using-cpm.md#access-rules) with a login) |
 | **Certificates** | **ACME email address**, **Dry-run (no real certificates)**, **Cloudflare API token** |
-| **Interface** | **Primary color** (a color per menu item, or one fixed color for every page: blue, azure, indigo, purple, pink, red, orange, yellow, lime, green, teal, cyan or inverted), **Show favicons**, **Show Help menu**, **Check up/down status of hosts**, **Check interval (seconds)** |
-| **Logging** | **Logs to Caddy Proxy Manager** (for example `cpm:9514`), **Minimum log level**, **Access address (CPM for Caddy)** (for example `cpm:8080`, needed for [access rules](using-cpm.md#access-rules) with a login) |
-| **Configuration storage** | **File + load** (recommended) or **Memory**, folders, **File server root** |
-| **Login protection** | **Failed logins per IP** (default 10), **Failed logins per account** (default 20), **Window (minutes)** (default 15), **Never block** (IP addresses and ranges that are never blocked). See [Security](security.md#good-to-know) |
+| **Interface** | **Primary color** (a color per menu item, or one fixed color for every page: blue, azure, indigo, purple, pink, red, orange, yellow, lime, green, teal, cyan or inverted), **Logo background**, **Show Help menu**, **Show favicons**, **Check up/down status of hosts**, **Check interval (seconds)**, **Status display** (a bar at the edge of the row, or dots at source and destination) |
+| **Login protection** | **Failed logins per IP** (default 10), **Failed logins per account** (default 20), **Window (minutes)** (default 15), **Never block** (IP addresses and ranges that are never blocked). See [Security](security.md#good-to-know). Optional: **Cloudflare Turnstile** with **Site key** and **Secret key**, see [Cloudflare Turnstile](#cloudflare-turnstile) |
+| **Storage** | **File + load** (recommended) or **Memory**, the folders, **File server root**, and under **Files on disk** the files CPM wrote. See [Configuration storage](#configuration-storage) |
+| **Export / Import** | Administrators only. See [Export and import](#settings--export--import) |
+| **Caddyfile** | See [Settings > Caddyfile](#settings--caddyfile) |
 
-Custom certificates are uploaded on the **Certificates** page, not here; see [Certificates](using-cpm.md#certificates).
+**Settings > Certificates** only holds the ACME settings. Certificates themselves are listed and uploaded on the **Certificates** page in the main menu; see [Certificates](using-cpm.md#certificates).
 
 Tip: turn on **Dry-run** while testing. Caddy then uses its own test certificates, so you do not hit Let's Encrypt limits. Turn it off for real use.
+
+### Cloudflare Turnstile
+
+[Turnstile](https://developers.cloudflare.com/turnstile/) is a free check from Cloudflare that stops bots without puzzles for real visitors. It is optional. Once it is on, every login page asks for it before the password is checked:
+
+- the CPM login (`/login`);
+- the login of every [access rule](using-cpm.md#access-rules) with a password or CPM users.
+
+The first-time setup page (`/setup`) never asks for it. Your domains do not need to use Cloudflare DNS or its proxy.
+
+**Set it up**
+
+1. In the Cloudflare dashboard, open **Turnstile** and click **Add widget**.
+2. Give it a name and add **every hostname** a login page is shown on: the domain of the CPM web UI (for example `cpm.example.com`) and every host with an access rule with a login. A hostname also covers its subdomains. A login page on a hostname that is missing shows an error instead of the check.
+3. Choose the widget mode **Managed** (recommended) and create the widget.
+4. Copy the **Site key** and the **Secret key** to **Settings > Login protection > Cloudflare Turnstile**.
+5. Turn on **Use Turnstile on the login pages**, solve the **Test** check below the keys and click **Save**.
+
+CPM only switches Turnstile on, or changes its keys while it is on, after the test check succeeds with these keys. A wrong secret key, a site key from another widget or a widget without the hostname of the CPM web UI is reported right away, so you cannot lock yourself out with one save. The test runs on the CPM web UI only: check the login page of a protected host yourself after adding its hostname. The secret key is never shown again. Leave it empty to keep it, or tick **Remove secret key**.
+
+**How it works**
+
+- The check comes after the [login limits](security.md#good-to-know): a missing or failed check counts as a failed login.
+- Addresses under **Never block** (for example `private_ranges`) skip the check and do not see it.
+- If CPM cannot reach Cloudflare (`challenges.cloudflare.com`, time-out 5 seconds), the login is refused and the visitor sees that the security check is not available. Logins from **Never block** addresses keep working.
+- The login pages load the Turnstile script from `challenges.cloudflare.com`. If you set your own `Content-Security-Policy` header on these hosts, allow `https://challenges.cloudflare.com` for `script-src` and `frame-src`.
+- An [export](#settings--export--import) holds the keys, like the other secrets.
+
+**Locked out?**
+
+Log in from an address under **Never block**, or start CPM with `CPM_TURNSTILE=off`:
+
+```yaml
+services:
+  cpm:
+    environment:
+      CPM_TURNSTILE: "off"
+```
+
+The login pages then work without Turnstile and the settings page shows that it is switched off. Fix the keys, remove the variable and restart CPM.
+
+## Settings > Export / Import
+
+Administrators can move the whole CPM configuration to another installation, or keep a copy of it.
+
+- **Download export** saves one JSON file with the settings, header sets, snippets, plugins, hosts, access rules, users, groups, certificates and the generated Caddyfile.
+- The file contains secrets: password hashes, private keys of certificates and API tokens. Store it in a safe place.
+- **Import configuration** loads such a file (up to 20 MB). **Merge** updates or adds the items from the file and keeps the rest. **Replace** also deletes everything that is not in the file.
+- The connection to Caddy (Caddy Admin URL and storage) is never changed by an import, and your own account always stays, with its password and administrator role.
+- An import is refused when no administrator would be left. Items that refer to something unknown, such as a plugin this CPM does not have, are skipped and listed after the import.
+
+The database in `/data` remains the full backup of CPM; the export is meant for moving or restoring the configuration through the web UI.
 
 ## Settings > Caddyfile
 

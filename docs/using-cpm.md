@@ -32,7 +32,7 @@ Turn on **Keep path and query** to send `old.com/page?x=1` to `new.com/page?x=1`
 
 Serve a static website or a download folder.
 
-- Each host serves one **Folder** below the **File server root** (default `/file_server`). An empty folder means the first domain is used, for example `/file_server/files.example.com`.
+- Each host serves one **Folder** below the **File server root** on **Settings > Storage** (default `/file_server`). An empty folder means the first domain is used, for example `/file_server/files.example.com`.
 - A folder that contains an index file (by default `index.html` or `index.txt`) is always shown as a web page. **Directory listing (browse)** only affects folders without an index file: when it is on they show a file list, when it is off they return 404 Not Found.
 - The **Options** tab of the file server dialog sets the Caddy `file_server` options of the host. Empty fields keep the Caddy defaults.
   - **Hide**: files and folders that are never served or listed, such as `.git` or `*.env`. A name without `/` matches in every folder.
@@ -125,7 +125,7 @@ Click the icon again (now crossed out) to hide the checkboxes. Your browser reme
 
 ## Certificates
 
-The **Certificates** page lists every certificate with its domains, issuer, expiry date and the hosts that use it:
+The **Certificates** page in the main menu lists every certificate with its domains, issuer, expiry date and the hosts that use it:
 
 - **Automatic**: certificates Caddy obtained itself (Let's Encrypt, ZeroSSL, or the local CA in Dry-run mode). CPM reads them from Caddy's data folder; see [`CPM_CADDY_DATA_DIR`](configuration.md#environment-variables).
 - **Uploaded**: certificates you uploaded yourself.
@@ -187,7 +187,7 @@ A rule combines:
 
 How it works:
 
-- The login page is served by CPM on the protected domain itself, below `/.cpm-access/`. Caddy asks CPM through `forward_auth` whether a request may pass, so CPM needs the **Access address** on **Settings > Global**. The all-in-one image fills it in itself; with separate containers use for example `cpm:8080`.
+- The login page is served by CPM on the protected domain itself, below `/.cpm-access/`. Caddy asks CPM through `forward_auth` whether a request may pass, so CPM needs the **Access address** on **Settings > General Settings**. The all-in-one image fills it in itself; with separate containers use for example `cpm:8080`.
 - After a login, the upstream receives the headers `X-CPM-User`, `X-CPM-Email` and `X-CPM-Groups`. Caddy removes these headers from visitor requests, so they cannot be faked.
 - A host can use several rules. All deny lists and allow lists apply, but at most one rule per host can have a login.
 - Changing the shared password, the login type, or the password of a user ends the existing sessions. So does removing a user from the rule or its group.
@@ -242,7 +242,7 @@ Click **Continue to summary**, then **Create Token**, and copy the token. Cloudf
 
 **3. Add the token to CPM**
 
-Go to **Settings > Global**. Under **Certificates**, paste the token in **Cloudflare API token**. Fill in the **ACME email address** if it is empty, then click **Save**.
+Go to **Settings > Certificates** and paste the token in **Cloudflare API token**. Fill in the **ACME email address** if it is empty, then click **Save**.
 
 **4. Turn on the Cloudflare DNS plugin**
 
@@ -266,7 +266,7 @@ Good to know:
 - Only one level of subdomains is covered: `typo.example.com` gets a valid certificate, `a.b.example.com` and other domains do not. They still see the 404 page, but after a certificate warning. Caddy never requests certificates for unknown domains.
 - CPM versions before 28 November 2026 made Caddy sign a certificate with its local CA for **every** unknown name that reached the HTTPS catch-all, including IP addresses and names that scanners try (`admin`, `actuator`, ...). That left hundreds of certificates in Caddy's storage. The current version no longer does this. The leftovers show up on **Certificates** under **Not in use**: CPM removes the expired ones by itself every 6 hours, and **Delete all** removes them right away. See [Unused certificates and cleanup](#unused-certificates-and-cleanup).
 - With a DNS plugin on, Caddy requests **all** certificates through Cloudflare. Every domain on this Caddy must be in a zone the token can edit. Add more zones to the token if needed.
-- Testing? Turn on **Dry-run** on **Settings > Global** first, so you do not hit Let's Encrypt limits.
+- Testing? Turn on **Dry-run** on **Settings > Certificates** first, so you do not hit Let's Encrypt limits.
 - Proxy status **Proxied** (orange cloud) also works, but then Cloudflare shows its own certificate to visitors. In that case set **SSL/TLS** in Cloudflare to **Full (strict)**.
 
 ## Audit Logs (history and rollback)
@@ -281,25 +281,25 @@ Every config that CPM loads into Caddy is saved here (last 50 versions), with ti
 
 The **Logs** page shows system logs and access logs per host, live.
 
-- First set **Logs to Caddy Proxy Manager** on **Settings > Global** (preset in the all-in-one image).
+- First set **Logs to Caddy Proxy Manager** on **Settings > General Settings** (preset in the all-in-one image).
 - Filter by source, level and search text, choose the number of lines, or download the result.
 - CPM keeps up to 10 MB per source on disk.
 
 ## Up/down status
 
-The proxy host list shows a coloured dot for the source and the destination of each host.
+The proxy host list shows whether the source and the destination of each host respond. By default this is a coloured bar at the left edge of the row: it is red when the source or the destination is down, and hovering over it shows the details. Choose **Dots at source and destination** under **Status display** on **Settings > Interface** to get a separate dot in front of the source and the destination instead.
 
-| Dot | Meaning |
+| Colour | Meaning |
 |---|---|
 | Green | Responds (any 2xx, 3xx or 4xx) |
 | Red | Error 5xx, timeout (5 s), or connection/certificate error |
 | Grey | Not checked (for example wildcard domains) |
 
-Checks run every 30 seconds by default. Switch them off with the **Up/down** button above the list or change the interval on **Settings > Global** (10 to 3600 seconds).
+Checks run every 30 seconds by default. On **Settings > Interface** you can change the **Check interval** (10 to 3600 seconds) or switch off **Check up/down status of hosts**; CPM then sends no check requests at all.
 
 ## Users
 
-Under **Permissions > Users** (administrators only):
+**Permissions** in the main menu is only shown to administrators. It opens with a menu on the left with **Users**, **Groups** and **Access rules**. Under **Permissions > Users**:
 
 - Add users with name, email, password and language. Tick the administrator role to let them manage users.
 - All users can manage hosts and settings. Only administrators can manage users, groups and access rules.

@@ -60,6 +60,11 @@ type globalData struct {
 	StorageError string
 	// Certificates are the uploaded certificates, on the Certificates page.
 	Certificates []models.Certificate
+
+	// HasTurnstileSecret tells that a Turnstile secret key is stored;
+	// TurnstileOff that CPM_TURNSTILE=off ignores the Turnstile settings.
+	HasTurnstileSecret bool
+	TurnstileOff       bool
 }
 
 // settingsView is one page of the Settings menu.
@@ -88,8 +93,10 @@ var settingsSections = map[string]settingsView{
 }
 
 func (s *Server) globalData(st models.Settings) globalData {
-	d := globalData{Settings: st, HasToken: st.CloudflareAPIToken != ""}
+	d := globalData{Settings: st, HasToken: st.CloudflareAPIToken != "",
+		HasTurnstileSecret: st.TurnstileSecretKey != "", TurnstileOff: s.turnstileOff}
 	d.Settings.CloudflareAPIToken = ""
+	d.Settings.TurnstileSecretKey = ""
 	return d
 }
 
@@ -247,6 +254,9 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 		if _, posted := r.PostForm["primary_color"]; posted {
 			st.PrimaryColor = oneOf(r.PostFormValue("primary_color"), "", models.PrimaryColors...)
 		}
+		if _, posted := r.PostForm["logo_color"]; posted {
+			st.LogoColor = oneOf(r.PostFormValue("logo_color"), "", models.LogoColors...)
+		}
 		if _, posted := r.PostForm["health_style"]; posted {
 			st.HealthStyle = oneOf(r.PostFormValue("health_style"), models.HealthStyleBar, models.HealthStyleDots)
 		}
@@ -287,6 +297,18 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if _, posted := r.PostForm["turnstile_site_key"]; posted && has("login") {
+		st.TurnstileEnabled = r.PostFormValue("turnstile_enabled") == "on"
+		st.TurnstileSiteKey = strings.TrimSpace(r.PostFormValue("turnstile_site_key"))
+		if secret := strings.TrimSpace(r.PostFormValue("turnstile_secret_key")); secret != "" {
+			st.TurnstileSecretKey = secret
+		} else if r.PostFormValue("clear_turnstile_secret") == "on" {
+			st.TurnstileSecretKey = ""
+		}
+		if err == nil {
+			err = s.checkTurnstileKeys(r, current, st)
+		}
+	}
 
 	var f storageForm
 	var storageErr error
@@ -324,6 +346,7 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 		d := s.globalData(current)
 		d.Settings = st
 		d.Settings.CloudflareAPIToken = ""
+		d.Settings.TurnstileSecretKey = ""
 		if err != nil {
 			d.Error = s.errText(r, err)
 		}

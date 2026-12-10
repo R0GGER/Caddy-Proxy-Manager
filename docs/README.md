@@ -7,8 +7,8 @@ Caddy Proxy Manager (CPM) is a web UI for [Caddy](https://caddyserver.com), made
 | Page | Read this when you want to... |
 |---|---|
 | [Installation](installation.md) | Install CPM and log in for the first time |
-| [Configuration](configuration.md) | Change environment variables, storage mode or Settings |
-| [Using CPM](using-cpm.md) | Add hosts, headers, snippets, error pages, view logs and history |
+| [Configuration](configuration.md) | Change environment variables, storage mode or Settings, or export and import the configuration |
+| [Using CPM](using-cpm.md) | Add hosts, headers, snippets, error pages, users and access rules, view logs and history |
 | [Plugins](plugins.md) | Use DNS providers, CrowdSec, rate limiting, GeoIP and more |
 | [Security](security.md) | Check that your setup is safe |
 | [Troubleshooting](troubleshooting.md) | Fix a problem |
@@ -40,7 +40,9 @@ Browser  -->  CPM (web UI + SQLite)  -->  Caddy Admin API (port 2019)  -->  Cadd
 | **Certificates** | The TLS certificates Caddy uses, with their status and expiry date |
 | **Audit Logs** | All config versions, with differences and rollback |
 | **Logs** | Live system and access logs |
-| **Settings** | **Global** settings, **Users** (admins only) and **Caddyfile** (import and preview) |
+| **Permissions** | Administrators only. **Users**, **Groups** and **Access rules**, in a menu on the left |
+| **Settings** | A menu on the left with **General Settings** (Caddy connection and logging), **Certificates**, **Interface**, **Login protection**, **Storage**, **Export / Import** (admins only) and **Caddyfile** (import and preview) |
+| **Help** | **Documentation** (these pages) and **Source Code**. Hide it under **Settings > Interface** |
 
 ## Words used in these docs
 

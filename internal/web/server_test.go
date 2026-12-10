@@ -206,6 +206,23 @@ func TestEndToEnd(t *testing.T) {
 	if st, _ := store.GetSettings(); st.PrimaryColor != "" {
 		t.Fatalf("invalid primary color stored: %q", st.PrimaryColor)
 	}
+	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `--logo-color: var(--tblr-blue)`) {
+		t.Fatal("default logo color not rendered")
+	}
+	c.post("/global", url.Values{"section": {"interface"}, "favicons": {"on"}, "help": {"on"}, "logo_color": {"dark"}}, http.StatusSeeOther)
+	if st, _ := store.GetSettings(); st.LogoColor != "dark" || st.PrimaryColor != "" {
+		t.Fatalf("logo color not saved on its own: %+v", st)
+	}
+	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `--logo-color: var(--tblr-dark)`) || strings.Contains(body, `data-bs-theme-primary`) {
+		t.Fatal("logo color not rendered separately from the primary color")
+	}
+	if body := c.get("/global/interface", http.StatusOK); !regexp.MustCompile(`name="logo_color" type="radio" value="dark"[^>]*checked>`).MatchString(body) {
+		t.Fatal("logo color not selected in the form")
+	}
+	c.post("/global", url.Values{"section": {"interface"}, "favicons": {"on"}, "help": {"on"}, "logo_color": {"x) red"}}, http.StatusSeeOther)
+	if st, _ := store.GetSettings(); st.LogoColor != "" {
+		t.Fatalf("invalid logo color stored: %q", st.LogoColor)
+	}
 
 	// Options → Plugins: the Hosts tab lists enabled PerHost plugins for
 	// apply-to-all, the manage tab activates and configures them.
