@@ -1,5 +1,12 @@
 files.example.com {
 	import logging
 	root * /file_server/files.example.com
-	file_server browse
+	header >Content-Security-Policy "default-src 'none';" "default-src 'none'; connect-src 'self';"
+	handle_path /.cpm/* {
+		root * /file_server/.cpm-assets
+		file_server
+	}
+	file_server {
+		browse /file_server/.cpm-assets/listing.html
+	}
 }

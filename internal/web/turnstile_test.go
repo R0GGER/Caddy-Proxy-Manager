@@ -68,7 +68,7 @@ func TestTurnstile(t *testing.T) {
 	}
 	c := newClient(srv.URL)
 	c.get("/setup", http.StatusOK)
-	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme123"}, "password_confirm": {"changeme123"}}, http.StatusSeeOther)
+	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme1234"}, "password_confirm": {"changeme1234"}}, http.StatusSeeOther)
 	c.get("/access-rules", http.StatusOK)
 	c.post("/access-rules/new", url.Values{"name": {"Shared"}, "auth_mode": {"password"}, "password": {"sharedpass1"}, "password_confirm": {"sharedpass1"}}, http.StatusNoContent)
 	rules, _ := store.ListAccessRules()
@@ -112,9 +112,9 @@ func TestTurnstile(t *testing.T) {
 	if body := lc.get("/login", http.StatusOK); !strings.Contains(body, `class="cf-turnstile mb-3" data-sitekey="0xSITE"`) {
 		t.Fatal("widget missing on the login page")
 	}
-	lc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme123"}}, http.StatusUnauthorized)
-	lc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme123"}, turnstile.ResponseField: {"bad"}}, http.StatusUnauthorized)
-	lc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme123"}, turnstile.ResponseField: {"good"}}, http.StatusSeeOther)
+	lc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme1234"}}, http.StatusUnauthorized)
+	lc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme1234"}, turnstile.ResponseField: {"bad"}}, http.StatusUnauthorized)
+	lc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme1234"}, turnstile.ResponseField: {"good"}}, http.StatusSeeOther)
 
 	// So does the login of an access rule.
 	accessLogin := func(ip, token string) int {
@@ -175,7 +175,7 @@ func TestTurnstile(t *testing.T) {
 	if body := oc.get("/login", http.StatusOK); strings.Contains(body, "cf-turnstile") {
 		t.Fatal("widget shown with CPM_TURNSTILE=off")
 	}
-	oc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme123"}}, http.StatusSeeOther)
+	oc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme1234"}}, http.StatusSeeOther)
 	if body := oc.get("/global/login", http.StatusOK); !strings.Contains(body, "CPM_TURNSTILE=off") {
 		t.Fatal("settings page does not tell that Turnstile is switched off")
 	}

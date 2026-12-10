@@ -22,6 +22,17 @@ type authFormData struct {
 	TurnstileSiteKey string
 	// Remember shows the "remember me" checkbox.
 	Remember bool
+	// Forgot shows the "Forgot password?" link.
+	Forgot bool
+}
+
+// loginFormData is the login form with the options of the settings.
+func (s *Server) loginFormData(r *http.Request, email, errText string) authFormData {
+	d := authFormData{Email: email, Error: errText, TurnstileSiteKey: s.turnstileSiteKey(r), Remember: s.auth.RememberOffered()}
+	if st, err := s.store.GetSettings(); err == nil {
+		d.Forgot = st.PasswordResetActive()
+	}
+	return d
 }
 
 // formLanguage reads a posted language code; unsupported values mean "follow the browser".
@@ -37,8 +48,7 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/setup", http.StatusSeeOther)
 		return
 	}
-	s.barePage(w, r, http.StatusOK, "login", s.T(r, "login.title"),
-		authFormData{TurnstileSiteKey: s.turnstileSiteKey(r), Remember: s.auth.RememberOffered()})
+	s.barePage(w, r, http.StatusOK, "login", s.T(r, "login.title"), s.loginFormData(r, "", ""))
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -46,8 +56,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	ip := access.ClientIP(r)
 	attempt, st := s.loginAttempt(r, "cpm", access.AccountKey(email))
 	fail := func(status int, key string) {
-		s.barePage(w, r, status, "login", s.T(r, "login.title"),
-			authFormData{Email: email, Error: s.T(r, key), TurnstileSiteKey: s.turnstileSiteKey(r), Remember: s.auth.RememberOffered()})
+		s.barePage(w, r, status, "login", s.T(r, "login.title"), s.loginFormData(r, email, s.T(r, key)))
 	}
 	if s.access.Blocked(attempt) {
 		fail(http.StatusTooManyRequests, "login.err.blocked")
@@ -100,7 +109,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 		Language: formLanguage(r),
 	}
 	lang := i18n.Resolve(u.Language, r.Header.Get("Accept-Language"))
-	err := validateUser(&u, r.PostFormValue("password"), r.PostFormValue("password_confirm"), true)
+	err := validateUser(&u, r.PostFormValue("password"), r.PostFormValue("password_confirm"), true, s.passwordPolicy())
 	if err == nil {
 		err = s.store.SaveUser(&u)
 	}
@@ -118,23 +127,35 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 }
 
 // validateUser checks the input and sets the password hash when a password is given.
-func validateUser(u *models.User, password, confirm string, passwordRequired bool) error {
+func validateUser(u *models.User, password, confirm string, passwordRequired bool, policy auth.Policy) error {
 	if _, err := mail.ParseAddress(u.Email); err != nil || strings.ContainsAny(u.Email, " <>") {
 		return i18n.Errorf("users.err.email")
 	}
 	if password == "" && !passwordRequired {
 		return nil
 	}
-	if len(password) < auth.MinPassword {
-		return i18n.Errorf("users.err.password_length", auth.MinPassword)
-	}
-	if password != confirm {
-		return i18n.Errorf("users.err.password_mismatch")
-	}
-	hash, err := auth.HashPassword(password)
+	hash, err := newPasswordHash(password, confirm, policy)
 	if err != nil {
 		return err
 	}
 	u.PasswordHash = hash
 	return nil
+}
+
+// newPasswordHash checks a new password against the policy and its
+// confirmation, and hashes it.
+func newPasswordHash(password, confirm string, policy auth.Policy) (string, error) {
+	if err := policy.Check(password); err != nil {
+		return "", err
+	}
+	if password != confirm {
+		return "", i18n.Errorf("users.err.password_mismatch")
+	}
+	return auth.HashPassword(password)
+}
+
+// passwordPolicy returns the password policy of the current settings.
+func (s *Server) passwordPolicy() auth.Policy {
+	st, _ := s.store.GetSettings()
+	return auth.PolicyOf(st)
 }

@@ -16,14 +16,33 @@
         <label class="form-label required" for="email">{{t "users.email"}}</label>
         <input type="email" class="form-control" id="email" name="email" value="{{.User.Email}}" required>
       </div>
-      <div class="col-md-6 mb-3">
+      {{if .IsNew}}
+      <div class="col-12 mb-3" data-show-when="!is_admin=on">
+        <label class="form-label">{{t "users.password_mode"}}</label>
+        <div class="form-selectgroup">
+          <label class="form-selectgroup-item">
+            <input type="radio" name="password_mode" value="set" class="form-selectgroup-input" {{if ne .PasswordMode "invite"}}checked{{end}}>
+            <span class="form-selectgroup-label"><i class="ti ti-key icon me-1"></i>{{t "users.password_mode_set"}}</span>
+          </label>
+          <label class="form-selectgroup-item">
+            <input type="radio" name="password_mode" value="invite" class="form-selectgroup-input" {{if eq .PasswordMode "invite"}}checked{{end}}>
+            <span class="form-selectgroup-label"><i class="ti ti-link icon me-1"></i>{{t "users.password_mode_invite"}}</span>
+          </label>
+        </div>
+        <small class="form-hint" data-show-when="password_mode=invite">{{t "users.password_mode_invite_hint"}}</small>
+      </div>
+      {{end}}
+      <div class="col-md-6 mb-3" {{if .IsNew}}data-show-when="password_mode=set,is_admin=on"{{end}}>
         <label class="form-label {{if .IsNew}}required{{end}}" for="password">{{t "users.password"}}</label>
-        <input type="password" class="form-control" id="password" name="password" minlength="8" autocomplete="new-password" {{if .IsNew}}required{{end}}
+        <input type="password" class="form-control" id="password" name="password" minlength="{{.Policy.MinLength}}" autocomplete="new-password"
                {{if not .IsNew}}placeholder="{{t "users.password_keep"}}"{{end}}>
       </div>
-      <div class="col-md-6 mb-3">
+      <div class="col-md-6 mb-3" {{if .IsNew}}data-show-when="password_mode=set,is_admin=on"{{end}}>
         <label class="form-label {{if .IsNew}}required{{end}}" for="password_confirm">{{t "users.password_confirm"}}</label>
-        <input type="password" class="form-control" id="password_confirm" name="password_confirm" minlength="8" autocomplete="new-password" {{if .IsNew}}required{{end}}>
+        <input type="password" class="form-control" id="password_confirm" name="password_confirm" minlength="{{.Policy.MinLength}}" autocomplete="new-password">
+      </div>
+      <div class="col-12 mb-3 mt-n2" {{if .IsNew}}data-show-when="password_mode=set,is_admin=on"{{end}}>
+        <small class="form-hint">{{if .Policy.Complex}}{{t "users.password_rules_complex" .Policy.MinLength}}{{else}}{{t "users.password_rules" .Policy.MinLength}}{{end}}</small>
       </div>
       <div class="col-md-6 mb-3">
         <label class="form-label" for="language">{{t "users.language"}}</label>
@@ -58,6 +77,15 @@
       <div class="text-secondary small">{{th "users.no_groups"}}</div>
       {{end}}
     </div>
+    {{if .IsNew}}
+    <div class="mt-3" data-show-when="!is_admin=on">
+      <label class="form-check">
+        <input class="form-check-input" type="checkbox" name="send_mail" {{if and .SendMail .MailConfigured}}checked{{end}} {{if not .MailConfigured}}disabled{{end}}>
+        <span class="form-check-label">{{t "users.send_mail"}}</span>
+        <span class="form-check-description">{{if .MailConfigured}}{{t "users.send_mail_hint"}}{{else}}{{th "users.send_mail_unavailable"}}{{end}}</span>
+      </label>
+    </div>
+    {{end}}
   </div>
   {{template "modal-footer" .}}
 </form>

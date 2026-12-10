@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -23,8 +25,51 @@ import (
 const (
 	sessionCookie = "cpm_session"
 	csrfCookie    = "cpm_csrf"
-	MinPassword   = 8
+	// MinPassword is the minimum length of the shared password of an access
+	// rule; user passwords follow Policy.
+	MinPassword = 8
 )
+
+// Policy is what a new user password must look like.
+type Policy struct {
+	MinLength int
+	// Complex requires an upper case letter, a lower case letter, a digit
+	// and another character.
+	Complex bool
+}
+
+// PolicyOf returns the password policy of the settings.
+func PolicyOf(st models.Settings) Policy {
+	return Policy{MinLength: st.PasswordMin(), Complex: st.PasswordComplex}
+}
+
+// Check returns why pw does not meet the policy, or nil.
+func (p Policy) Check(pw string) error {
+	min := max(p.MinLength, models.PasswordMinLengthMin)
+	if utf8.RuneCountInString(pw) < min {
+		return i18n.Errorf("users.err.password_length", min)
+	}
+	if !p.Complex {
+		return nil
+	}
+	var upper, lower, digit, other bool
+	for _, r := range pw {
+		switch {
+		case unicode.IsUpper(r):
+			upper = true
+		case unicode.IsLower(r):
+			lower = true
+		case unicode.IsDigit(r):
+			digit = true
+		default:
+			other = true
+		}
+	}
+	if !(upper && lower && digit && other) {
+		return i18n.Errorf("users.err.password_complex")
+	}
+	return nil
+}
 
 type ctxKey int
 

@@ -66,7 +66,7 @@ func TestBackupExportImport(t *testing.T) {
 	jar, _ := cookiejar.New(nil)
 	c := &client{t: t, base: srv.URL, http: &http.Client{Jar: jar, CheckRedirect: noFollow}}
 	c.get("/setup", http.StatusOK)
-	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme123"}, "password_confirm": {"changeme123"}}, http.StatusSeeOther)
+	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme1234"}, "password_confirm": {"changeme1234"}}, http.StatusSeeOther)
 	c.post("/hosts/proxy/new", url.Values{"domains": {"app.example.com"}, "scheme": {"auto"}, "upstream_scheme": {"http"}, "destination": {"10.0.0.1:80"}, "enabled": {"on"}}, http.StatusNoContent)
 
 	if body := c.get("/global", http.StatusOK); !strings.Contains(body, `href="/global/backup"`) {

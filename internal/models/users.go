@@ -102,6 +102,15 @@ func (s *Store) SaveUser(u *User) error {
 	return err
 }
 
+// SetUserPassword stores a new password hash; the password tokens of the
+// user stop working.
+func (s *Store) SetUserPassword(id int64, hash string) error {
+	if _, err := s.q.Exec(`UPDATE users SET password_hash = ? WHERE id = ?`, hash, id); err != nil {
+		return err
+	}
+	return s.DeleteUserTokens(id)
+}
+
 func (s *Store) SetUserLanguage(id int64, lang string) error {
 	_, err := s.q.Exec(`UPDATE users SET language = ? WHERE id = ?`, lang, id)
 	return err

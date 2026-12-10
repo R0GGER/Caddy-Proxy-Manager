@@ -78,18 +78,26 @@ func runResetPassword(args []string) error {
 		return err
 	}
 
+	st, err := store.GetSettings()
+	if err != nil {
+		return err
+	}
+	policy := auth.PolicyOf(st)
 	password, generated := "", false
 	if len(args) == 2 {
 		password = args[1]
 	} else {
-		buf := make([]byte, 12)
-		if _, err := rand.Read(buf); err != nil {
-			return err
+		generated = true
+		for password == "" || policy.Check(password) != nil {
+			buf := make([]byte, max(12, policy.MinLength))
+			if _, err := rand.Read(buf); err != nil {
+				return err
+			}
+			password = base64.RawURLEncoding.EncodeToString(buf)
 		}
-		password, generated = base64.RawURLEncoding.EncodeToString(buf), true
 	}
-	if len(password) < auth.MinPassword {
-		return fmt.Errorf("the password needs at least %d characters", auth.MinPassword)
+	if err := policy.Check(password); err != nil {
+		return err
 	}
 
 	if user.PasswordHash, err = auth.HashPassword(password); err != nil {

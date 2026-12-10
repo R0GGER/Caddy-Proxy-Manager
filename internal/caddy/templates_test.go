@@ -70,13 +70,18 @@ func TestWriteTemplateAssets(t *testing.T) {
 
 func TestUsesTemplates(t *testing.T) {
 	st := models.Settings{}
-	in := Input{Settings: st, FileHosts: []models.FileHost{{ID: 1, Domains: "f.example.com", Scheme: "auto", Folder: "f", Browse: true, Enabled: true}}}
+	in := Input{Settings: st, FileHosts: []models.FileHost{{ID: 1, Domains: "f.example.com", Scheme: "auto", Folder: "f", Enabled: true}}}
 	flat, err := Generate(in)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if usesTemplates(st, flat) {
-		t.Error("no template, but templates detected")
+		t.Error("no listing, but templates detected")
+	}
+	// Caddy's own listing uses listing.html from the assets too.
+	in.FileHosts[0].Browse = true
+	if flat, _ = Generate(in); !usesTemplates(st, flat) {
+		t.Error("listing template not detected")
 	}
 	in.FileHosts[0].Template = "wiki"
 	if flat, _ = Generate(in); !usesTemplates(st, flat) {

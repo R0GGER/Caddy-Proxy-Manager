@@ -109,6 +109,7 @@ services:
 | **Interface** | **Primary color** (a color per menu item, or one fixed color for every page: blue, azure, indigo, purple, pink, red, orange, yellow, lime, green, teal, cyan or inverted), **Logo background**, **Show Help menu**, **Show favicons**, **Check up/down status of hosts**, **Check interval (seconds)**, **Status display** (a bar at the edge of the row, or dots at source and destination) |
 | **Login protection** | **Failed logins per IP** (default 10), **Failed logins per account** (default 20), **Window (minutes)** (default 15), **Never block** (IP addresses and ranges that are never blocked). See [Security](security.md#good-to-know). Optional: **Cloudflare Turnstile** with **Site key** and **Secret key**, see [Cloudflare Turnstile](#cloudflare-turnstile) |
 | **Storage** | **File + load** (recommended) or **Memory**, the folders, **File server root**, and under **Files on disk** the files CPM wrote. See [Configuration storage](#configuration-storage) |
+| **Mail** | Administrators only. The SMTP server for invitations and password reset links, and the rules for passwords. See [Mail and passwords](#mail-and-passwords) |
 | **Export / Import** | Administrators only. See [Export and import](#settings--export--import) |
 | **Caddyfile** | See [Settings > Caddyfile](#settings--caddyfile) |
 
@@ -155,6 +156,54 @@ services:
 ```
 
 The login pages then work without Turnstile and the settings page shows that it is switched off. Fix the keys, remove the variable and restart CPM.
+
+### Mail and passwords
+
+**Settings > Mail** has two parts: the SMTP server CPM sends mail through, and the rules for the passwords of users.
+
+**SMTP server**
+
+| Field | Meaning |
+|---|---|
+| **SMTP server**, **Security**, **Port** | The mail server. **STARTTLS** (port 587), **TLS** (port 465) or **None** (port 25). An empty port uses the usual port of the chosen security |
+| **Username**, **Password** | Optional. Without a username CPM sends without logging in, which is what a relay on your own network usually expects (for example Postfix, or the SMTP relay of Microsoft 365 or Google Workspace that trusts your IP address). With a username CPM logs in with AUTH PLAIN; that needs **STARTTLS** or **TLS** |
+| **Sender address**, **Sender name** | The `From` of every mail |
+| **CPM address for links** | The address users open CPM on, for example `https://cpm.example.com`. Invitation links point to it, and it is required for **Forgot password?** on the CPM login, so a forged `Host` header can never put another domain in a reset mail. Empty takes the address in the browser of the administrator who creates the invitation |
+
+**Send test mail** sends a mail to your own address with the values in the form, also before you save them. The password is never shown again: leave it empty to keep it, or tick **Remove the stored password**. An [export](#settings--export--import) holds the mail settings, the password included.
+
+**Passwords**
+
+| Field | Meaning |
+|---|---|
+| **Users may change their password** | Shows **Change password** in the user menu. Administrators can always change their own password |
+| **"Forgot password?" on the login pages** | See below. Needs the SMTP server, the sender address and the CPM address for links |
+| **Minimum length** | At least 12 characters (default 12, at most 128) |
+| **Require complex passwords** | An upper case letter, a lower case letter, a digit and a special character |
+
+The rules apply whenever a user password is set: at the first-time setup, in **Users**, under **Change password**, through an invitation link and through a reset link. Existing passwords stay valid until they are changed. The shared password of an [access rule](using-cpm.md#access-rules) is not a user password and keeps its own minimum of 8 characters. `cpm reset-password` follows the rules too.
+
+**Inviting users**
+
+When you add a user under **Permissions > Users**, choose under **Password**:
+
+- **Set a password**: you type the password, and the invitation contains it.
+- **Invitation link**: the user gets a link, valid for 7 days, to choose a password. Until then the account cannot log in.
+
+Tick **Send the invitation by mail** to mail it right away. After saving, the dialog shows the invitation text with **Copy** (to the clipboard) and **WhatsApp** (opens WhatsApp with the text filled in), so you can also hand it over yourself. The text names the CPM login for users who may log in to CPM; users who only log in to protected sites are told so.
+
+The **Invite** button (paper plane) in the list of users creates a new invitation link for an existing user, for example when the first one expired. Earlier links stop working; the current password keeps working until the user picks a new one.
+
+Administrators are never invited, just as they cannot use **Forgot password?**. A new administrator always gets a password from you, without invitation text or mail; the list has no **Invite** button for administrators, and links made before a user became administrator stop working.
+
+**Forgot password?**
+
+With the switch on, the CPM login and the login of every access rule with **CPM users** show **Forgot password?**. The user enters an email address and gets a link, valid for 1 hour, to choose a new password. The link opens on the same domain as the login: CPM itself, or the protected host.
+
+- **Administrators cannot reset their password this way.** Use **Change password**, another administrator, or [`cpm reset-password`](troubleshooting.md).
+- The answer is the same whether the address exists, belongs to an administrator or not, so the form does not reveal accounts. The mail is sent in the background for the same reason.
+- Every request counts towards the [login limits](security.md#good-to-know) and needs the [Turnstile](#cloudflare-turnstile) check when that is on.
+- A link works once. Setting a new password ends the sessions on protected hosts, and makes all other links of that user stop working.
 
 ## Settings > Export / Import
 

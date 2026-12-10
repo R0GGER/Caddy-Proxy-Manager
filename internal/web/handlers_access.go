@@ -33,6 +33,8 @@ type accessLoginData struct {
 	TurnstileSiteKey string
 	// Remember shows the "remember me" checkbox.
 	Remember bool
+	// Forgot shows the "Forgot password?" link.
+	Forgot bool
 }
 
 // hostSession returns the session length of the protected host named by ref
@@ -62,6 +64,13 @@ func (s *Server) accessRoutes(staticFS fs.FS) http.Handler {
 	mux.HandleFunc("GET "+access.Prefix+"/login", s.accessLoginForm)
 	mux.HandleFunc("POST "+access.Prefix+"/login", s.accessLogin)
 	mux.HandleFunc(access.Prefix+"/logout", s.accessLogout)
+	mux.HandleFunc("GET "+access.Prefix+"/forgot", s.accessForgotForm)
+	mux.HandleFunc("POST "+access.Prefix+"/forgot", s.accessForgot)
+	mux.HandleFunc("GET "+access.Prefix+"/reset", s.accessResetForm)
+	mux.HandleFunc("POST "+access.Prefix+"/reset", s.accessReset)
+	mux.HandleFunc("GET "+access.Prefix+"/me", s.accessMe)
+	mux.HandleFunc("GET "+access.Prefix+"/password", s.accessPasswordForm)
+	mux.HandleFunc("POST "+access.Prefix+"/password", s.accessPassword)
 	return securityHeaders(mux)
 }
 
@@ -142,6 +151,9 @@ func (s *Server) renderAccessLogin(w http.ResponseWriter, r *http.Request, statu
 	d.PasswordOnly = rule.AuthMode == models.AuthPassword
 	d.TurnstileSiteKey = s.turnstileSiteKey(r)
 	_, d.Remember = s.hostSession(r.Header.Get(access.HostHeader))
+	if st, err := s.store.GetSettings(); err == nil {
+		d.Forgot = rule.AuthMode == models.AuthUser && st.PasswordResetActive()
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	s.r.execute(w, status, s.lang(r), "access_login", "access_login", &PageData{
 		Title: s.T(r, "access.login.title"),
@@ -227,8 +239,14 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.access.Succeed(attempt)
+	s.setAccessSession(w, r, s.access.NewSession(rule, userID, hash, r.PostFormValue("remember") == "on"))
+	http.Redirect(w, r, d.Back, http.StatusSeeOther)
+}
+
+// setAccessSession sets the session cookie of the protected host of r.
+func (s *Server) setAccessSession(w http.ResponseWriter, r *http.Request, sess access.Session) {
 	dur, allowRemember := s.hostSession(r.Header.Get(access.HostHeader))
-	sess := s.access.NewSession(rule, userID, hash, allowRemember && r.PostFormValue("remember") == "on")
+	sess.Remember = sess.Remember && allowRemember
 	http.SetCookie(w, &http.Cookie{
 		Name:     access.CookieName,
 		Value:    s.access.Encode(sess),
@@ -238,7 +256,6 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 		Secure:   secureRequest(r),
 		SameSite: http.SameSiteLaxMode,
 	})
-	http.Redirect(w, r, d.Back, http.StatusSeeOther)
 }
 
 // loginAttempt applies the login protection of the settings and names the

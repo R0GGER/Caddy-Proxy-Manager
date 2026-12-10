@@ -166,7 +166,7 @@ func TestFaviconSaveAndCleanup(t *testing.T) {
 	}
 
 	c.get("/setup", http.StatusOK)
-	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme123"}, "password_confirm": {"changeme123"}}, http.StatusSeeOther)
+	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme1234"}, "password_confirm": {"changeme1234"}}, http.StatusSeeOther)
 	c.get("/hosts/proxy", http.StatusOK)
 
 	base := url.Values{"domains": {"a.example.com, b.example.com"}, "scheme": {"auto"}, "upstream_scheme": {"http"}, "destination": {"10.0.0.1:80"}, "enabled": {"on"}}

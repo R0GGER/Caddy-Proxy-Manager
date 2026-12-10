@@ -144,8 +144,18 @@ body {
   padding: 1rem 0;
 }
 
+.page-center {
+  min-height: 100vh;
+}
+
+.page-center > .container-tight {
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
 .page-center .app-footer {
   border-top: 0;
+  margin-top: 0;
 }
 
 .app-footer-link {
@@ -382,6 +392,17 @@ code {
 
 .cm-tall .CodeMirror-scroll {
   max-height: 60rem;
+}
+
+.cm-copyable {
+  position: relative;
+}
+
+.cm-copy-btn {
+  position: absolute;
+  top: .5rem;
+  right: 1.5rem;
+  z-index: 10;
 }
 
 .btn .icon {

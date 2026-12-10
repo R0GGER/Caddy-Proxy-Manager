@@ -555,6 +555,9 @@ func redirect(h models.RedirectHost) string {
 	return "redir " + target + " " + strconv.Itoa(code)
 }
 
+// listingTemplate is the browse template in the template assets folder.
+const listingTemplate = "listing.html"
+
 func fileServer(s models.Settings, h models.FileHost) []string {
 	out := []string{"root * " + quoteArg(s.FilePath(h.Folder))}
 	o := h.FileHostOptions
@@ -601,28 +604,43 @@ func fileServer(s models.Settings, h models.FileHost) []string {
 	if o.DisableCanonicalURIs {
 		opts = append(opts, "disable_canonical_uris")
 	}
-	switch {
-	case len(browse) > 0:
-		opts = append(opts, "browse {\n"+indent(strings.Join(browse, "\n"))+"}")
-	case h.Browse && len(opts) > 0:
-		opts = append(opts, "browse")
+	if h.Browse {
+		// Caddy's own listing with the CPM branding; the inline form of
+		// `file_server browse` takes no template, so it always goes in the block.
+		line := "browse " + quoteArg(s.TemplateAssetsPath()+"/"+listingTemplate)
+		if len(browse) > 0 {
+			line += " {\n" + indent(strings.Join(browse, "\n")) + "}"
+		}
+		opts = append(opts, line)
 	}
 
 	serve := "file_server"
-	if h.Browse && len(opts) == 0 {
-		serve += " browse"
-	}
 	if len(opts) > 0 {
 		serve += " {\n" + indent(strings.Join(opts, "\n")) + "}"
 	}
 	tpl := h.ActiveTemplate()
 	if tpl == "" {
-		return append(out, serve)
+		if !h.Browse {
+			return append(out, serve)
+		}
+		routes := append([]string{out[0]}, assetsRoutes(s)...)
+		routes = append(routes, out[1:]...)
+		return append(routes, serve)
 	}
 	routes := []string{out[0]}
 	routes = append(routes, templateRoutes(s, tpl, o.IndexList())...)
 	routes = append(routes, out[1:]...)
 	return append(routes, "handle {\n"+indent(serve)+"}")
+}
+
+// assetsRoutes serve the scripts, styles and translations of the listing and
+// the templates below /.cpm/. Caddy's listing sends a CSP without
+// connect-src, which would block the fetches of the account menu.
+func assetsRoutes(s models.Settings) []string {
+	return []string{
+		"header >Content-Security-Policy \"default-src 'none';\" \"default-src 'none'; connect-src 'self';\"",
+		"handle_path /.cpm/* {\n\troot * " + quoteArg(s.TemplateAssetsPath()) + "\n\tfile_server\n}",
+	}
 }
 
 // templateRoutes serves the template page for page loads of the browser
@@ -642,12 +660,9 @@ func templateRoutes(s models.Settings, tpl string, index []string) []string {
 	for i, f := range index {
 		files[i] = quoteArg("{path}" + f)
 	}
-	return []string{
-		"header Vary Accept",
-		"handle_path /.cpm/* {\n\troot * " + assets + "\n\tfile_server\n}",
+	return append(append([]string{"header Vary Accept"}, assetsRoutes(s)...),
 		"@cpm_template {\n\theader Accept *text/html*\n\tpath " + paths + "\n\tnot file " + strings.Join(files, " ") + "\n}",
-		"handle @cpm_template {\n\troot * " + assets + "\n\trewrite * /" + tpl + ".html\n\tfile_server\n}",
-	}
+		"handle @cpm_template {\n\troot * "+assets+"\n\trewrite * /"+tpl+".html\n\tfile_server\n}")
 }
 
 func quoteArgs(args []string) string {

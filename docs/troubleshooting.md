@@ -85,7 +85,7 @@ docker exec cpm /cpm reset-password admin@example.com
 ```
 
 - CPM generates a new password and prints it. Log in with it and change it under **Permissions > Users**.
-- To choose the password yourself, add it after the email address: `... reset-password admin@example.com 'MyNewPassword'`. It needs at least 8 characters. Note that it ends up in your shell history.
+- To choose the password yourself, add it after the email address: `... reset-password admin@example.com 'MyNewPassword'`. It must follow the password rules under [Settings > Mail](configuration.md#mail-and-passwords): at least 12 characters by default. Note that it ends up in your shell history.
 - Forgot the email address too? Run the command without an email address to list the administrators: `docker exec cpm /usr/bin/cpm reset-password`.
 - Use the name of your container instead of `cpm` if it differs (`docker ps` shows it).
 

@@ -11,6 +11,7 @@ import (
 	"cpm/internal/caddy"
 	"cpm/internal/health"
 	"cpm/internal/logs"
+	"cpm/internal/mail"
 	"cpm/internal/models"
 	assets "cpm/web"
 )
@@ -28,6 +29,7 @@ type Server struct {
 	access       *access.Manager
 	// turnstileOff ignores the Turnstile settings (CPM_TURNSTILE=off).
 	turnstileOff bool
+	sendMail     mail.Sender
 }
 
 func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore *logs.Store, monitor *health.Monitor, bundledCaddy bool, opts ...Option) (http.Handler, error) {
@@ -36,7 +38,7 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 		return nil, err
 	}
 	s := &Server{store: store, auth: am, applier: applier, logs: logStore, health: monitor, r: r, favicons: newFaviconCache(), bundledCaddy: bundledCaddy,
-		access: access.NewManager(am.Signer("access"))}
+		access: access.NewManager(am.Signer("access")), sendMail: mail.Send}
 	for _, o := range opts {
 		o(s)
 	}
@@ -64,6 +66,13 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	user("POST /apply", s.reapply)
 	user("POST /profile/language", s.profileLanguage)
 	user("POST /profile/theme", s.profileTheme)
+	user("GET /profile/password", s.profilePasswordForm)
+	user("POST /profile/password", s.profilePassword)
+
+	mux.HandleFunc("GET /password/forgot", s.forgotForm)
+	mux.HandleFunc("POST /password/forgot", s.forgot)
+	mux.HandleFunc("GET /password/reset", s.resetForm)
+	mux.HandleFunc("POST /password/reset", s.reset)
 
 	user("GET /hosts", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/hosts/proxy", http.StatusSeeOther)
@@ -159,11 +168,17 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	admin("GET /users/{id}/form", s.userForm)
 	admin("POST /users/{id}", s.userSave)
 	admin("POST /users/{id}/delete", s.userDelete)
+	admin("GET /users/{id}/invite", s.userInviteForm)
+	admin("POST /users/{id}/invite", s.userInvite)
 
 	admin("GET /groups", s.groupsList)
 	admin("GET /groups/{id}/form", s.groupForm)
 	admin("POST /groups/{id}", s.groupSave)
 	admin("POST /groups/{id}/delete", s.groupDelete)
+
+	admin("GET /global/mail", s.settingsPage(pageMail))
+	admin("POST /global/mail", s.mailSave)
+	admin("POST /global/mail/test", s.mailTest)
 
 	admin("GET /global/backup", s.settingsPage(pageBackup))
 	admin("GET /global/backup/export", s.backupExport)

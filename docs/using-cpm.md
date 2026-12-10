@@ -193,6 +193,7 @@ How it works:
 - Changing the shared password, the login type, or the password of a user ends the existing sessions. So does removing a user from the rule or its group.
 - A rule cannot be deleted while a host uses it, because that would silently open the host.
 - Visitors log out at `/.cpm-access/logout` on the protected domain.
+- Users change their password at `/.cpm-access/password` on the protected domain, unless **Settings > Mail** forbids it. The file server pages (gallery and wiki) show an account menu at the top right with this link and **Log out**. Their session continues with the new password.
 
 **Blacklist**: create a rule with **No login**, put the addresses under **Deny IPs** and switch on **Apply to all hosts**. It blocks those addresses on every host, also on hosts that use another rule with a login.
 

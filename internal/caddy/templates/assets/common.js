@@ -183,7 +183,9 @@
       el("div", { class: "cpm-header-label", text: t("common.path") }),
       crumbs
     ]);
-    bar.appendChild(el("div", { class: "cpm-header-inner" }, [title, extra ? el("div", { class: "cpm-header-extra" }, extra) : null]));
+    var inner = el("div", { class: "cpm-header-inner" }, [title, extra ? el("div", { class: "cpm-header-extra" }, extra) : null]);
+    bar.appendChild(inner);
+    account(inner);
     var name = parts.length ? decode(parts[parts.length - 1]) : location.host;
     document.title = name + " - " + location.host;
   }
@@ -192,7 +194,10 @@
   var ICONS = {
     dir: { fill: true, d: ["M9 3a1 1 0 0 1 .608 .206l.1 .087l2.706 2.707h6.586a3 3 0 0 1 2.995 2.824l.005 .176v8a3 3 0 0 1 -2.824 2.995l-.176 .005h-14a3 3 0 0 1 -2.995 -2.824l-.005 -.176v-11a3 3 0 0 1 2.824 -2.995l.176 -.005h4z"] },
     doc: { d: ["M14 3v4a1 1 0 0 0 1 1h4", "M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z", "M9 9l1 0", "M9 13l6 0", "M9 17l6 0"] },
-    file: { d: ["M14 3v4a1 1 0 0 0 1 1h4", "M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"] }
+    file: { d: ["M14 3v4a1 1 0 0 0 1 1h4", "M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"] },
+    user: { d: ["M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0", "M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"] },
+    key: { d: ["M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0z", "M15 9h.01"] },
+    logout: { d: ["M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2", "M9 12h12l-3 -3", "M18 15l3 -3"] }
   };
 
   function icon(kind) {
@@ -263,6 +268,55 @@
     ]));
   }
 
+  // whoami asks once who is logged in. Only hosts behind a login of CPM
+  // answer /.cpm-access/me; elsewhere it is a missing file.
+  var mePromise = null;
+  function whoami() {
+    if (!mePromise) {
+      mePromise = fetch("/.cpm-access/me", { cache: "no-store", credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : {}; })
+        .catch(function () { return {}; })
+        .then(function (me) { return me || {}; });
+    }
+    return mePromise;
+  }
+
+  function localURL(u) {
+    return typeof u === "string" && u.charAt(0) === "/" && u.charAt(1) !== "/" ? u : "";
+  }
+  // account adds the menu of the logged in visitor to the header.
+  function account(inner) {
+    whoami().then(function (me) {
+      var items = [];
+      var pw = localURL(me.password_url), out = localURL(me.logout_url);
+      if (pw) items.push(el("a", { class: "cpm-menu-item", href: pw, role: "menuitem" }, [icon("key"), el("span", { text: t("common.change_password") })]));
+      if (out) items.push(el("a", { class: "cpm-menu-item", href: out, role: "menuitem" }, [icon("logout"), el("span", { text: t("common.log_out") })]));
+      if (!items.length || !inner.isConnected) return;
+      var menu = el("div", { class: "cpm-menu cpm-hidden", role: "menu" }, items);
+      var btn = el("button", { type: "button", class: "cpm-account-btn", "aria-haspopup": "menu", "aria-expanded": "false", title: me.name || t("common.account") }, [
+        icon("user"),
+        me.name ? el("span", { class: "cpm-account-name", text: me.name }) : null
+      ]);
+      btn.addEventListener("click", function () {
+        var open = menu.classList.contains("cpm-hidden");
+        menu.classList.toggle("cpm-hidden", !open);
+        btn.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      inner.appendChild(el("div", { class: "cpm-account" }, [btn, menu]));
+    });
+  }
+
+  // closeMenus closes the open menus that do not contain target.
+  function closeMenus(target) {
+    [].forEach.call(document.querySelectorAll(".cpm-account"), function (wrap) {
+      if (target && wrap.contains(target)) return;
+      wrap.querySelector(".cpm-menu").classList.add("cpm-hidden");
+      wrap.querySelector("button").setAttribute("aria-expanded", "false");
+    });
+  }
+  document.addEventListener("click", function (e) { closeMenus(e.target); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMenus(null); });
+
   var script = document.currentScript;
   var CPM = window.CPM = {
     version: (script && new URL(script.src).searchParams.get("v")) || "",
@@ -276,6 +330,8 @@
     crawl: crawl,
     hash: hash,
     header: header,
+    account: account,
+    loadMessages: loadMessages,
     icon: icon,
     fileRow: fileRow,
     message: message,

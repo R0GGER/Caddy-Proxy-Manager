@@ -119,6 +119,28 @@ input[type="search"], input[type="number"], select {
 .cpm-crumbs a:first-child { margin: 0; }
 .cpm-crumbs a:hover { background: var(--crumb-hover); color: var(--heading); }
 .cpm-header-extra { margin-left: auto; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.cpm-header-inner button, .cpm-header-inner input, .cpm-header-inner select { height: 2.25rem; line-height: 1.2; }
+
+.cpm-account { position: relative; }
+.cpm-header-title + .cpm-account { margin-left: auto; }
+.cpm-account-btn { display: inline-flex; align-items: center; gap: .4rem; max-width: 14rem; }
+.cpm-account-btn .cpm-icon { width: 1.15em; height: 1.15em; }
+.cpm-account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; }
+.cpm-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 12rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--header-shadow);
+  padding: .3rem 0;
+  z-index: 30;
+}
+.cpm-menu-item { display: flex; align-items: center; gap: .6rem; padding: .45rem 1rem; font-size: 14px; color: var(--text); white-space: nowrap; }
+.cpm-menu-item .cpm-icon { width: 1.25em; height: 1.25em; color: inherit; }
+.cpm-menu-item:hover { background: var(--surface-2); color: var(--link); }
 
 body > main {
   flex: 1 0 auto;

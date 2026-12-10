@@ -78,8 +78,9 @@
           {{if .PreviewErr}}
           {{template "form-error" .PreviewErr}}
           {{else}}
-          <div class="cm-tall">
-            <textarea data-editor="readonly">{{.Preview}}</textarea>
+          <div class="cm-tall cm-copyable">
+            <textarea id="caddyfile-preview" data-editor="readonly">{{.Preview}}</textarea>
+            <button type="button" class="btn btn-sm cm-copy-btn" data-copy="#caddyfile-preview"><i class="ti ti-copy icon"></i><span class="ms-1">{{t "common.copy"}}</span></button>
           </div>
           {{end}}
         </div>

@@ -73,6 +73,18 @@ var SettingKeys = []string{
 	models.KeyTurnstileSecretKey,
 	models.KeyAccessSession,
 	models.KeyAccessRemember,
+	models.KeyMailHost,
+	models.KeyMailPort,
+	models.KeyMailSecurity,
+	models.KeyMailUsername,
+	models.KeyMailPassword,
+	models.KeyMailFrom,
+	models.KeyMailFromName,
+	models.KeyMailBaseURL,
+	models.KeyPasswordChangeAllowed,
+	models.KeyPasswordResetEnabled,
+	models.KeyPasswordMinLength,
+	models.KeyPasswordComplex,
 }
 
 func settingKey(k string) bool { return slices.Contains(SettingKeys, k) }

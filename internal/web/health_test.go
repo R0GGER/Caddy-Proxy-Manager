@@ -51,7 +51,7 @@ func TestHostHealth(t *testing.T) {
 		return http.ErrUseLastResponse
 	}}}
 	c.get("/setup", http.StatusOK)
-	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme123"}, "password_confirm": {"changeme123"}}, http.StatusSeeOther)
+	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme1234"}, "password_confirm": {"changeme1234"}}, http.StatusSeeOther)
 
 	c.post("/hosts/proxy/new", url.Values{"domains": {addr}, "scheme": {"http"}, "upstream_scheme": {"http"}, "destination": {addr}, "enabled": {"on"}}, http.StatusNoContent)
 	st, _ := store.GetSettings()

@@ -89,7 +89,10 @@ func TestGenerateFileHosts(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"files.example.com {\n\timport logging\n\timport cors\n\troot * /file_server/files.example.com\n\tfile_server browse\n}\n",
+		"files.example.com {\n\timport logging\n\timport cors\n\troot * /file_server/files.example.com\n" +
+			"\theader >Content-Security-Policy \"default-src 'none';\" \"default-src 'none'; connect-src 'self';\"\n" +
+			"\thandle_path /.cpm/* {\n\t\troot * /file_server/.cpm-assets\n\t\tfile_server\n\t}\n" +
+			"\tfile_server {\n\t\tbrowse /file_server/.cpm-assets/listing.html\n\t}\n}\n",
 		"https://static.example.com {\n\timport logging\n\troot * /file_server/site\n\tfile_server\n}\n",
 		"off.example.com {\n\timport " + DisabledSnippet + "\n}\n",
 	} {
@@ -105,17 +108,23 @@ func TestGenerateFileHosts(t *testing.T) {
 	}
 }
 
+const (
+	listing = "/file_server/.cpm-assets/listing.html"
+	assets  = "header >Content-Security-Policy \"default-src 'none';\" \"default-src 'none'; connect-src 'self';\"\n" +
+		"handle_path /.cpm/* {\n\troot * /file_server/.cpm-assets\n\tfile_server\n}\n"
+)
+
 func TestFileServerOptions(t *testing.T) {
 	st := models.Settings{}
 	h := models.FileHost{Folder: "f", Browse: true, FileHostOptions: models.FileHostOptions{
 		Hide: ".git\n*.env", IndexFiles: "index.html home.html", DisableCanonicalURIs: true, RevealSymlinks: true,
 		SortBy: "time", SortOrder: "desc", FileLimit: 5000, Layout: "grid", PageLimit: 100,
 	}}
-	want := "root * /file_server/f\n" +
+	want := "root * /file_server/f\n" + assets +
 		"@cpm_browse_defaults {\n\tpath */\n\texpression {query} == \"\"\n}\n" +
 		"rewrite @cpm_browse_defaults ?layout=grid&limit=100\n" +
 		"file_server {\n\thide .git *.env\n\tindex index.html home.html\n\tdisable_canonical_uris\n" +
-		"\tbrowse {\n\t\treveal_symlinks\n\t\tsort time desc\n\t\tfile_limit 5000\n\t}\n}"
+		"\tbrowse /file_server/.cpm-assets/listing.html {\n\t\treveal_symlinks\n\t\tsort time desc\n\t\tfile_limit 5000\n\t}\n}"
 	if got := strings.Join(fileServer(st, h), "\n"); got != want {
 		t.Errorf("all options:\n%s\n--- want ---\n%s", got, want)
 	}
@@ -128,22 +137,22 @@ func TestFileServerOptions(t *testing.T) {
 		t.Errorf("browse off:\n%s\n--- want ---\n%s", got, want)
 	}
 
-	// Only general options with browse on: a bare browse line in the block.
+	// Only general options with browse on: a browse line with just the template.
 	h = models.FileHost{Folder: "f", Browse: true, FileHostOptions: models.FileHostOptions{Hide: "secret"}}
-	if got := strings.Join(fileServer(st, h), "\n"); got != "root * /file_server/f\nfile_server {\n\thide secret\n\tbrowse\n}" {
+	if got := strings.Join(fileServer(st, h), "\n"); got != "root * /file_server/f\n"+assets+"file_server {\n\thide secret\n\tbrowse "+listing+"\n}" {
 		t.Errorf("hide only:\n%s", got)
 	}
 
 	// A sort order without a field sorts by name.
 	h.FileHostOptions = models.FileHostOptions{SortOrder: "desc"}
-	if got := strings.Join(fileServer(st, h), "\n"); got != "root * /file_server/f\nfile_server {\n\tbrowse {\n\t\tsort name desc\n\t}\n}" {
+	if got := strings.Join(fileServer(st, h), "\n"); got != "root * /file_server/f\n"+assets+"file_server {\n\tbrowse "+listing+" {\n\t\tsort name desc\n\t}\n}" {
 		t.Errorf("order only:\n%s", got)
 	}
 
-	// Only listing defaults: the directive itself stays a single line.
+	// Only listing defaults: the template still needs the block form.
 	h.FileHostOptions = models.FileHostOptions{Layout: "list"}
 	got := fileServer(st, h)
-	if got[len(got)-1] != "file_server browse" || !strings.Contains(strings.Join(got, "\n"), "rewrite @cpm_browse_defaults ?layout=list") {
+	if got[len(got)-1] != "file_server {\n\tbrowse "+listing+"\n}" || !strings.Contains(strings.Join(got, "\n"), "rewrite @cpm_browse_defaults ?layout=list") {
 		t.Errorf("layout only:\n%s", strings.Join(got, "\n"))
 	}
 }
@@ -152,18 +161,17 @@ func TestFileServerTemplates(t *testing.T) {
 	st := models.Settings{}
 	h := models.FileHost{Folder: "photos", Browse: true, FileHostOptions: models.FileHostOptions{Template: "gallery"}}
 	want := "root * /file_server/photos\n" +
-		"header Vary Accept\n" +
-		"handle_path /.cpm/* {\n\troot * /file_server/.cpm-assets\n\tfile_server\n}\n" +
+		"header Vary Accept\n" + assets +
 		"@cpm_template {\n\theader Accept *text/html*\n\tpath */\n\tnot file {path}index.html {path}index.txt\n}\n" +
 		"handle @cpm_template {\n\troot * /file_server/.cpm-assets\n\trewrite * /gallery.html\n\tfile_server\n}\n" +
-		"handle {\n\tfile_server browse\n}"
+		"handle {\n\tfile_server {\n\t\tbrowse " + listing + "\n\t}\n}"
 	if got := strings.Join(fileServer(st, h), "\n"); got != want {
 		t.Errorf("gallery:\n%s\n--- want ---\n%s", got, want)
 	}
 
 	// A template that no longer exists falls back to Caddy's listing.
 	h.Template = "video"
-	if got := strings.Join(fileServer(st, h), "\n"); got != "root * /file_server/photos\nfile_server browse" {
+	if got := strings.Join(fileServer(st, h), "\n"); got != "root * /file_server/photos\n"+assets+"file_server {\n\tbrowse "+listing+"\n}" {
 		t.Errorf("unknown template:\n%s", got)
 	}
 
@@ -174,7 +182,7 @@ func TestFileServerTemplates(t *testing.T) {
 	for _, want := range []string{
 		"\tpath */ *.md *.markdown\n\tnot file {path}home.html\n}",
 		"rewrite * /wiki.html",
-		"rewrite @cpm_browse_defaults ?layout=list\nhandle {\n\tfile_server {\n\t\thide secret\n\t\tindex home.html\n\t\tbrowse\n\t}\n}",
+		"rewrite @cpm_browse_defaults ?layout=list\nhandle {\n\tfile_server {\n\t\thide secret\n\t\tindex home.html\n\t\tbrowse " + listing + "\n\t}\n}",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("wiki: missing\n%s\n--- got ---\n%s", want, got)

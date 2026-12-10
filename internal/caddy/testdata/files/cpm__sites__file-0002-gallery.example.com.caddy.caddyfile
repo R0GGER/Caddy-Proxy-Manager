@@ -1,6 +1,11 @@
 gallery.example.com {
 	import logging
 	root * /file_server/gallery
+	header >Content-Security-Policy "default-src 'none';" "default-src 'none'; connect-src 'self';"
+	handle_path /.cpm/* {
+		root * /file_server/.cpm-assets
+		file_server
+	}
 	@cpm_browse_defaults {
 		path */
 		expression {query} == ""
@@ -9,7 +14,7 @@ gallery.example.com {
 	file_server {
 		hide .git *.env
 		index index.html
-		browse {
+		browse /file_server/.cpm-assets/listing.html {
 			reveal_symlinks
 			sort time desc
 			file_limit 5000

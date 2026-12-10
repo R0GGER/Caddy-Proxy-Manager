@@ -49,10 +49,10 @@ type globalData struct {
 	History      []historyItem
 	HistoryPager pager
 	Error        string
-	ImportText  string
-	ImportMode  string
-	ImportError string
-	ExtraError  string
+	ImportText   string
+	ImportMode   string
+	ImportError  string
+	ExtraError   string
 	// Path is the URL of the settings page, to return to after a re-apply.
 	Path string
 	// Files is the generated file set in file mode.
@@ -65,6 +65,8 @@ type globalData struct {
 	// TurnstileOff that CPM_TURNSTILE=off ignores the Turnstile settings.
 	HasTurnstileSecret bool
 	TurnstileOff       bool
+	// HasMailPassword tells that an SMTP password is stored.
+	HasMailPassword bool
 }
 
 // settingsView is one page of the Settings menu.
@@ -81,6 +83,7 @@ var (
 	pageCaddyfile    = settingsView{"settings_caddyfile", "settings-caddyfile", "nav.settings_caddyfile", "/global/caddyfile"}
 	pageHistory      = settingsView{"settings_history", "audit", "nav.audit_logs", "/global/history"}
 	pageBackup       = settingsView{"settings_backup", "settings-backup", "nav.settings_backup", "/global/backup"}
+	pageMail         = settingsView{"settings_mail", "settings-mail", "nav.settings_mail", "/global/mail"}
 )
 
 // settingsSections maps the section posted by a settings form to its page.
@@ -94,9 +97,10 @@ var settingsSections = map[string]settingsView{
 
 func (s *Server) globalData(st models.Settings) globalData {
 	d := globalData{Settings: st, HasToken: st.CloudflareAPIToken != "",
-		HasTurnstileSecret: st.TurnstileSecretKey != "", TurnstileOff: s.turnstileOff}
+		HasTurnstileSecret: st.TurnstileSecretKey != "", TurnstileOff: s.turnstileOff, HasMailPassword: st.MailPassword != ""}
 	d.Settings.CloudflareAPIToken = ""
 	d.Settings.TurnstileSecretKey = ""
+	d.Settings.MailPassword = ""
 	return d
 }
 
@@ -354,6 +358,7 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 		d.Settings = st
 		d.Settings.CloudflareAPIToken = ""
 		d.Settings.TurnstileSecretKey = ""
+		d.Settings.MailPassword = ""
 		if err != nil {
 			d.Error = s.errText(r, err)
 		}

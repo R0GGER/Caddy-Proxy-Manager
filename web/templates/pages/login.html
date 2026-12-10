@@ -29,6 +29,7 @@
         <button type="submit" class="btn btn-primary w-100"><i class="ti ti-lock icon"></i><span class="ms-1">{{t "login.submit"}}</span></button>
       </div>
     </form>
+    {{if .D.Forgot}}<div class="text-center mt-3"><a href="/password/forgot">{{t "login.forgot"}}</a></div>{{end}}
   </div>
 </div>
 {{end}}

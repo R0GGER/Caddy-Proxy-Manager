@@ -50,6 +50,35 @@ const (
 	KeyTurnstileSecretKey = "turnstile_secret_key"
 	KeyAccessSession      = "access_session_hours"
 	KeyAccessRemember     = "access_remember"
+
+	KeyMailHost              = "mail_host"
+	KeyMailPort              = "mail_port"
+	KeyMailSecurity          = "mail_security"
+	KeyMailUsername          = "mail_username"
+	KeyMailPassword          = "mail_password"
+	KeyMailFrom              = "mail_from"
+	KeyMailFromName          = "mail_from_name"
+	KeyMailBaseURL           = "mail_base_url"
+	KeyPasswordChangeAllowed = "password_change_allowed"
+	KeyPasswordResetEnabled  = "password_reset_enabled"
+	KeyPasswordMinLength     = "password_min_length"
+	KeyPasswordComplex       = "password_complex"
+)
+
+// Values of Settings.MailSecurity.
+const (
+	MailSecurityStartTLS = "starttls"
+	MailSecurityTLS      = "tls"
+	MailSecurityNone     = "none"
+)
+
+// MailSecurities lists the values of Settings.MailSecurity in menu order.
+var MailSecurities = []string{MailSecurityStartTLS, MailSecurityTLS, MailSecurityNone}
+
+// Bounds of Settings.PasswordMinLength; 0 means PasswordMinLengthMin.
+const (
+	PasswordMinLengthMin = 12
+	PasswordMinLengthMax = 128
 )
 
 // SessionChoices are the session lengths in hours a protected host can have.
@@ -185,6 +214,46 @@ type Settings struct {
 	AccessSessionHours int
 	// AccessRemember offers "remember me" on the login pages of protected hosts.
 	AccessRemember bool
+
+	// MailHost, MailPort and MailSecurity (one of MailSecurities, empty
+	// means STARTTLS) are the SMTP server; without MailUsername CPM sends
+	// without authentication, as to a relay.
+	MailHost     string
+	MailPort     int
+	MailSecurity string
+	MailUsername string
+	MailPassword string
+	MailFrom     string
+	MailFromName string
+	// MailBaseURL is the address of CPM in links in mails, e.g.
+	// https://cpm.example.com; empty takes the address of the request.
+	MailBaseURL string
+	// PasswordChangeAllowed lets users who are not administrators change
+	// their own password.
+	PasswordChangeAllowed bool
+	// PasswordResetEnabled shows "Forgot password?" on the login pages.
+	PasswordResetEnabled bool
+	// PasswordMinLength is the minimum length of user passwords; 0 means
+	// PasswordMinLengthMin.
+	PasswordMinLength int
+	// PasswordComplex requires an upper case letter, a lower case letter, a
+	// digit and another character in user passwords.
+	PasswordComplex bool
+}
+
+// MailConfigured reports whether CPM can send mail.
+func (s Settings) MailConfigured() bool {
+	return s.MailHost != "" && s.MailFrom != ""
+}
+
+// PasswordResetActive reports whether the login pages offer "Forgot password?".
+func (s Settings) PasswordResetActive() bool {
+	return s.PasswordResetEnabled && s.MailConfigured()
+}
+
+// PasswordMin returns the minimum length of user passwords.
+func (s Settings) PasswordMin() int {
+	return orDefault(s.PasswordMinLength, PasswordMinLengthMin, PasswordMinLengthMax, PasswordMinLengthMin)
 }
 
 // AccessSession returns the default session length of protected hosts and
@@ -307,6 +376,8 @@ func (s *Store) GetSettings() (Settings, error) {
 	loginMaxAccount, _ := strconv.Atoi(kv[KeyLoginMaxAccount])
 	loginWindow, _ := strconv.Atoi(kv[KeyLoginWindow])
 	accessSession, _ := strconv.Atoi(kv[KeyAccessSession])
+	mailPort, _ := strconv.Atoi(kv[KeyMailPort])
+	passwordMin, _ := strconv.Atoi(kv[KeyPasswordMinLength])
 	return Settings{
 		CaddyAdminURL:      kv[KeyCaddyAdminURL],
 		AdminListen:        kv[KeyAdminListen],
@@ -350,7 +421,55 @@ func (s *Store) GetSettings() (Settings, error) {
 		TurnstileSecretKey: kv[KeyTurnstileSecretKey],
 		AccessSessionHours: accessSession,
 		AccessRemember:     kv[KeyAccessRemember] != "0",
+
+		MailHost:              kv[KeyMailHost],
+		MailPort:              mailPort,
+		MailSecurity:          kv[KeyMailSecurity],
+		MailUsername:          kv[KeyMailUsername],
+		MailPassword:          kv[KeyMailPassword],
+		MailFrom:              kv[KeyMailFrom],
+		MailFromName:          kv[KeyMailFromName],
+		MailBaseURL:           kv[KeyMailBaseURL],
+		PasswordChangeAllowed: kv[KeyPasswordChangeAllowed] != "0",
+		PasswordResetEnabled:  kv[KeyPasswordResetEnabled] == "1",
+		PasswordMinLength:     passwordMin,
+		PasswordComplex:       kv[KeyPasswordComplex] == "1",
 	}, nil
+}
+
+// SaveMailSettings stores the settings of Settings > Mail.
+func (s *Store) SaveMailSettings(st Settings) error {
+	flag := func(b bool) string {
+		if b {
+			return "1"
+		}
+		return "0"
+	}
+	optional := func(n int) string {
+		if n > 0 {
+			return strconv.Itoa(n)
+		}
+		return ""
+	}
+	for k, v := range map[string]string{
+		KeyMailHost:              st.MailHost,
+		KeyMailPort:              optional(st.MailPort),
+		KeyMailSecurity:          st.MailSecurity,
+		KeyMailUsername:          st.MailUsername,
+		KeyMailPassword:          st.MailPassword,
+		KeyMailFrom:              st.MailFrom,
+		KeyMailFromName:          st.MailFromName,
+		KeyMailBaseURL:           st.MailBaseURL,
+		KeyPasswordChangeAllowed: flag(st.PasswordChangeAllowed),
+		KeyPasswordResetEnabled:  flag(st.PasswordResetEnabled),
+		KeyPasswordMinLength:     optional(st.PasswordMinLength),
+		KeyPasswordComplex:       flag(st.PasswordComplex),
+	} {
+		if err := s.SetSetting(k, v); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // SaveStorage stores how the config reaches Caddy.

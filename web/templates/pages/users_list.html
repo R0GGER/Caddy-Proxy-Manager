@@ -29,14 +29,21 @@
           <td class="text-secondary text-nowrap">{{$code := .Language}}{{range languages}}{{if eq .Code $code}}{{.Name}}{{end}}{{end}}{{if eq $code ""}}{{t "lang.auto"}}{{end}}</td>
           <td class="text-secondary text-nowrap" data-sort-value="{{.CreatedAt}}">{{fmtTime .CreatedAt}}</td>
           <td>
-            <div class="btn-list">
-              <a href="#" class="btn btn-icon btn-ghost-primary" title="{{t "common.edit"}}" data-modal-url="/users/{{.ID}}/form"><i class="ti ti-pencil icon"></i></a>
-              {{if ne .ID $.User.ID}}
-              <form method="post" action="/users/{{.ID}}/delete">
-                <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-                <button type="submit" class="btn btn-icon btn-ghost-danger" title="{{t "common.delete"}}" data-confirm="{{t "users.confirm_delete" .Email}}"><i class="ti ti-trash icon"></i></button>
-              </form>
-              {{end}}
+            <div class="dropdown">
+              <button type="button" class="btn btn-icon btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{t "common.actions"}}"><i class="ti ti-dots-vertical icon"></i></button>
+              <div class="dropdown-menu dropdown-menu-end">
+                <a href="#" class="dropdown-item" data-modal-url="/users/{{.ID}}/form"><i class="ti ti-pencil icon"></i><span class="ms-2">{{t "common.edit"}}</span></a>
+                {{if not .IsAdmin}}
+                <a href="#" class="dropdown-item" data-modal-url="/users/{{.ID}}/invite"><i class="ti ti-send icon"></i><span class="ms-2">{{t "invite.resend"}}</span></a>
+                {{end}}
+                {{if ne .ID $.User.ID}}
+                <div class="dropdown-divider"></div>
+                <form method="post" action="/users/{{.ID}}/delete">
+                  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                  <button type="submit" class="dropdown-item text-danger" data-confirm="{{t "users.confirm_delete" .Email}}"><i class="ti ti-trash icon"></i><span class="ms-2">{{t "common.delete"}}</span></button>
+                </form>
+                {{end}}
+              </div>
             </div>
           </td>
         </tr>

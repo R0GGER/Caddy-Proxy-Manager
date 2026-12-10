@@ -134,7 +134,7 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("expected CSRF rejection, got %d", resp.StatusCode)
 	}
 
-	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme123"}, "password_confirm": {"changeme123"}}, http.StatusSeeOther)
+	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme1234"}, "password_confirm": {"changeme1234"}}, http.StatusSeeOther)
 
 	c.get("/", http.StatusSeeOther)
 	for _, p := range []string{"/hosts/proxy", "/hosts/redirect", "/hosts/file", "/headers", "/headers/new", "/snippets", "/snippets/1",
@@ -297,8 +297,11 @@ func TestEndToEnd(t *testing.T) {
 	c.post("/hosts/file/new", url.Values{
 		"domains": {"files.example.com"}, "scheme": {"auto"}, "browse": {"on"}, "enabled": {"on"},
 	}, http.StatusNoContent)
-	if want := "root * " + filepath.ToSlash(fileRoot) + "/files.example.com\n\tfile_server browse"; !strings.Contains(fc.loaded, want) {
+	if want := "\tfile_server {\n\t\tbrowse " + filepath.ToSlash(fileRoot) + "/.cpm-assets/listing.html\n"; !strings.Contains(fc.loaded, "root * "+filepath.ToSlash(fileRoot)+"/files.example.com\n") || !strings.Contains(fc.loaded, want) {
 		t.Fatalf("file server block missing %q:\n%s", want, fc.loaded)
+	}
+	if _, err := os.Stat(filepath.Join(fileRoot, ".cpm-assets", "listing.html")); err != nil {
+		t.Fatalf("listing template not written: %v", err)
 	}
 	if info, err := os.Stat(filepath.Join(fileRoot, "files.example.com")); err != nil || !info.IsDir() {
 		t.Fatalf("folder not created: %v", err)

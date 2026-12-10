@@ -2,9 +2,11 @@ package web
 
 import (
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 
+	"cpm/internal/auth"
 	"cpm/internal/i18n"
 	"cpm/internal/models"
 )
@@ -17,6 +19,39 @@ type userFormData struct {
 	// LastAdmin locks the admin and login switches: the user is the only
 	// administrator, so CPM would become unmanageable without them.
 	LastAdmin bool
+	Policy    auth.Policy
+	// MailConfigured enables "send the invitation by mail".
+	MailConfigured bool
+	// PasswordMode is "set" (the administrator types the password) or
+	// "invite" (the user chooses one through a link); SendMail mails the
+	// invitation.
+	PasswordMode string
+	SendMail     bool
+}
+
+// Values of userFormData.PasswordMode.
+const (
+	passwordModeSet    = "set"
+	passwordModeInvite = "invite"
+)
+
+// inviteData is the invitation screen: the form that creates a new link for
+// an existing user, or the message after creating one.
+type inviteData struct {
+	User           models.User
+	MailConfigured bool
+	Error          string
+	// Subject and Message are the invitation; empty shows the form.
+	Subject string
+	Message string
+	// MailSent tells that the message was mailed; MailError why that failed.
+	MailSent  bool
+	MailError string
+}
+
+// WhatsAppURL opens WhatsApp with the message filled in.
+func (d inviteData) WhatsAppURL() string {
+	return "https://wa.me/?text=" + strings.ReplaceAll(url.QueryEscape(d.Message), "+", "%20")
 }
 
 // InGroup reports whether the user being edited is a member of the group.
@@ -50,7 +85,12 @@ func (s *Server) userFormData(u models.User, isNew bool) (userFormData, error) {
 	if err != nil {
 		return userFormData{}, err
 	}
-	d := userFormData{User: u, Groups: groups, IsNew: isNew}
+	st, err := s.store.GetSettings()
+	if err != nil {
+		return userFormData{}, err
+	}
+	d := userFormData{User: u, Groups: groups, IsNew: isNew, Policy: auth.PolicyOf(st),
+		MailConfigured: st.MailConfigured(), PasswordMode: passwordModeSet}
 	if !isNew {
 		if stored, err := s.store.GetUser(u.ID); err == nil && stored.IsAdmin {
 			d.LastAdmin = mustCount(s.store.CountAdmins()) <= 1
@@ -99,6 +139,12 @@ func (s *Server) userSave(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	st, err := s.store.GetSettings()
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	isNew := id == 0
 	wasAdmin := u.IsAdmin
 	u.Name = strings.TrimSpace(r.PostFormValue("name"))
 	u.Email = strings.TrimSpace(r.PostFormValue("email"))
@@ -107,7 +153,20 @@ func (s *Server) userSave(w http.ResponseWriter, r *http.Request) {
 	u.Language = formLanguage(r)
 	u.GroupIDs = formIDs(r, "groups")
 
-	err := validateUser(&u, r.PostFormValue("password"), r.PostFormValue("password_confirm"), id == 0)
+	mode, sendMail := passwordModeSet, false
+	// Administrators are never invited: they get a password right away.
+	if isNew && !u.IsAdmin {
+		mode = oneOf(r.PostFormValue("password_mode"), passwordModeSet, passwordModeSet, passwordModeInvite)
+		sendMail = r.PostFormValue("send_mail") == "on"
+	}
+	password := r.PostFormValue("password")
+	if mode == passwordModeInvite {
+		password = ""
+	}
+	err = validateUser(&u, password, r.PostFormValue("password_confirm"), isNew && mode == passwordModeSet, auth.PolicyOf(st))
+	if err == nil && sendMail && !st.MailConfigured() {
+		err = i18n.Errorf("mail.err.not_configured")
+	}
 	if err == nil && wasAdmin && !u.IsAdmin {
 		if n, _ := s.store.CountAdmins(); n <= 1 {
 			err = i18n.Errorf("users.err.last_admin_demote")
@@ -127,17 +186,116 @@ func (s *Server) userSave(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	if err != nil {
-		d, derr := s.userFormData(u, id == 0)
+		d, derr := s.userFormData(u, isNew)
 		if derr != nil {
 			s.serverError(w, r, derr)
 			return
 		}
 		d.Error = s.errText(r, err)
+		d.PasswordMode, d.SendMail = mode, sendMail
 		s.fragment(w, r, http.StatusUnprocessableEntity, "user_form", d)
 		return
 	}
 	setFlash(w, "success", s.T(r, "flash.user_saved", u.Email))
-	ajaxRedirect(w, "/users")
+	if !isNew || u.IsAdmin {
+		ajaxRedirect(w, "/users")
+		return
+	}
+	d, err := s.invitation(r, st, u, password, sendMail)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.fragment(w, r, http.StatusOK, "user_invite", d)
+}
+
+// invitation builds the invitation of u, with password in it, or with a new
+// link to choose a password when password is empty, and mails it on request.
+func (s *Server) invitation(r *http.Request, st models.Settings, u models.User, password string, sendMail bool) (inviteData, error) {
+	base := linkBase(r, st)
+	site := siteName(base)
+	lang := i18n.Resolve(u.Language, r.Header.Get("Accept-Language"))
+	parts := []string{
+		i18n.T(lang, "invite.greeting", u.DisplayName()),
+		i18n.T(lang, "invite.intro", site),
+		i18n.T(lang, "invite.email", u.Email),
+	}
+	if password == "" {
+		token, err := s.store.CreatePasswordToken(u.ID, models.TokenInvite, models.InviteTokenTTL)
+		if err != nil {
+			return inviteData{}, err
+		}
+		parts = append(parts, i18n.T(lang, "invite.link", base+"/password/reset?token="+token, int(models.InviteTokenTTL.Hours()/24)))
+	} else {
+		parts = append(parts, i18n.T(lang, "invite.password", password))
+	}
+	if u.CanLogin || u.IsAdmin {
+		parts = append(parts, i18n.T(lang, "invite.login", base+"/login"))
+	} else {
+		parts = append(parts, i18n.T(lang, "invite.sites"))
+	}
+	d := inviteData{
+		User:           u,
+		MailConfigured: st.MailConfigured(),
+		Subject:        i18n.T(lang, "invite.subject", site),
+		Message:        strings.Join(parts, "\n\n"),
+	}
+	if sendMail {
+		if err := s.deliver(st, u.Email, d.Subject, d.Message); err != nil {
+			d.MailError = s.errText(r, err)
+		} else {
+			d.MailSent = true
+		}
+	}
+	return d, nil
+}
+
+func (s *Server) inviteUser(w http.ResponseWriter, r *http.Request) (models.User, models.Settings, bool) {
+	id, ok := idParam(r)
+	if !ok || id == 0 {
+		http.NotFound(w, r)
+		return models.User{}, models.Settings{}, false
+	}
+	u, err := s.store.GetUser(id)
+	if err != nil || u.IsAdmin {
+		http.NotFound(w, r)
+		return u, models.Settings{}, false
+	}
+	st, err := s.store.GetSettings()
+	if err != nil {
+		s.serverError(w, r, err)
+		return u, st, false
+	}
+	return u, st, true
+}
+
+// userInviteForm asks whether to mail a new invitation link.
+func (s *Server) userInviteForm(w http.ResponseWriter, r *http.Request) {
+	u, st, ok := s.inviteUser(w, r)
+	if !ok {
+		return
+	}
+	s.fragment(w, r, http.StatusOK, "user_invite", inviteData{User: u, MailConfigured: st.MailConfigured()})
+}
+
+// userInvite creates a new invitation link for an existing user.
+func (s *Server) userInvite(w http.ResponseWriter, r *http.Request) {
+	u, st, ok := s.inviteUser(w, r)
+	if !ok {
+		return
+	}
+	sendMail := r.PostFormValue("send_mail") == "on"
+	if sendMail && !st.MailConfigured() {
+		s.fragment(w, r, http.StatusUnprocessableEntity, "user_invite",
+			inviteData{User: u, Error: s.T(r, "mail.err.not_configured")})
+		return
+	}
+	d, err := s.invitation(r, st, u, "", sendMail)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.fragment(w, r, http.StatusOK, "user_invite", d)
 }
 
 func (s *Server) userDelete(w http.ResponseWriter, r *http.Request) {

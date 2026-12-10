@@ -103,7 +103,60 @@
       e.preventDefault();
       testStorage(storageBtn);
     }
+
+    const mailBtn = e.target.closest('[data-test-mail]');
+    if (mailBtn) {
+      e.preventDefault();
+      testMail(mailBtn);
+    }
+
+    const copyBtn = e.target.closest('[data-copy]');
+    if (copyBtn) {
+      e.preventDefault();
+      copyText(copyBtn);
+    }
   });
+
+  async function testMail(btn) {
+    const form = document.querySelector(btn.dataset.testMail);
+    const out = document.querySelector(btn.dataset.testResult);
+    btn.classList.add('btn-loading');
+    try {
+      const res = await fetch('/global/mail/test', {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { 'X-Requested-With': 'fetch', 'X-CSRF-Token': csrf },
+      });
+      if (followRedirect(res)) return;
+      const st = await res.json();
+      out.className = 'form-hint ' + (st.OK ? 'text-success' : 'text-danger');
+      out.textContent = st.Message;
+    } catch (err) {
+      out.className = 'form-hint text-danger';
+      out.textContent = String(err);
+    } finally {
+      btn.classList.remove('btn-loading');
+    }
+  }
+
+  // data-copy="#id" copies the value or text of the element to the clipboard.
+  async function copyText(btn) {
+    const src = document.querySelector(btn.dataset.copy);
+    if (!src) return;
+    const text = src.value ?? src.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (_) {
+      src.select?.();
+      document.execCommand('copy');
+    }
+    const label = btn.querySelector('span');
+    if (label) {
+      const before = label.textContent;
+      label.textContent = t('js.copied');
+      setTimeout(() => { label.textContent = before; }, 2000);
+    }
+  }
 
   async function testStorage(btn) {
     const form = document.querySelector(btn.dataset.testStorage);
@@ -228,15 +281,17 @@
   }
 
   // data-show-when="name=a|b" shows an element while radio or select `name`
-  // has value a or b; a checked checkbox has the value "on". Conditions
-  // separated by a comma show it when any of them holds.
+  // has value a or b; a checked checkbox has the value "on". A leading "!"
+  // negates a condition. Conditions separated by a comma show it when any of
+  // them holds.
   function syncShowWhen() {
     document.querySelectorAll('[data-show-when]').forEach((el) => {
       const scope = el.closest('form') || document;
       const show = el.dataset.showWhen.split(',').some((cond) => {
-        const [name, values] = cond.split('=');
+        const negate = cond.startsWith('!');
+        const [name, values] = (negate ? cond.slice(1) : cond).split('=');
         const field = scope.querySelector('select[name="' + name + '"], input[name="' + name + '"]:checked');
-        return !!field && values.split('|').includes(field.value);
+        return negate !== (!!field && values.split('|').includes(field.value));
       });
       const wasHidden = el.hidden;
       el.hidden = !show;

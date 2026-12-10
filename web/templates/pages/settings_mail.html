@@ -1,0 +1,113 @@
+{{define "actions"}}{{template "settings-actions" .}}{{end}}
+
+{{define "content"}}
+<div class="row g-3">
+  <div class="col-lg-3">{{template "settings-nav" .}}</div>
+  <div class="col-lg-9">
+{{with .D}}
+<form method="post" action="/global/mail" id="mail-form" class="card">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <div class="card-header">
+    <h3 class="card-title"><i class="ti ti-mail icon"></i><span class="ms-2">{{t "global.section_mail"}}</span></h3>
+  </div>
+  <div class="card-body">
+    {{template "form-error" .Error}}
+    <p class="text-secondary mb-3">{{th "global.mail_intro"}}</p>
+    <div class="row g-2 mb-3">
+      <div class="col-sm-6">
+        <label class="form-label" for="mail_host">{{t "global.mail_host"}}</label>
+        <input type="text" class="form-control" id="mail_host" name="mail_host" value="{{.Settings.MailHost}}" placeholder="smtp.example.com" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="col-sm-3">
+        <label class="form-label" for="mail_security">{{t "global.mail_security"}}</label>
+        {{$sec := .Settings.MailSecurity}}
+        <select class="form-select" id="mail_security" name="mail_security">
+          <option value="starttls"{{if or (eq $sec "") (eq $sec "starttls")}} selected{{end}}>{{t "global.mail_security_starttls"}}</option>
+          <option value="tls"{{if eq $sec "tls"}} selected{{end}}>{{t "global.mail_security_tls"}}</option>
+          <option value="none"{{if eq $sec "none"}} selected{{end}}>{{t "global.mail_security_none"}}</option>
+        </select>
+      </div>
+      <div class="col-sm-3">
+        <label class="form-label" for="mail_port">{{t "global.mail_port"}}</label>
+        <input type="number" class="form-control" id="mail_port" name="mail_port" min="1" max="65535" step="1"
+               value="{{if .Settings.MailPort}}{{.Settings.MailPort}}{{end}}" placeholder="587 / 465 / 25">
+      </div>
+      <small class="form-hint mt-1">{{t "global.mail_port_hint"}}</small>
+    </div>
+    <div class="row g-2 mb-3">
+      <div class="col-sm-6">
+        <label class="form-label" for="mail_username">{{t "global.mail_username"}}</label>
+        <input type="text" class="form-control" id="mail_username" name="mail_username" value="{{.Settings.MailUsername}}" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="mail_password">{{t "global.mail_password"}}</label>
+        <input type="password" class="form-control" id="mail_password" name="mail_password" autocomplete="new-password"
+               placeholder="{{if .HasMailPassword}}{{t "common.secret_set"}}{{else}}{{t "common.not_set"}}{{end}}">
+        {{if .HasMailPassword}}
+        <label class="form-check mt-2">
+          <input class="form-check-input" type="checkbox" name="clear_mail_password">
+          <span class="form-check-label">{{t "global.mail_password_clear"}}</span>
+        </label>
+        {{end}}
+      </div>
+      <small class="form-hint mt-1">{{t "global.mail_auth_hint"}}</small>
+    </div>
+    <div class="row g-2 mb-3">
+      <div class="col-sm-6">
+        <label class="form-label" for="mail_from">{{t "global.mail_from"}}</label>
+        <input type="email" class="form-control" id="mail_from" name="mail_from" value="{{.Settings.MailFrom}}" placeholder="cpm@example.com">
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="mail_from_name">{{t "global.mail_from_name"}}</label>
+        <input type="text" class="form-control" id="mail_from_name" name="mail_from_name" value="{{.Settings.MailFromName}}" placeholder="Caddy Proxy Manager">
+      </div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="mail_base_url">{{t "global.mail_base_url"}}</label>
+      <input type="url" class="form-control" id="mail_base_url" name="mail_base_url" value="{{.Settings.MailBaseURL}}" placeholder="https://cpm.example.com" spellcheck="false">
+      <small class="form-hint">{{t "global.mail_base_url_hint"}}</small>
+    </div>
+    <div class="mb-0">
+      <button type="button" class="btn btn-outline-primary" data-test-mail="#mail-form" data-test-result="#mail-test-result"><i class="ti ti-send icon"></i><span class="ms-1">{{t "global.mail_test"}}</span></button>
+      <small class="form-hint" id="mail-test-result">{{t "global.mail_test_hint"}}</small>
+    </div>
+  </div>
+  <div class="card-body border-top">
+    <h4 class="mb-1"><i class="ti ti-key icon"></i><span class="ms-2">{{t "global.passwords_title"}}</span></h4>
+    <p class="text-secondary mb-3">{{t "global.passwords_intro"}}</p>
+    <div class="mb-3">
+      <label class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" name="password_change_allowed" {{if .Settings.PasswordChangeAllowed}}checked{{end}}>
+        <span class="form-check-label">{{t "global.password_change_allowed"}}</span>
+        <span class="form-check-description">{{t "global.password_change_allowed_hint"}}</span>
+      </label>
+    </div>
+    <div class="mb-3">
+      <label class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" name="password_reset_enabled" {{if .Settings.PasswordResetEnabled}}checked{{end}}>
+        <span class="form-check-label">{{t "global.password_reset_enabled"}}</span>
+        <span class="form-check-description">{{t "global.password_reset_enabled_hint"}}</span>
+      </label>
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="password_min_length">{{t "global.password_min_length"}}</label>
+      <input type="number" class="form-control" id="password_min_length" name="password_min_length" min="12" max="128" step="1"
+             value="{{if .Settings.PasswordMinLength}}{{.Settings.PasswordMinLength}}{{end}}" placeholder="12">
+      <small class="form-hint">{{t "global.password_min_length_hint"}}</small>
+    </div>
+    <div class="mb-0">
+      <label class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" name="password_complex" {{if .Settings.PasswordComplex}}checked{{end}}>
+        <span class="form-check-label">{{t "global.password_complex"}}</span>
+        <span class="form-check-description">{{t "global.password_complex_hint"}}</span>
+      </label>
+    </div>
+  </div>
+  <div class="card-footer text-end">
+    <button type="submit" class="btn btn-primary"><i class="ti ti-device-floppy icon"></i><span class="ms-1">{{t "common.save"}}</span></button>
+  </div>
+</form>
+{{end}}
+  </div>
+</div>
+{{end}}

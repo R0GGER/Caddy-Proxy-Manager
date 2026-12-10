@@ -147,7 +147,7 @@ func TestAccessRules(t *testing.T) {
 	noFollow := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	c := &client{t: t, base: srv.URL, http: &http.Client{Jar: jar, CheckRedirect: noFollow}}
 	c.get("/setup", http.StatusOK)
-	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme123"}, "password_confirm": {"changeme123"}}, http.StatusSeeOther)
+	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme1234"}, "password_confirm": {"changeme1234"}}, http.StatusSeeOther)
 	for _, p := range []string{"/groups", "/groups/new/form", "/access-rules", "/access-rules/new/form", "/users/new/form"} {
 		c.get(p, http.StatusOK)
 	}
@@ -160,7 +160,7 @@ func TestAccessRules(t *testing.T) {
 	}
 
 	// A site-only user cannot log in to CPM itself.
-	c.post("/users/new", url.Values{"name": {"Bob"}, "email": {"bob@example.com"}, "password": {"bobpassword1"}, "password_confirm": {"bobpassword1"}}, http.StatusNoContent)
+	c.post("/users/new", url.Values{"name": {"Bob"}, "email": {"bob@example.com"}, "password": {"bobpassword1"}, "password_confirm": {"bobpassword1"}}, http.StatusOK)
 	bob, err := store.GetUserByEmail("bob@example.com")
 	if err != nil || bob.CanLogin {
 		t.Fatalf("bob: %+v %v", bob, err)
@@ -277,7 +277,7 @@ func TestAccessRules(t *testing.T) {
 	if resp := ac.login(team, "bob@example.com", "wrong-password", "/"); resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("wrong password: %d", resp.StatusCode)
 	}
-	if resp := ac.login(team, "admin@example.com", "changeme123", "/"); resp.StatusCode != http.StatusUnauthorized {
+	if resp := ac.login(team, "admin@example.com", "changeme1234", "/"); resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("user outside the rule: %d", resp.StatusCode)
 	}
 	resp := ac.login(team, "bob@example.com", "bobpassword1", "/app?x=1")
@@ -347,7 +347,7 @@ func TestAccessRules(t *testing.T) {
 	for i := range 9 {
 		lc.post("/login", url.Values{"email": {"guess" + strconv.Itoa(i) + "@example.com"}, "password": {"nope-nope"}}, http.StatusUnauthorized)
 	}
-	lc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme123"}}, http.StatusTooManyRequests)
+	lc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme1234"}}, http.StatusTooManyRequests)
 
 	// The limits and the exempt addresses are set on Settings > Login protection.
 	c.get("/global/login", http.StatusOK)
@@ -370,7 +370,7 @@ func TestAccessRules(t *testing.T) {
 		t.Fatal("login settings missing on the login protection page")
 	}
 	// The blocked address is exempt now, so the right password works again.
-	lc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme123"}}, http.StatusSeeOther)
+	lc.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme1234"}}, http.StatusSeeOther)
 	// A forwarded address only counts against the new limit of 2...
 	for range 2 {
 		(&accessClient{t: t, base: srv.URL, cookies: map[string]string{}}).loginFrom("203.0.113.99", ids["Shared"], "", "nope-nope", "/")
@@ -455,7 +455,7 @@ func TestAccessRules(t *testing.T) {
 	if !strings.Contains(anon.get("/login", http.StatusOK), `name="remember"`) {
 		t.Fatal("remember me missing on the CPM login page")
 	}
-	anon.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme123"}, "remember": {"on"}}, http.StatusSeeOther)
+	anon.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme1234"}, "remember": {"on"}}, http.StatusSeeOther)
 	anon.get("/global/login", http.StatusOK)
 
 	// The access pages bring their own assets and never touch the CPM session.

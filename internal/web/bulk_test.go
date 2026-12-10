@@ -53,7 +53,7 @@ func bulkTestServer(t *testing.T, dataDir string) (*client, *models.Store, *fake
 		return http.ErrUseLastResponse
 	}}}
 	c.get("/setup", http.StatusOK)
-	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme123"}, "password_confirm": {"changeme123"}}, http.StatusSeeOther)
+	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme1234"}, "password_confirm": {"changeme1234"}}, http.StatusSeeOther)
 	return c, store, fc
 }
 

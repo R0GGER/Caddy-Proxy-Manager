@@ -43,7 +43,9 @@ type PageData struct {
 	Path string
 	// CaddyVersion is shown in the footer, only to admins.
 	CaddyVersion string
-	D            any
+	// PasswordChange shows "Change password" in the user menu.
+	PasswordChange bool
+	D              any
 }
 
 // OptionsActive reports whether the Options dropdown should be highlighted.
@@ -100,13 +102,13 @@ func langFuncs(lang string, assetVersion string) template.FuncMap {
 		"t":     func(key string, args ...any) string { return i18n.T(lang, key, args...) },
 		"th":    func(key string, args ...any) template.HTML { return i18n.HTML(lang, key, args...) },
 		// tk translates a key built from parts, e.g. tk "plugin." .Key ".description".
-		"tk":            func(parts ...string) string { return i18n.T(lang, strings.Join(parts, "")) },
-		"lang":          func() string { return lang },
-		"languages":     func() []i18n.Language { return i18n.Languages },
-		"year":          func() int { return time.Now().Year() },
-		"faviconSrc":    faviconSrc,
-		"primaryColors": func() []string { return models.PrimaryColors },
-		"logoColors":    func() []string { return models.LogoColors },
+		"tk":             func(parts ...string) string { return i18n.T(lang, strings.Join(parts, "")) },
+		"lang":           func() string { return lang },
+		"languages":      func() []i18n.Language { return i18n.Languages },
+		"year":           func() int { return time.Now().Year() },
+		"faviconSrc":     faviconSrc,
+		"primaryColors":  func() []string { return models.PrimaryColors },
+		"logoColors":     func() []string { return models.LogoColors },
 		"sessionChoices": func() []int { return models.SessionChoices },
 		"sessionLabel":   func(h int) string { return i18n.T(lang, "session.hours_"+strconv.Itoa(h)) },
 		"jsMessages": func() map[string]string {
@@ -226,28 +228,30 @@ func (s *Server) errText(r *http.Request, err error) string {
 }
 
 func (s *Server) pageData(w http.ResponseWriter, r *http.Request, title, active string, d any) *PageData {
-	showHelp, primary, logo := true, "", models.LogoColorDefault
+	user := auth.UserFrom(r.Context())
+	showHelp, primary, logo, pwChange := true, "", models.LogoColorDefault, user != nil && user.IsAdmin
 	if st, err := s.store.GetSettings(); err == nil {
 		showHelp, primary = !st.HelpDisabled, st.PrimaryColor
 		logo = oneOf(st.LogoColor, models.LogoColorDefault, models.LogoColors...)
+		pwChange = user != nil && (user.IsAdmin || st.PasswordChangeAllowed)
 	}
-	user := auth.UserFrom(r.Context())
 	caddyVersion := ""
 	if user != nil && user.IsAdmin {
 		caddyVersion = s.applier.Version()
 	}
 	return &PageData{
-		Title:        title,
-		Active:       active,
-		User:         user,
-		CSRF:         auth.CSRFToken(r.Context()),
-		Flash:        popFlash(w, r),
-		ShowHelp:     showHelp,
-		PrimaryColor: primary,
-		LogoColor:    logo,
-		Path:         r.URL.RequestURI(),
-		CaddyVersion: caddyVersion,
-		D:            d,
+		Title:          title,
+		Active:         active,
+		User:           user,
+		CSRF:           auth.CSRFToken(r.Context()),
+		Flash:          popFlash(w, r),
+		ShowHelp:       showHelp,
+		PrimaryColor:   primary,
+		LogoColor:      logo,
+		Path:           r.URL.RequestURI(),
+		CaddyVersion:   caddyVersion,
+		PasswordChange: pwChange,
+		D:              d,
 	}
 }
 

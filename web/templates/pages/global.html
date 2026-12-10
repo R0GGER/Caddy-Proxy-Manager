@@ -1,0 +1,238 @@
+{{define "actions"}}{{template "settings-actions" .}}{{end}}
+
+{{define "content"}}
+{{with .D}}
+<form method="post" action="/global" id="global-form">
+<input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+<div class="row row-cards">
+  <div class="col-xl-4">
+    <div class="card h-100">
+      <div class="card-header">
+        <h3 class="card-title"><i class="ti ti-world icon"></i><span class="ms-2">{{t "global.general_settings"}}</span></h3>
+      </div>
+      <div class="card-body">
+        {{template "form-error" .Error}}
+        <h4 class="subheader mb-3">{{t "global.section_connection"}}</h4>
+        <div class="mb-3">
+          <label class="form-label" for="caddy_admin_url">{{t "global.admin_url"}}</label>
+          <div class="input-group">
+            <input type="url" class="form-control" id="caddy_admin_url" name="caddy_admin_url" value="{{.Settings.CaddyAdminURL}}" placeholder="http://192.168.1.10:2019">
+            <button type="button" class="btn" data-test-connection="#caddy_admin_url" data-test-result="#test-result"><i class="ti ti-plug-connected icon"></i><span class="ms-1">{{t "common.test"}}</span></button>
+          </div>
+          <small class="form-hint" id="test-result">{{t "global.admin_url_hint"}}</small>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="admin_listen">{{t "global.admin_listen"}}</label>
+          <input type="text" class="form-control" id="admin_listen" name="admin_listen" value="{{.Settings.AdminListen}}" placeholder="0.0.0.0:2019">
+          <small class="form-hint">{{th "global.admin_listen_hint"}}</small>
+        </div>
+        <div class="mb-0">
+          <label class="form-label" for="log_address">{{t "global.log_address"}}</label>
+          <div class="row g-2">
+            <div class="col">
+              <input type="text" class="form-control" id="log_address" name="log_address" value="{{.Settings.LogAddress}}" placeholder="192.168.1.20:9514">
+            </div>
+            <div class="col-auto">
+              <select class="form-select" name="log_level" aria-label="{{t "global.log_level"}}">
+                {{$lvl := .Settings.LogLevel}}
+                <option value="DEBUG" {{if eq $lvl "DEBUG"}}selected{{end}}>DEBUG</option>
+                <option value="INFO" {{if or (eq $lvl "INFO") (eq $lvl "")}}selected{{end}}>INFO</option>
+                <option value="WARN" {{if eq $lvl "WARN"}}selected{{end}}>WARN</option>
+                <option value="ERROR" {{if eq $lvl "ERROR"}}selected{{end}}>ERROR</option>
+              </select>
+            </div>
+          </div>
+          <small class="form-hint">{{th "global.log_address_hint"}}</small>
+        </div>
+        <div class="mt-3 mb-0">
+          <label class="form-label" for="access_address">{{t "global.access_address"}}</label>
+          <input type="text" class="form-control" id="access_address" name="access_address" value="{{.Settings.AccessAddress}}" placeholder="192.168.1.20:8080">
+          <small class="form-hint">{{th "global.access_address_hint"}}</small>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <h4 class="subheader mb-3">{{t "global.section_certificates"}}</h4>
+        <div class="mb-3">
+          <label class="form-label" for="acme_email">{{t "global.acme_email"}}</label>
+          <input type="email" class="form-control" id="acme_email" name="acme_email" value="{{.Settings.ACMEEmail}}" placeholder="me@example.com">
+          <small class="form-hint">{{t "global.acme_email_hint"}}</small>
+        </div>
+        <div class="mb-3">
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="dry_run" {{if .Settings.DryRun}}checked{{end}}>
+            <span class="form-check-label">{{t "global.dry_run"}}</span>
+          </label>
+          <small class="form-hint">{{th "global.dry_run_hint"}}</small>
+        </div>
+        <div class="mb-0">
+          <label class="form-label" for="cloudflare_api_token">{{t "global.cloudflare_token"}}</label>
+          <input type="password" class="form-control" id="cloudflare_api_token" name="cloudflare_api_token" autocomplete="new-password"
+                 placeholder="{{if .HasToken}}{{t "common.secret_set"}}{{else}}{{t "common.not_set"}}{{end}}">
+          {{if .HasToken}}
+          <label class="form-check mt-2">
+            <input class="form-check-input" type="checkbox" name="clear_cloudflare_token">
+            <span class="form-check-label">{{t "global.cloudflare_token_clear"}}</span>
+          </label>
+          {{end}}
+          <small class="form-hint">{{t "global.cloudflare_token_hint"}}</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card h-100">
+      <div class="card-header">
+        <h3 class="card-title"><i class="ti ti-layout icon"></i><span class="ms-2">{{t "global.section_interface"}}</span></h3>
+      </div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label" for="primary_color">{{t "global.primary_color"}}</label>
+          {{$primary := .Settings.PrimaryColor}}
+          <select class="form-select" id="primary_color" name="primary_color">
+            <option value="">{{t "global.primary_color_per_page"}}</option>
+            {{range primaryColors}}<option value="{{.}}"{{if eq . $primary}} selected{{end}}>{{tk "global.primary_color_" .}}</option>
+            {{end}}
+          </select>
+          <small class="form-hint">{{t "global.primary_color_hint"}}</small>
+        </div>
+        <div class="mb-0">
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="help" {{if not .Settings.HelpDisabled}}checked{{end}}>
+            <span class="form-check-label">{{t "global.help"}}</span>
+          </label>
+          <small class="form-hint">{{t "global.help_hint"}}</small>
+        </div>
+        <div class="mt-3 mb-0">
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="favicons" {{if not .Settings.FaviconsDisabled}}checked{{end}}>
+            <span class="form-check-label">{{t "global.favicons"}}</span>
+          </label>
+          <small class="form-hint">{{t "global.favicons_hint"}}</small>
+        </div>
+        <div class="mt-3 mb-3">
+          <label class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" name="health" data-health-switch {{if not .Settings.HealthDisabled}}checked{{end}}>
+            <span class="form-check-label">{{t "global.health"}}</span>
+          </label>
+          <small class="form-hint">{{t "global.health_hint"}}</small>
+        </div>
+        <div class="mb-0">
+          <label class="form-label" for="health_interval">{{t "global.health_interval"}}</label>
+          <input type="number" class="form-control" id="health_interval" name="health_interval" min="10" max="3600" step="1"
+                 value="{{if .Settings.HealthInterval}}{{.Settings.HealthInterval}}{{end}}" placeholder="30" data-health-interval{{if .Settings.HealthDisabled}} disabled{{end}}>
+          <small class="form-hint">{{t "global.health_interval_hint"}}</small>
+        </div>
+        <div class="mt-3 mb-0">
+          <label class="form-label" for="health_style">{{t "global.health_style"}}</label>
+          <select class="form-select" id="health_style" name="health_style" data-health-interval{{if .Settings.HealthDisabled}} disabled{{end}}>
+            <option value="">{{t "global.health_style_bar"}}</option>
+            <option value="dots"{{if eq .Settings.HealthStyle "dots"}} selected{{end}}>{{t "global.health_style_dots"}}</option>
+          </select>
+          <small class="form-hint">{{t "global.health_style_hint"}}</small>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <h4 class="subheader mb-3">{{t "global.section_login"}}</h4>
+        <div class="row g-2 mb-3">
+          <div class="col-sm-6">
+            <label class="form-label" for="login_max_client">{{t "global.login_max_client"}}</label>
+            <input type="number" class="form-control" id="login_max_client" name="login_max_client" min="1" max="1000" step="1"
+                   value="{{if .Settings.LoginMaxClient}}{{.Settings.LoginMaxClient}}{{end}}" placeholder="10">
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="login_max_account">{{t "global.login_max_account"}}</label>
+            <input type="number" class="form-control" id="login_max_account" name="login_max_account" min="1" max="1000" step="1"
+                   value="{{if .Settings.LoginMaxAccount}}{{.Settings.LoginMaxAccount}}{{end}}" placeholder="20">
+          </div>
+          <small class="form-hint mt-1">{{t "global.login_max_hint"}}</small>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="login_window">{{t "global.login_window"}}</label>
+          <input type="number" class="form-control" id="login_window" name="login_window" min="1" max="1440" step="1"
+                 value="{{if .Settings.LoginWindow}}{{.Settings.LoginWindow}}{{end}}" placeholder="15">
+          <small class="form-hint">{{t "global.login_window_hint"}}</small>
+        </div>
+        <div class="mb-0">
+          <label class="form-label" for="login_exempt">{{t "global.login_exempt"}}</label>
+          <textarea class="form-control font-monospace" id="login_exempt" name="login_exempt" rows="3" placeholder="192.168.1.0/24&#10;private_ranges" spellcheck="false">{{.Settings.LoginExempt}}</textarea>
+          <small class="form-hint">{{th "global.login_exempt_hint"}}</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card h-100">
+      <div class="card-header">
+        <h3 class="card-title"><i class="ti ti-device-floppy icon"></i><span class="ms-2">{{t "global.storage"}}</span></h3>
+      </div>
+      <div class="card-body">
+        {{template "form-error" .StorageError}}
+        <div class="mb-3">
+          <label class="form-check">
+            <input class="form-check-input" type="radio" name="config_mode" value="file" {{if .Settings.FileMode}}checked{{end}}>
+            <span class="form-check-label">{{th "global.storage_file"}} <span class="badge bg-blue-lt ms-1">{{t "global.recommended"}}</span></span>
+          </label>
+          <label class="form-check">
+            <input class="form-check-input" type="radio" name="config_mode" value="memory" {{if not .Settings.FileMode}}checked{{end}}>
+            <span class="form-check-label">{{th "global.storage_memory"}}</span>
+          </label>
+        </div>
+        <div data-show-when="config_mode=file">
+          <div class="mb-3">
+            <label class="form-label" for="config_dir">{{t "global.config_dir"}}</label>
+            <input type="text" class="form-control" id="config_dir" name="config_dir" value="{{.Settings.ConfigDir}}" placeholder="/etc/caddy">
+            <small class="form-hint">{{th "global.config_dir_hint"}}</small>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="caddy_config_dir">{{t "global.caddy_config_dir"}}</label>
+            <input type="text" class="form-control" id="caddy_config_dir" name="caddy_config_dir" value="{{.Settings.CaddyConfigDir}}" placeholder="{{t "global.caddy_config_dir_placeholder"}}">
+            <small class="form-hint">{{th "global.caddy_config_dir_hint"}}</small>
+          </div>
+          <div class="mb-3">
+            <button type="button" class="btn" data-test-storage="#global-form" data-test-result="#storage-result"><i class="ti ti-plug-connected icon"></i><span class="ms-1">{{t "common.test"}}</span></button>
+            <small class="form-hint" id="storage-result">{{t "global.storage_test_hint"}}</small>
+          </div>
+        </div>
+        <small class="form-hint mb-3" data-show-when="config_mode=memory">{{t "global.storage_memory_back_hint"}}</small>
+        <div class="mb-0">
+          <label class="form-label" for="file_server_root">{{t "global.file_root"}}</label>
+          <input type="text" class="form-control font-monospace" id="file_server_root" name="file_server_root" value="{{.Settings.FileServerRoot}}" placeholder="/file_server" spellcheck="false">
+          <small class="form-hint">{{th "global.file_root_hint"}}</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 text-end">
+    <button type="submit" class="btn btn-primary"><i class="ti ti-device-floppy icon"></i><span class="ms-1">{{t "common.save_apply"}}</span></button>
+  </div>
+</div>
+</form>
+
+<div class="row row-cards mt-3">
+  <div class="col-12">
+    <div class="accordion accordion-inverted plugin-accordion">
+      <div class="accordion-item">
+        <h2 class="accordion-header">
+          <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#acc-files" aria-expanded="false" aria-controls="acc-files">
+            <span class="accordion-button-toggle"><i class="ti ti-chevron-down icon"></i></span>
+            <span class="d-flex align-items-center gap-2 w-100 me-3"><span class="plugin-icon"><i class="ti ti-file-text icon"></i></span><span class="plugin-name">{{t "global.files_title"}}</span>{{if .Files}}<span class="plugin-desc ms-auto d-none d-md-block">{{t "global.files_count" (len .Files) .Settings.ConfigDir}}</span>{{end}}</span>
+          </button>
+        </h2>
+        <div id="acc-files" class="accordion-collapse collapse">
+          {{if .Files}}
+          {{template "config-files" .Files}}
+          {{else}}
+          <div class="accordion-body text-secondary">{{t "global.files_memory"}}</div>
+          {{end}}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+{{end}}

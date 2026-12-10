@@ -24,10 +24,10 @@ func TestResetPassword(t *testing.T) {
 	}
 	sqlDB.Close()
 
-	if code := resetPassword([]string{"admin@example.com", "new-password"}); code != 0 {
+	if code := resetPassword([]string{"admin@example.com", "new-password-1"}); code != 0 {
 		t.Fatalf("exit code %d", code)
 	}
-	if code := resetPassword([]string{"nobody@example.com", "new-password"}); code != 1 {
+	if code := resetPassword([]string{"nobody@example.com", "new-password-1"}); code != 1 {
 		t.Fatalf("unknown user: exit code %d, want 1", code)
 	}
 	if code := resetPassword([]string{"admin@example.com", "short"}); code != 1 {
@@ -43,7 +43,7 @@ func TestResetPassword(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !auth.CheckPassword(u.PasswordHash, "new-password") {
+	if !auth.CheckPassword(u.PasswordHash, "new-password-1") {
 		t.Fatal("password was not reset")
 	}
 	if !u.IsAdmin {

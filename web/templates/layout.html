@@ -81,6 +81,7 @@
           </a>
           <div class="dropdown-menu dropdown-menu-end dropdown-menu-arrow">
             <span class="dropdown-header">{{.User.Email}}</span>
+            {{if .PasswordChange}}<a class="dropdown-item" href="/profile/password"><i class="ti ti-key icon"></i><span class="ms-2">{{t "nav.change_password"}}</span></a>{{end}}
             <form method="post" action="/logout">
               <input type="hidden" name="csrf_token" value="{{.CSRF}}">
               <button class="dropdown-item" type="submit"><i class="ti ti-logout icon"></i><span class="ms-2">{{t "nav.logout"}}</span></button>
@@ -468,12 +469,13 @@
 <div class="card">
   <div class="list-group list-group-flush list-group-transparent settings-nav">
     <a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-global"}}active{{end}}" href="/global"><i class="ti ti-world icon me-2"></i>{{t "nav.settings_global"}}</a>
-    <a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-certificates"}}active{{end}}" href="/global/certificates"><i class="ti ti-certificate icon me-2"></i>{{t "nav.settings_certificates"}}</a>
     <a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-interface"}}active{{end}}" href="/global/interface"><i class="ti ti-layout icon me-2"></i>{{t "nav.settings_interface"}}</a>
-    <a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-login"}}active{{end}}" href="/global/login"><i class="ti ti-lock icon me-2"></i>{{t "nav.settings_login"}}</a>
     <a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-storage"}}active{{end}}" href="/global/storage"><i class="ti ti-device-floppy icon me-2"></i>{{t "nav.settings_storage"}}</a>
-    {{if .User.IsAdmin}}<a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-backup"}}active{{end}}" href="/global/backup"><i class="ti ti-file-export icon me-2"></i>{{t "nav.settings_backup"}}</a>{{end}}
+    <a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-certificates"}}active{{end}}" href="/global/certificates"><i class="ti ti-certificate icon me-2"></i>{{t "nav.settings_certificates"}}</a>
+    <a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-login"}}active{{end}}" href="/global/login"><i class="ti ti-lock icon me-2"></i>{{t "nav.settings_login"}}</a>
+    {{if .User.IsAdmin}}<a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-mail"}}active{{end}}" href="/global/mail"><i class="ti ti-mail icon me-2"></i>{{t "nav.settings_mail"}}</a>{{end}}
     <a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-caddyfile"}}active{{end}}" href="/global/caddyfile"><i class="ti ti-code icon me-2"></i>{{t "nav.settings_caddyfile"}}</a>
+    {{if .User.IsAdmin}}<a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-backup"}}active{{end}}" href="/global/backup"><i class="ti ti-file-export icon me-2"></i>{{t "nav.settings_backup"}}</a>{{end}}
   </div>
 </div>
 {{end}}
@@ -498,6 +500,81 @@
 <div class="alert alert-danger" role="alert">
   <div class="d-flex"><div class="me-2"><i class="ti ti-alert-triangle icon"></i></div><div class="text-break" style="white-space: pre-wrap">{{.}}</div></div>
 </div>
+{{end}}{{end}}
+
+{{define "password-body"}}{{$csrf := .CSRF}}{{with .D}}
+<h2 class="h2 text-center mb-3">{{$.Title}}</h2>
+{{if eq .Mode "forgot"}}
+<p class="text-secondary text-center mb-4">{{t "password.forgot_intro"}}</p>
+{{template "form-error" .Error}}
+<form method="post" action="{{.Prefix}}/forgot" autocomplete="on">
+  <input type="hidden" name="csrf_token" value="{{$csrf}}">
+  <div class="mb-3">
+    <label class="form-label" for="email">{{t "users.email"}}</label>
+    <input type="email" class="form-control" id="email" name="email" value="{{.Email}}" required autofocus autocomplete="username">
+  </div>
+  {{if .TurnstileSiteKey}}
+  <div class="cf-turnstile mb-3" data-sitekey="{{.TurnstileSiteKey}}" data-language="{{lang}}" data-size="flexible"></div>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  {{end}}
+  <div class="form-footer">
+    <button type="submit" class="btn btn-primary w-100"><i class="ti ti-mail icon"></i><span class="ms-1">{{t "password.forgot_submit"}}</span></button>
+  </div>
+</form>
+{{else if eq .Mode "sent"}}
+<div class="alert alert-success" role="alert">{{t "password.forgot_sent" .Email}}</div>
+{{else if eq .Mode "reset"}}
+<p class="text-secondary text-center mb-4">{{if .Invite}}{{t "password.invite_intro" .Email}}{{else}}{{t "password.reset_intro" .Email}}{{end}}</p>
+{{template "form-error" .Error}}
+<form method="post" action="{{.Prefix}}/reset" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{$csrf}}">
+  <input type="hidden" name="token" value="{{.Token}}">
+  <input type="email" name="email" value="{{.Email}}" autocomplete="username" hidden readonly>
+  <div class="mb-3">
+    <label class="form-label" for="password">{{t "password.new"}}</label>
+    <input type="password" class="form-control" id="password" name="password" minlength="{{.Policy.MinLength}}" required autofocus autocomplete="new-password">
+    <small class="form-hint">{{if .Policy.Complex}}{{t "users.password_rules_complex" .Policy.MinLength}}{{else}}{{t "users.password_rules" .Policy.MinLength}}{{end}}</small>
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="password_confirm">{{t "users.password_confirm"}}</label>
+    <input type="password" class="form-control" id="password_confirm" name="password_confirm" minlength="{{.Policy.MinLength}}" required autocomplete="new-password">
+  </div>
+  <div class="form-footer">
+    <button type="submit" class="btn btn-primary w-100"><i class="ti ti-key icon"></i><span class="ms-1">{{t "password.save"}}</span></button>
+  </div>
+</form>
+{{else if eq .Mode "change"}}
+{{template "form-error" .Error}}
+<form method="post" action="{{.Prefix}}/password" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{$csrf}}">
+  <input type="email" name="email" value="{{.Email}}" autocomplete="username" hidden readonly>
+  <div class="mb-3">
+    <label class="form-label" for="current_password">{{t "profile.current_password"}}</label>
+    <input type="password" class="form-control" id="current_password" name="current_password" required autofocus autocomplete="current-password">
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="password">{{t "password.new"}}</label>
+    <input type="password" class="form-control" id="password" name="password" minlength="{{.Policy.MinLength}}" required autocomplete="new-password">
+    <small class="form-hint">{{if .Policy.Complex}}{{t "users.password_rules_complex" .Policy.MinLength}}{{else}}{{t "users.password_rules" .Policy.MinLength}}{{end}}</small>
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="password_confirm">{{t "users.password_confirm"}}</label>
+    <input type="password" class="form-control" id="password_confirm" name="password_confirm" minlength="{{.Policy.MinLength}}" required autocomplete="new-password">
+  </div>
+  <div class="form-footer">
+    <button type="submit" class="btn btn-primary w-100"><i class="ti ti-key icon"></i><span class="ms-1">{{t "password.save"}}</span></button>
+  </div>
+</form>
+{{else if eq .Mode "changed"}}
+<div class="alert alert-success" role="alert">{{t "flash.password_changed"}}</div>
+{{else if eq .Mode "done"}}
+<div class="alert alert-success" role="alert">{{t "password.done"}}</div>
+{{else}}
+<div class="alert alert-danger" role="alert">{{t "password.invalid"}}</div>
+{{end}}
+{{if .LoginURL}}
+<div class="text-center mt-3"><a href="{{.LoginURL}}">{{if eq .Mode "done"}}{{t "password.to_login"}}{{else if or (eq .Mode "change") (eq .Mode "changed")}}{{t "password.back_to_site"}}{{else}}{{t "password.back_to_login"}}{{end}}</a></div>
+{{end}}
 {{end}}{{end}}
 
 {{define "language-select"}}

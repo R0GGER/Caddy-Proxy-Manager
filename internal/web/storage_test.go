@@ -48,7 +48,7 @@ func TestStorageFileMode(t *testing.T) {
 		return http.ErrUseLastResponse
 	}}}
 	c.get("/setup", http.StatusOK)
-	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme123"}, "password_confirm": {"changeme123"}}, http.StatusSeeOther)
+	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme1234"}, "password_confirm": {"changeme1234"}}, http.StatusSeeOther)
 	c.get("/global/storage", http.StatusOK)
 	c.post("/global", url.Values{"section": {"general"}, "caddy_admin_url": {caddySrv.URL}}, http.StatusSeeOther)
 

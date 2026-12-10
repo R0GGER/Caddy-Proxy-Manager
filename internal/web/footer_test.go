@@ -52,12 +52,12 @@ func TestFooterCaddyVersion(t *testing.T) {
 
 	c := newClient()
 	c.get("/setup", http.StatusOK)
-	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme123"}, "password_confirm": {"changeme123"}}, http.StatusSeeOther)
+	c.post("/setup", url.Values{"name": {"Admin"}, "email": {"admin@example.com"}, "password": {"changeme1234"}, "password_confirm": {"changeme1234"}}, http.StatusSeeOther)
 	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, footer) {
 		t.Fatal("Caddy version missing in the footer for an admin")
 	}
 
-	c.post("/users/new", url.Values{"name": {"Bob"}, "email": {"bob@example.com"}, "password": {"bobpassword1"}, "password_confirm": {"bobpassword1"}, "can_login": {"on"}}, http.StatusNoContent)
+	c.post("/users/new", url.Values{"name": {"Bob"}, "email": {"bob@example.com"}, "password": {"bobpassword1"}, "password_confirm": {"bobpassword1"}, "can_login": {"on"}}, http.StatusOK)
 	bc := newClient()
 	if body := bc.get("/login", http.StatusOK); strings.Contains(body, footer) {
 		t.Fatal("Caddy version shown on the login page")
