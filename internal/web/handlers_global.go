@@ -297,6 +297,13 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if _, posted := r.PostForm["access_session_hours"]; posted && has("login") {
+		st.AccessSessionHours, _ = strconv.Atoi(r.PostFormValue("access_session_hours"))
+		st.AccessRemember = r.PostFormValue("access_remember") == "on"
+		if err == nil && !models.ValidSessionHours(st.AccessSessionHours) {
+			err = i18n.Errorf("global.err.access_session")
+		}
+	}
 	if _, posted := r.PostForm["turnstile_site_key"]; posted && has("login") {
 		st.TurnstileEnabled = r.PostFormValue("turnstile_enabled") == "on"
 		st.TurnstileSiteKey = strings.TrimSpace(r.PostFormValue("turnstile_site_key"))

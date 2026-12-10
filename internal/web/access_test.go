@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"cpm/internal/access"
 	"cpm/internal/auth"
@@ -97,6 +98,26 @@ func (c *accessClient) verify(rule int64, method string) *http.Response {
 	return resp
 }
 
+func TestParseLinksSession(t *testing.T) {
+	for _, c := range []struct {
+		hours, remember string
+		wantHours       int
+		wantRemember    string
+	}{
+		{"8", "on", 8, models.RememberOn},
+		{"24", "off", 24, models.RememberOff},
+		{"0", "", 0, ""},
+		{"5", "maybe", 0, ""},
+	} {
+		r := httptest.NewRequest("POST", "/", strings.NewReader(url.Values{"session_hours": {c.hours}, "session_remember": {c.remember}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.ParseForm()
+		if l := parseLinks(r); l.SessionHours != c.wantHours || l.SessionRemember != c.wantRemember {
+			t.Errorf("%s/%s: %d %q", c.hours, c.remember, l.SessionHours, l.SessionRemember)
+		}
+	}
+}
+
 func TestAccessRules(t *testing.T) {
 	loginFailDelay = 0
 	fc := &fakeCaddy{}
@@ -172,7 +193,7 @@ func TestAccessRules(t *testing.T) {
 	c.post("/access-rules/new", url.Values{"name": {"Empty"}, "auth_mode": {"none"}}, http.StatusUnprocessableEntity)
 	c.post("/access-rules/new", url.Values{"name": {"Bad"}, "auth_mode": {"none"}, "allow_ips": {"10.0.0.0/33"}}, http.StatusUnprocessableEntity)
 	c.post("/access-rules/new", url.Values{"name": {"Nobody"}, "auth_mode": {"user"}}, http.StatusUnprocessableEntity)
-	c.post("/access-rules/new", url.Values{"name": {"Team"}, "auth_mode": {"user"}, "groups": {gid}, "session_hours": {"8"}}, http.StatusNoContent)
+	c.post("/access-rules/new", url.Values{"name": {"Team"}, "auth_mode": {"user"}, "groups": {gid}}, http.StatusNoContent)
 	c.post("/access-rules/new", url.Values{"name": {"Shared"}, "auth_mode": {"password"}, "password": {"sharedpass1"}, "password_confirm": {"sharedpass1"}}, http.StatusNoContent)
 	c.post("/access-rules/new", url.Values{"name": {"Office"}, "auth_mode": {"none"}, "allow_ips": {"10.0.0.0/8, 192.168.1.1"}}, http.StatusNoContent)
 	c.post("/access-rules/new", url.Values{"name": {"team"}, "auth_mode": {"none"}, "deny_ips": {"10.0.0.1"}}, http.StatusUnprocessableEntity)
@@ -364,6 +385,78 @@ func TestAccessRules(t *testing.T) {
 	if resp := (&accessClient{t: t, base: srv.URL, cookies: map[string]string{}}).loginFrom("198.51.100.7", ids["Shared"], "", "newshared1", "/"); resp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("exempt address: %d", resp.StatusCode)
 	}
+
+	// The session length and "remember me" are set on Settings > Login
+	// protection, and each host can deviate from them.
+	login(url.Values{"access_session_hours": {"5"}}, http.StatusUnprocessableEntity)
+	login(url.Values{"access_session_hours": {"8"}}, http.StatusSeeOther)
+	if st, _ := store.GetSettings(); st.AccessSessionHours != 8 || st.AccessRemember {
+		t.Fatalf("session settings: %+v", st)
+	}
+	if body := c.get("/global/login", http.StatusOK); !strings.Contains(body, `<option value="8" selected>8 hours</option>`) {
+		t.Fatal("session length missing on the login protection page")
+	}
+	ph, _ := store.GetProxyHost(host.ID)
+	ph.AccessRuleIDs = []int64{ids["Shared"]}
+	ph.SessionHours, ph.SessionRemember = 3, models.RememberOn
+	if err := store.SaveProxyHost(&ph); err != nil {
+		t.Fatal(err)
+	}
+	if body := c.get("/hosts/proxy/"+hid+"/form", http.StatusOK); !strings.Contains(body, `<option value="3" selected>3 hours</option>`) ||
+		!strings.Contains(body, `<option value="0">Default (8 hours)</option>`) || !strings.Contains(body, `<option value="on" selected>On</option>`) {
+		t.Fatal("session override missing on the access tab")
+	}
+	hostHeader := func() http.Header {
+		h := ruleHeader(ids["Shared"])
+		h.Set(access.HostHeader, access.HostRef(models.HostProxy, host.ID))
+		return h
+	}
+	sc := &accessClient{t: t, base: srv.URL, cookies: map[string]string{}}
+	if _, body := sc.do("GET", access.Prefix+"/login", ruleHeader(ids["Shared"]), nil); strings.Contains(body, `name="remember"`) {
+		t.Fatal("remember me offered while switched off")
+	}
+	_, body = sc.do("GET", access.Prefix+"/login", hostHeader(), nil)
+	m := accessCSRFRe.FindStringSubmatch(body)
+	if m == nil || !strings.Contains(body, `name="remember"`) {
+		t.Fatalf("remember me missing on the login page of the host:\n%s", body)
+	}
+	resp, _ = sc.do("POST", access.Prefix+"/login", hostHeader(), url.Values{"csrf_token": {m[1]}, "password": {"newshared1"}, "rd": {"/"}, "remember": {"on"}})
+	var expires time.Time
+	for _, ck := range resp.Cookies() {
+		if ck.Name == access.CookieName {
+			expires = ck.Expires
+		}
+	}
+	if left := time.Until(expires); left < 29*24*time.Hour || left > 31*24*time.Hour {
+		t.Fatalf("remembered session expires in %v", left)
+	}
+	verifyHost := func(ref string) int {
+		resp, _ := sc.do("GET", access.Prefix+"/verify?rule="+strconv.FormatInt(ids["Shared"], 10)+"&host="+ref, nil, nil)
+		return resp.StatusCode
+	}
+	if got := verifyHost(access.HostRef(models.HostProxy, host.ID)); got != http.StatusOK {
+		t.Fatalf("remembered session on its host: %d", got)
+	}
+	ph.SessionRemember = models.RememberOff
+	if err := store.SaveProxyHost(&ph); err != nil {
+		t.Fatal(err)
+	}
+	if got := verifyHost(access.HostRef(models.HostProxy, host.ID)); got != http.StatusOK {
+		t.Fatalf("fresh session within 3 hours: %d", got)
+	}
+
+	// The CPM login page follows the same settings.
+	anonJar, _ := cookiejar.New(nil)
+	anon := &client{t: t, base: srv.URL, http: &http.Client{Jar: anonJar, CheckRedirect: noFollow}}
+	if strings.Contains(anon.get("/login", http.StatusOK), `name="remember"`) {
+		t.Fatal("remember me offered on the CPM login page while switched off")
+	}
+	login(url.Values{"access_session_hours": {"8"}, "access_remember": {"on"}}, http.StatusSeeOther)
+	if !strings.Contains(anon.get("/login", http.StatusOK), `name="remember"`) {
+		t.Fatal("remember me missing on the CPM login page")
+	}
+	anon.post("/login", url.Values{"email": {"admin@example.com"}, "password": {"changeme123"}, "remember": {"on"}}, http.StatusSeeOther)
+	anon.get("/global/login", http.StatusOK)
 
 	// The access pages bring their own assets and never touch the CPM session.
 	if resp, _ := ac.do("GET", access.Prefix+"/static/app.css", nil, nil); resp.StatusCode != http.StatusOK {

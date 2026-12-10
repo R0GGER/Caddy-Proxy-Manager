@@ -71,6 +71,8 @@ var SettingKeys = []string{
 	models.KeyTurnstileEnabled,
 	models.KeyTurnstileSiteKey,
 	models.KeyTurnstileSecretKey,
+	models.KeyAccessSession,
+	models.KeyAccessRemember,
 }
 
 func settingKey(k string) bool { return slices.Contains(SettingKeys, k) }
@@ -134,7 +136,6 @@ type AccessRule struct {
 	Satisfy      string   `json:"satisfy"`
 	AllowIPs     string   `json:"allow_ips,omitempty"`
 	DenyIPs      string   `json:"deny_ips,omitempty"`
-	SessionHours int      `json:"session_hours,omitempty"`
 	ApplyAll     bool     `json:"apply_all,omitempty"`
 	Users        []string `json:"users,omitempty"`
 	Groups       []string `json:"groups,omitempty"`
@@ -152,6 +153,8 @@ type Links struct {
 	Certificate         string   `json:"certificate,omitempty"`
 	AccessRules         []string `json:"access_rules,omitempty"`
 	ExcludedAccessRules []string `json:"excluded_access_rules,omitempty"`
+	SessionHours        int      `json:"session_hours,omitempty"`
+	SessionRemember     string   `json:"session_remember,omitempty"`
 }
 
 type ProxyHost struct {

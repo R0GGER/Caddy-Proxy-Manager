@@ -4,7 +4,6 @@ import (
 	"net"
 	"slices"
 	"strings"
-	"time"
 )
 
 // Auth modes of an access rule.
@@ -26,13 +25,6 @@ const (
 // PrivateRanges is the Caddy shortcut for all private IPv4 and IPv6 ranges.
 const PrivateRanges = "private_ranges"
 
-// Bounds and default of AccessRule.SessionHours.
-const (
-	SessionHoursMin     = 1
-	SessionHoursMax     = 8760
-	SessionHoursDefault = 24
-)
-
 // AccessRule limits who can open the hosts that use it: by client IP, by a
 // login with a CPM user or by a shared password.
 type AccessRule struct {
@@ -46,7 +38,6 @@ type AccessRule struct {
 	// AllowIPs and DenyIPs hold IP addresses and CIDR ranges, one per line.
 	AllowIPs     string
 	DenyIPs      string
-	SessionHours int
 	ApplyAll     bool
 	CreatedAt    int64
 	UpdatedAt    int64
@@ -72,15 +63,6 @@ func (r AccessRule) DenyList() []string  { return splitNames(r.DenyIPs) }
 // LoginSkippable reports whether an allowed IP opens the host without login.
 func (r AccessRule) LoginSkippable() bool {
 	return r.HasLogin() && r.Satisfy == SatisfyAny && len(r.AllowList()) > 0
-}
-
-// SessionTTL is how long a login stays valid.
-func (r AccessRule) SessionTTL() time.Duration {
-	h := r.SessionHours
-	if h < SessionHoursMin || h > SessionHoursMax {
-		h = SessionHoursDefault
-	}
-	return time.Duration(h) * time.Hour
 }
 
 // AllowsUser reports whether the user, a member of groupIDs, may log in.
@@ -129,12 +111,12 @@ func NormalizeIPList(raw string) (list string, bad string) {
 	return strings.Join(out, "\n"), ""
 }
 
-const accessRuleCols = `id, name, description, auth_mode, password_hash, satisfy, allow_ips, deny_ips, session_hours, apply_all, created_at, updated_at`
+const accessRuleCols = `id, name, description, auth_mode, password_hash, satisfy, allow_ips, deny_ips, apply_all, created_at, updated_at`
 
 func scanAccessRule(row interface{ Scan(...any) error }) (AccessRule, error) {
 	var r AccessRule
 	err := row.Scan(&r.ID, &r.Name, &r.Description, &r.AuthMode, &r.PasswordHash, &r.Satisfy, &r.AllowIPs, &r.DenyIPs,
-		&r.SessionHours, &r.ApplyAll, &r.CreatedAt, &r.UpdatedAt)
+		&r.ApplyAll, &r.CreatedAt, &r.UpdatedAt)
 	return r, err
 }
 
@@ -149,7 +131,7 @@ func (s *Store) ListAccessRules() ([]AccessRule, error) {
 		var r AccessRule
 		var n int
 		err := rows.Scan(&r.ID, &r.Name, &r.Description, &r.AuthMode, &r.PasswordHash, &r.Satisfy, &r.AllowIPs, &r.DenyIPs,
-			&r.SessionHours, &r.ApplyAll, &r.CreatedAt, &r.UpdatedAt, &n)
+			&r.ApplyAll, &r.CreatedAt, &r.UpdatedAt, &n)
 		if err != nil {
 			rows.Close()
 			return nil, err
@@ -199,9 +181,9 @@ func (s *Store) SaveAccessRule(r *AccessRule) error {
 	if r.ID == 0 {
 		r.CreatedAt = r.UpdatedAt
 		res, err := s.q.Exec(`INSERT INTO access_rules (name, description, auth_mode, password_hash, satisfy, allow_ips, deny_ips,
-			session_hours, apply_all, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			apply_all, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			r.Name, r.Description, r.AuthMode, r.PasswordHash, r.Satisfy, r.AllowIPs, r.DenyIPs,
-			r.SessionHours, boolInt(r.ApplyAll), r.CreatedAt, r.UpdatedAt)
+			boolInt(r.ApplyAll), r.CreatedAt, r.UpdatedAt)
 		if err != nil {
 			return err
 		}
@@ -209,9 +191,9 @@ func (s *Store) SaveAccessRule(r *AccessRule) error {
 			return err
 		}
 	} else if _, err := s.q.Exec(`UPDATE access_rules SET name = ?, description = ?, auth_mode = ?, password_hash = ?, satisfy = ?,
-		allow_ips = ?, deny_ips = ?, session_hours = ?, apply_all = ?, updated_at = ? WHERE id = ?`,
+		allow_ips = ?, deny_ips = ?, apply_all = ?, updated_at = ? WHERE id = ?`,
 		r.Name, r.Description, r.AuthMode, r.PasswordHash, r.Satisfy, r.AllowIPs, r.DenyIPs,
-		r.SessionHours, boolInt(r.ApplyAll), r.UpdatedAt, r.ID); err != nil {
+		boolInt(r.ApplyAll), r.UpdatedAt, r.ID); err != nil {
 		return err
 	}
 	for _, table := range []string{"access_rule_users", "access_rule_groups"} {

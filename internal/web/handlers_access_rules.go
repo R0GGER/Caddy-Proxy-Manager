@@ -99,7 +99,7 @@ func (s *Server) accessRuleForm(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	rule := models.AccessRule{AuthMode: models.AuthUser, Satisfy: models.SatisfyAll, SessionHours: models.SessionHoursDefault}
+	rule := models.AccessRule{AuthMode: models.AuthUser, Satisfy: models.SatisfyAll}
 	if id > 0 {
 		var err error
 		if rule, err = s.store.GetAccessRule(id); err != nil {
@@ -149,15 +149,6 @@ func parseAccessRule(r *http.Request, cur models.AccessRule) (models.AccessRule,
 		rule.DenyIPs = r.PostFormValue("deny_ips")
 		return rule, i18n.Errorf("access.err.ip", strconv.Quote(bad))
 	}
-	rule.SessionHours = models.SessionHoursDefault
-	if raw := strings.TrimSpace(r.PostFormValue("session_hours")); raw != "" {
-		n, err := strconv.Atoi(raw)
-		if err != nil || n < models.SessionHoursMin || n > models.SessionHoursMax {
-			return rule, i18n.Errorf("access.err.session", models.SessionHoursMin, models.SessionHoursMax)
-		}
-		rule.SessionHours = n
-	}
-
 	switch {
 	case rule.Name == "" || utf8.RuneCountInString(rule.Name) > maxRuleName || strings.ContainsAny(rule.Name, "\r\n"):
 		return rule, i18n.Errorf("access.err.name", maxRuleName)

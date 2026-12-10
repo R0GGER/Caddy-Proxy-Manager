@@ -46,7 +46,7 @@ func seed(t *testing.T, s *models.Store) {
 	must(t, s.SaveUser(&bob))
 	team := models.Group{Name: "Team", MemberIDs: []int64{bob.ID}}
 	must(t, s.SaveGroup(&team))
-	rule := models.AccessRule{Name: "Office", AuthMode: models.AuthUser, Satisfy: models.SatisfyAll, SessionHours: 12, GroupIDs: []int64{team.ID}}
+	rule := models.AccessRule{Name: "Office", AuthMode: models.AuthUser, Satisfy: models.SatisfyAll, GroupIDs: []int64{team.ID}}
 	must(t, s.SaveAccessRule(&rule))
 	cert := models.Certificate{Name: "Wild", CertPEM: "cert", KeyPEM: "key", Domains: "*.example.com"}
 	must(t, s.SaveCertificate(&cert))
@@ -60,6 +60,7 @@ func seed(t *testing.T, s *models.Store) {
 		HostLinks: models.HostLinks{
 			HeaderSetIDs: []int64{headers[0].ID}, Plugins: []string{pluginKey}, CertificateID: cert.ID,
 			AccessRuleIDs: []int64{rule.ID}, ExcludedSnippetIDs: []int64{snippet.ID},
+			SessionHours: 8, SessionRemember: models.RememberOff,
 		},
 	}))
 	must(t, s.SaveRedirectHost(&models.RedirectHost{Domains: "old.example.com", Scheme: "auto", ForwardScheme: "auto", Target: "app.example.com", StatusCode: 301, Enabled: true}))
@@ -132,7 +133,7 @@ func TestReplaceIntoOtherInstallation(t *testing.T) {
 		t.Errorf("groups: %+v", groups)
 	}
 	rules, _ := dst.ListAccessRules()
-	if len(rules) != 1 || !slices.Equal(rules[0].GroupIDs, []int64{groups[0].ID}) || rules[0].SessionHours != 12 {
+	if len(rules) != 1 || !slices.Equal(rules[0].GroupIDs, []int64{groups[0].ID}) {
 		t.Errorf("rules: %+v", rules)
 	}
 	certs, _ := dst.ListCertificates()
@@ -157,7 +158,7 @@ func TestReplaceIntoOtherInstallation(t *testing.T) {
 	headers, _ := dst.ListSets(models.KindHeaderSets)
 	if p.CertificateID != certs[0].ID || !slices.Equal(p.AccessRuleIDs, []int64{rules[0].ID}) ||
 		!slices.Equal(p.HeaderSetIDs, []int64{headers[0].ID}) || !slices.Equal(p.ExcludedSnippetIDs, []int64{extra.ID}) ||
-		!slices.Equal(p.Plugins, []string{pluginKey}) {
+		!slices.Equal(p.Plugins, []string{pluginKey}) || p.SessionHours != 8 || p.SessionRemember != models.RememberOff {
 		t.Errorf("links: %+v", p.HostLinks)
 	}
 	files, _ := dst.ListFileHosts()

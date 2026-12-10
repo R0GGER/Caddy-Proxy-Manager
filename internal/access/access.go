@@ -26,18 +26,44 @@ const (
 	CookieName = "cpm_access"
 	// RuleHeader carries the id of the access rule from Caddy to CPM.
 	RuleHeader = "X-CPM-Rule"
+	// HostHeader carries the protected host (see HostRef) from Caddy to CPM.
+	HostHeader = "X-CPM-Host"
 )
+
+// HostRef names a host in the requests from Caddy, e.g. "proxy:12".
+func HostRef(kind string, id int64) string {
+	return kind + ":" + strconv.FormatInt(id, 10)
+}
+
+// ParseHostRef splits a HostRef into its kind and id.
+func ParseHostRef(ref string) (kind string, id int64, ok bool) {
+	kind, raw, found := strings.Cut(ref, ":")
+	id, err := strconv.ParseInt(raw, 10, 64)
+	return kind, id, found && err == nil && id > 0 && kind != ""
+}
 
 // Headers Caddy copies from a successful check to the upstream request.
 var Headers = []string{"X-CPM-User", "X-CPM-Email", "X-CPM-Groups"}
 
 // Session is the content of the access cookie. Fingerprint changes with the
-// password and auth mode, so changing either ends existing sessions.
+// password and auth mode, so changing either ends existing sessions. The
+// session length is not stored: Check applies the current settings of the
+// host to Issued.
 type Session struct {
 	RuleID      int64
 	UserID      int64
-	Expires     int64
+	Issued      int64
+	Remember    bool
 	Fingerprint string
+}
+
+// Lifetime is how long s lasts on a host with session length dur, where
+// allowRemember tells whether the host offers "remember me".
+func (s Session) Lifetime(dur time.Duration, allowRemember bool) time.Duration {
+	if s.Remember && allowRemember {
+		return models.RememberDuration
+	}
+	return dur
 }
 
 // Fingerprint derives a short value from the auth mode and password hash.
@@ -167,12 +193,16 @@ func AccountKey(email string) string {
 }
 
 func (m *Manager) Encode(s Session) string {
-	payload := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%d|%d|%d|%s", s.RuleID, s.UserID, s.Expires, s.Fingerprint)))
+	remember := 0
+	if s.Remember {
+		remember = 1
+	}
+	payload := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%d|%d|%d|%d|%s", s.RuleID, s.UserID, s.Issued, remember, s.Fingerprint)))
 	return payload + "." + m.sign(payload)
 }
 
-// Decode returns the session of a cookie value with a valid signature that
-// has not expired.
+// Decode returns the session of a cookie value with a valid signature. It
+// does not check the session length; see Check.
 func (m *Manager) Decode(v string) (Session, bool) {
 	payload, sig, ok := strings.Cut(v, ".")
 	if !ok || !hmac.Equal([]byte(sig), []byte(m.sign(payload))) {
@@ -183,29 +213,36 @@ func (m *Manager) Decode(v string) (Session, bool) {
 		return Session{}, false
 	}
 	parts := strings.Split(string(raw), "|")
-	if len(parts) != 4 {
+	if len(parts) != 5 {
 		return Session{}, false
 	}
 	var s Session
 	var e1, e2, e3 error
 	s.RuleID, e1 = strconv.ParseInt(parts[0], 10, 64)
 	s.UserID, e2 = strconv.ParseInt(parts[1], 10, 64)
-	s.Expires, e3 = strconv.ParseInt(parts[2], 10, 64)
-	s.Fingerprint = parts[3]
-	if e1 != nil || e2 != nil || e3 != nil || m.now().Unix() > s.Expires {
+	s.Issued, e3 = strconv.ParseInt(parts[2], 10, 64)
+	s.Remember = parts[3] == "1"
+	s.Fingerprint = parts[4]
+	if e1 != nil || e2 != nil || e3 != nil {
 		return Session{}, false
 	}
 	return s, true
 }
 
 // NewSession starts a session for the rule, with userID 0 for a shared password.
-func (m *Manager) NewSession(rule models.AccessRule, userID int64, passwordHash string) Session {
+func (m *Manager) NewSession(rule models.AccessRule, userID int64, passwordHash string, remember bool) Session {
 	return Session{
 		RuleID:      rule.ID,
 		UserID:      userID,
-		Expires:     m.now().Add(rule.SessionTTL()).Unix(),
+		Issued:      m.now().Unix(),
+		Remember:    remember,
 		Fingerprint: Fingerprint(rule.AuthMode, passwordHash),
 	}
+}
+
+// Expires returns when s ends on a host with session length dur.
+func (s Session) Expires(dur time.Duration, allowRemember bool) time.Time {
+	return time.Unix(s.Issued, 0).Add(s.Lifetime(dur, allowRemember))
 }
 
 // Identity is who passed the check; empty for a shared password.
@@ -214,15 +251,17 @@ type Identity struct {
 	Groups []string
 }
 
-// Check verifies the session of the request against the current rule. The
-// user must still exist, have the same password and be allowed by the rule.
-func (m *Manager) Check(r *http.Request, store *models.Store, rule models.AccessRule) (Identity, bool) {
+// Check verifies the session of the request against the current rule and the
+// session length dur of the host; allowRemember tells whether the host offers
+// "remember me". The user must still exist, have the same password and be
+// allowed by the rule.
+func (m *Manager) Check(r *http.Request, store *models.Store, rule models.AccessRule, dur time.Duration, allowRemember bool) (Identity, bool) {
 	c, err := r.Cookie(CookieName)
 	if err != nil {
 		return Identity{}, false
 	}
 	s, ok := m.Decode(c.Value)
-	if !ok || s.RuleID != rule.ID {
+	if !ok || s.RuleID != rule.ID || !m.now().Before(s.Expires(dur, allowRemember)) {
 		return Identity{}, false
 	}
 	switch rule.AuthMode {

@@ -38,6 +38,25 @@
       <small class="form-hint">{{th "global.login_exempt_hint"}}</small>
     </div>
   </div>
+  <div class="card-body border-top">
+    <h4 class="mb-1"><i class="ti ti-clock icon"></i><span class="ms-2">{{t "global.access_session_title"}}</span></h4>
+    <p class="text-secondary mb-3">{{t "global.access_session_intro"}}</p>
+    <div class="mb-3">
+      <label class="form-label" for="access_session_hours">{{t "global.access_session"}}</label>
+      {{$cur := .Settings.SessionHours}}
+      <select class="form-select" id="access_session_hours" name="access_session_hours">
+        {{range sessionChoices}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{sessionLabel .}}</option>{{end}}
+      </select>
+      <small class="form-hint">{{t "global.access_session_hint"}}</small>
+    </div>
+    <div class="mb-0">
+      <label class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" name="access_remember" {{if .Settings.AccessRemember}}checked{{end}}>
+        <span class="form-check-label">{{t "global.access_remember"}}</span>
+      </label>
+      <small class="form-hint">{{t "global.access_remember_hint"}}</small>
+    </div>
+  </div>
   <div class="card-body border-top" data-turnstile-test>
     <h4 class="mb-1"><i class="ti ti-shield-check icon"></i><span class="ms-2">{{t "global.turnstile"}}</span></h4>
     <p class="text-secondary mb-3">{{th "global.turnstile_intro"}}</p>

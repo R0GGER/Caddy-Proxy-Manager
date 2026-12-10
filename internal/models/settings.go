@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -47,7 +48,22 @@ const (
 	KeyTurnstileEnabled   = "turnstile_enabled"
 	KeyTurnstileSiteKey   = "turnstile_site_key"
 	KeyTurnstileSecretKey = "turnstile_secret_key"
+	KeyAccessSession      = "access_session_hours"
+	KeyAccessRemember     = "access_remember"
 )
+
+// SessionChoices are the session lengths in hours a protected host can have.
+var SessionChoices = []int{1, 3, 8, 24}
+
+const (
+	// SessionHoursDefault is the session length of protected hosts when none is set.
+	SessionHoursDefault = 1
+	// RememberDuration is the session length after ticking "remember me".
+	RememberDuration = 30 * 24 * time.Hour
+)
+
+// ValidSessionHours reports whether h is one of SessionChoices.
+func ValidSessionHours(h int) bool { return slices.Contains(SessionChoices, h) }
 
 // Bounds and defaults of the login protection: failed logins per address,
 // per account and the window in minutes they are counted in.
@@ -164,6 +180,25 @@ type Settings struct {
 	TurnstileEnabled   bool
 	TurnstileSiteKey   string
 	TurnstileSecretKey string
+	// AccessSessionHours is the session length of protected hosts, one of
+	// SessionChoices; 0 means the default.
+	AccessSessionHours int
+	// AccessRemember offers "remember me" on the login pages of protected hosts.
+	AccessRemember bool
+}
+
+// AccessSession returns the default session length of protected hosts and
+// whether their login pages offer "remember me".
+func (s Settings) AccessSession() (time.Duration, bool) {
+	return time.Duration(s.SessionHours()) * time.Hour, s.AccessRemember
+}
+
+// SessionHours returns AccessSessionHours, or the default when unset.
+func (s Settings) SessionHours() int {
+	if !ValidSessionHours(s.AccessSessionHours) {
+		return SessionHoursDefault
+	}
+	return s.AccessSessionHours
 }
 
 func (s Settings) FileMode() bool { return s.ConfigMode == ConfigModeFile }
@@ -271,6 +306,7 @@ func (s *Store) GetSettings() (Settings, error) {
 	loginMaxClient, _ := strconv.Atoi(kv[KeyLoginMaxClient])
 	loginMaxAccount, _ := strconv.Atoi(kv[KeyLoginMaxAccount])
 	loginWindow, _ := strconv.Atoi(kv[KeyLoginWindow])
+	accessSession, _ := strconv.Atoi(kv[KeyAccessSession])
 	return Settings{
 		CaddyAdminURL:      kv[KeyCaddyAdminURL],
 		AdminListen:        kv[KeyAdminListen],
@@ -312,6 +348,8 @@ func (s *Store) GetSettings() (Settings, error) {
 		TurnstileEnabled:   kv[KeyTurnstileEnabled] == "1",
 		TurnstileSiteKey:   kv[KeyTurnstileSiteKey],
 		TurnstileSecretKey: kv[KeyTurnstileSecretKey],
+		AccessSessionHours: accessSession,
+		AccessRemember:     kv[KeyAccessRemember] != "0",
 	}, nil
 }
 
@@ -351,6 +389,10 @@ func (s *Store) SaveGlobalSettings(st Settings) error {
 	if st.TurnstileEnabled {
 		turnstile = "1"
 	}
+	remember := "0"
+	if st.AccessRemember {
+		remember = "1"
+	}
 	optional := func(n int) string {
 		if n > 0 {
 			return strconv.Itoa(n)
@@ -365,6 +407,8 @@ func (s *Store) SaveGlobalSettings(st Settings) error {
 		KeyTurnstileEnabled:   turnstile,
 		KeyTurnstileSiteKey:   st.TurnstileSiteKey,
 		KeyTurnstileSecretKey: st.TurnstileSecretKey,
+		KeyAccessSession:      optional(st.AccessSessionHours),
+		KeyAccessRemember:     remember,
 		KeyFaviconsDisabled:   noFavicons,
 		KeyHelpDisabled:       noHelp,
 		KeyHealthDisabled:     noHealth,

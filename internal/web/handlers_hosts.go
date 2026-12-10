@@ -377,6 +377,10 @@ func parseLinks(r *http.Request) models.HostLinks {
 	if id, err := strconv.ParseInt(r.PostFormValue("certificate_id"), 10, 64); err == nil && id > 0 {
 		l.CertificateID = id
 	}
+	if h, _ := strconv.Atoi(r.PostFormValue("session_hours")); models.ValidSessionHours(h) {
+		l.SessionHours = h
+	}
+	l.SessionRemember = oneOf(r.PostFormValue("session_remember"), "", models.RememberOn, models.RememberOff)
 	return l
 }
 

@@ -99,7 +99,7 @@ func Build(s *models.Store, caddyfile string) (Bundle, error) {
 		ruleNames[r.ID] = r.Name
 		b.AccessRules = append(b.AccessRules, AccessRule{
 			Name: r.Name, Description: r.Description, AuthMode: r.AuthMode, PasswordHash: r.PasswordHash,
-			Satisfy: r.Satisfy, AllowIPs: r.AllowIPs, DenyIPs: r.DenyIPs, SessionHours: r.SessionHours,
+			Satisfy: r.Satisfy, AllowIPs: r.AllowIPs, DenyIPs: r.DenyIPs,
 			ApplyAll: r.ApplyAll, Users: names(r.UserIDs, emails), Groups: names(r.GroupIDs, groupNames),
 		})
 	}
@@ -115,6 +115,8 @@ func Build(s *models.Store, caddyfile string) (Bundle, error) {
 			Certificate:         certNames[l.CertificateID],
 			AccessRules:         names(l.AccessRuleIDs, ruleNames),
 			ExcludedAccessRules: names(l.ExcludedAccessRuleIDs, ruleNames),
+			SessionHours:        l.SessionHours,
+			SessionRemember:     l.SessionRemember,
 		}
 	}
 

@@ -3,6 +3,7 @@ package models_test
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"cpm/internal/models"
 )
@@ -46,8 +47,39 @@ func TestAccessRuleLogic(t *testing.T) {
 	if (models.AccessRule{AuthMode: models.AuthNone, Satisfy: models.SatisfyAny, AllowIPs: "10.0.0.1"}).LoginSkippable() {
 		t.Error("rule without login has nothing to skip")
 	}
-	if got := (models.AccessRule{SessionHours: 0}).SessionTTL().Hours(); got != models.SessionHoursDefault {
-		t.Errorf("default TTL = %v", got)
+}
+
+func TestHostAccessSession(t *testing.T) {
+	st := models.Settings{AccessRemember: true}
+	if dur, remember := (models.HostLinks{}).AccessSession(st); dur != time.Hour || !remember {
+		t.Errorf("defaults: %v %v", dur, remember)
+	}
+	st = models.Settings{AccessSessionHours: 8}
+	if dur, remember := (models.HostLinks{}).AccessSession(st); dur != 8*time.Hour || remember {
+		t.Errorf("global: %v %v", dur, remember)
+	}
+	if dur, remember := (models.HostLinks{SessionHours: 24, SessionRemember: models.RememberOn}).AccessSession(st); dur != 24*time.Hour || !remember {
+		t.Errorf("host override: %v %v", dur, remember)
+	}
+	if dur, _ := (models.HostLinks{SessionHours: 5}).AccessSession(st); dur != 8*time.Hour {
+		t.Errorf("invalid host hours: %v", dur)
+	}
+
+	s := newStore(t)
+	h := models.ProxyHost{Domains: "app.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "10.0.0.1:80", Enabled: true}
+	h.SessionHours, h.SessionRemember = 3, models.RememberOff
+	if err := s.SaveProxyHost(&h); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetProxyHost(h.ID)
+	if err != nil || got.SessionHours != 3 || got.SessionRemember != models.RememberOff {
+		t.Fatalf("host: %+v %v", got.HostLinks, err)
+	}
+	if dur, remember, err := s.HostAccessSession(models.HostProxy, h.ID); err != nil || dur != 3*time.Hour || remember {
+		t.Errorf("stored: %v %v %v", dur, remember, err)
+	}
+	if dur, remember, err := s.HostAccessSession(models.HostProxy, 999); err != nil || dur != time.Hour || !remember {
+		t.Errorf("unknown host: %v %v %v", dur, remember, err)
 	}
 }
 
@@ -84,7 +116,7 @@ func TestAccessRulesStore(t *testing.T) {
 		t.Fatalf("group ids = %v", ids)
 	}
 
-	r := models.AccessRule{Name: "Team", AuthMode: models.AuthUser, Satisfy: models.SatisfyAll, SessionHours: 12,
+	r := models.AccessRule{Name: "Team", AuthMode: models.AuthUser, Satisfy: models.SatisfyAll,
 		UserIDs: []int64{u.ID, 999}, GroupIDs: []int64{g.ID}}
 	if err := s.SaveAccessRule(&r); err != nil {
 		t.Fatal(err)
@@ -93,7 +125,7 @@ func TestAccessRulesStore(t *testing.T) {
 		t.Error("names are case-insensitive")
 	}
 	got, err := s.GetAccessRule(r.ID)
-	if err != nil || !slices.Equal(got.UserIDs, []int64{u.ID}) || !slices.Equal(got.GroupIDs, []int64{g.ID}) || got.SessionHours != 12 {
+	if err != nil || !slices.Equal(got.UserIDs, []int64{u.ID}) || !slices.Equal(got.GroupIDs, []int64{g.ID}) {
 		t.Fatalf("rule: %+v %v", got, err)
 	}
 

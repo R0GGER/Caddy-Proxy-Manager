@@ -107,6 +107,8 @@ func langFuncs(lang string, assetVersion string) template.FuncMap {
 		"faviconSrc":    faviconSrc,
 		"primaryColors": func() []string { return models.PrimaryColors },
 		"logoColors":    func() []string { return models.LogoColors },
+		"sessionChoices": func() []int { return models.SessionChoices },
+		"sessionLabel":   func(h int) string { return i18n.T(lang, "session.hours_"+strconv.Itoa(h)) },
 		"jsMessages": func() map[string]string {
 			return i18n.Messages(lang, "js.")
 		},

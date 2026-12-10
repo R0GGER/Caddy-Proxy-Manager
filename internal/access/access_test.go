@@ -18,12 +18,12 @@ func testManager(now *time.Time) *Manager {
 func TestSessionRoundTrip(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	m := testManager(&now)
-	rule := models.AccessRule{ID: 3, AuthMode: models.AuthPassword, SessionHours: 2}
-	s := m.NewSession(rule, 0, "hash")
+	rule := models.AccessRule{ID: 3, AuthMode: models.AuthPassword}
+	s := m.NewSession(rule, 0, "hash", true)
 	v := m.Encode(s)
 
 	got, ok := m.Decode(v)
-	if !ok || got != s || got.Expires != now.Add(2*time.Hour).Unix() {
+	if !ok || got != s || got.Issued != now.Unix() || !got.Remember {
 		t.Fatalf("decode: %+v %v", got, ok)
 	}
 	payload, _, _ := strings.Cut(v, ".")
@@ -33,9 +33,40 @@ func TestSessionRoundTrip(t *testing.T) {
 	if _, ok := m.Decode(payload); ok {
 		t.Error("unsigned value accepted")
 	}
-	now = now.Add(2*time.Hour + time.Second)
-	if _, ok := m.Decode(v); ok {
-		t.Error("expired session accepted")
+	if got := s.Expires(2*time.Hour, true); !got.Equal(now.Add(models.RememberDuration)) {
+		t.Errorf("remembered expiry: %v", got)
+	}
+	if got := s.Expires(2*time.Hour, false); !got.Equal(now.Add(2 * time.Hour)) {
+		t.Errorf("expiry without remember: %v", got)
+	}
+}
+
+func TestCheckSessionLength(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	m := testManager(&now)
+	rule := models.AccessRule{ID: 1, AuthMode: models.AuthPassword, PasswordHash: "h"}
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Header.Set("Cookie", CookieName+"="+m.Encode(m.NewSession(rule, 0, "h", false)))
+	remembered := httptest.NewRequest("GET", "/", nil)
+	remembered.Header.Set("Cookie", CookieName+"="+m.Encode(m.NewSession(rule, 0, "h", true)))
+
+	now = now.Add(2 * time.Hour)
+	if _, ok := m.Check(r, nil, rule, 3*time.Hour, true); !ok {
+		t.Error("session rejected within its length")
+	}
+	if _, ok := m.Check(r, nil, rule, time.Hour, true); ok {
+		t.Error("shortened session length not applied")
+	}
+	now = now.Add(10 * 24 * time.Hour)
+	if _, ok := m.Check(remembered, nil, rule, time.Hour, true); !ok {
+		t.Error("remembered session rejected")
+	}
+	if _, ok := m.Check(remembered, nil, rule, time.Hour, false); ok {
+		t.Error("remembered session accepted after remember me was switched off")
+	}
+	now = now.Add(20 * 24 * time.Hour)
+	if _, ok := m.Check(remembered, nil, rule, time.Hour, true); ok {
+		t.Error("remembered session outlived 30 days")
 	}
 }
 
@@ -51,20 +82,20 @@ func TestCheckPasswordRule(t *testing.T) {
 	m := testManager(&now)
 	rule := models.AccessRule{ID: 1, AuthMode: models.AuthPassword, PasswordHash: "h1"}
 	r := httptest.NewRequest("GET", "/", nil)
-	if _, ok := m.Check(r, nil, rule); ok {
+	if _, ok := m.Check(r, nil, rule, time.Hour, false); ok {
 		t.Error("request without cookie passed")
 	}
-	r.Header.Set("Cookie", CookieName+"="+m.Encode(m.NewSession(rule, 0, "h1")))
-	if _, ok := m.Check(r, nil, rule); !ok {
+	r.Header.Set("Cookie", CookieName+"="+m.Encode(m.NewSession(rule, 0, "h1", false)))
+	if _, ok := m.Check(r, nil, rule, time.Hour, false); !ok {
 		t.Error("valid session rejected")
 	}
 	other := rule
 	other.ID = 2
-	if _, ok := m.Check(r, nil, other); ok {
+	if _, ok := m.Check(r, nil, other, time.Hour, false); ok {
 		t.Error("session of another rule accepted")
 	}
 	rule.PasswordHash = "h2"
-	if _, ok := m.Check(r, nil, rule); ok {
+	if _, ok := m.Check(r, nil, rule, time.Hour, false); ok {
 		t.Error("session survived a password change")
 	}
 }

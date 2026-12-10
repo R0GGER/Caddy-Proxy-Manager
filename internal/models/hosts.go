@@ -1,9 +1,12 @@
 package models
 
 import (
+	"database/sql"
+	"errors"
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
 
 const (
@@ -29,6 +32,34 @@ type HostLinks struct {
 
 	AccessRuleIDs         []int64
 	ExcludedAccessRuleIDs []int64
+
+	// SessionHours is the session length of the login, one of
+	// SessionChoices; 0 means the global setting.
+	SessionHours int
+	// SessionRemember is RememberOn or RememberOff; "" means the global setting.
+	SessionRemember string
+}
+
+// Values of HostLinks.SessionRemember.
+const (
+	RememberOn  = "on"
+	RememberOff = "off"
+)
+
+// AccessSession returns the session length of the login of the host and
+// whether its login page offers "remember me", falling back to st.
+func (l HostLinks) AccessSession(st Settings) (time.Duration, bool) {
+	dur, remember := st.AccessSession()
+	if ValidSessionHours(l.SessionHours) {
+		dur = time.Duration(l.SessionHours) * time.Hour
+	}
+	switch l.SessionRemember {
+	case RememberOn:
+		remember = true
+	case RememberOff:
+		remember = false
+	}
+	return dur, remember
 }
 
 func (l HostLinks) HasAccessRule(id int64) bool { return slices.Contains(l.AccessRuleIDs, id) }
@@ -489,11 +520,38 @@ func (s *Store) loadLinks(hostType string, id int64) (HostLinks, error) {
 	if l.ExcludedAccessRuleIDs, err = s.queryIDs(`SELECT rule_id FROM host_access_rule_exclusions WHERE host_type = ? AND host_id = ? ORDER BY rule_id`, hostType, id); err != nil {
 		return l, err
 	}
+	if l.SessionHours, l.SessionRemember, err = s.hostSession(hostType, id); err != nil {
+		return l, err
+	}
 	certs, err := s.queryIDs(`SELECT certificate_id FROM host_certificates WHERE host_type = ? AND host_id = ?`, hostType, id)
 	if len(certs) > 0 {
 		l.CertificateID = certs[0]
 	}
 	return l, err
+}
+
+func (s *Store) hostSession(hostType string, id int64) (hours int, remember string, err error) {
+	err = s.q.QueryRow(`SELECT session_hours, remember FROM host_access_sessions WHERE host_type = ? AND host_id = ?`,
+		hostType, id).Scan(&hours, &remember)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return hours, remember, err
+}
+
+// HostAccessSession returns the session length of the login of a host and
+// whether its login page offers "remember me".
+func (s *Store) HostAccessSession(hostType string, id int64) (time.Duration, bool, error) {
+	st, err := s.GetSettings()
+	if err != nil {
+		return 0, false, err
+	}
+	var l HostLinks
+	if l.SessionHours, l.SessionRemember, err = s.hostSession(hostType, id); err != nil {
+		return 0, false, err
+	}
+	dur, remember := l.AccessSession(st)
+	return dur, remember, nil
 }
 
 func (s *Store) queryKeys(query string, args ...any) ([]string, error) {
@@ -579,13 +637,19 @@ func (s *Store) saveLinks(hostType string, id int64, l HostLinks) error {
 			return err
 		}
 	}
+	if l.SessionHours > 0 || l.SessionRemember != "" {
+		if _, err := s.q.Exec(`INSERT OR REPLACE INTO host_access_sessions (host_type, host_id, session_hours, remember) VALUES (?, ?, ?, ?)`,
+			hostType, id, l.SessionHours, l.SessionRemember); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
 func (s *Store) deleteLinks(hostType string, id int64) error {
 	for _, table := range []string{"host_header_sets", "host_snippets", "host_plugins",
 		"host_header_set_exclusions", "host_snippet_exclusions", "host_plugin_exclusions", "host_certificates",
-		"host_access_rules", "host_access_rule_exclusions"} {
+		"host_access_rules", "host_access_rule_exclusions", "host_access_sessions"} {
 		if _, err := s.q.Exec(`DELETE FROM `+table+` WHERE host_type = ? AND host_id = ?`, hostType, id); err != nil {
 			return err
 		}

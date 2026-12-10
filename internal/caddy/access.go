@@ -37,7 +37,7 @@ func hostAccessRules(all []models.AccessRule, links models.HostLinks) []models.A
 // come first, then the allow lists, then the login of the one rule that has
 // one. tail holds directives that must run after the checks, such as the
 // redir of a redirect host.
-func accessRoute(s models.Settings, domains []string, rules []models.AccessRule, tail []string) ([]string, error) {
+func accessRoute(s models.Settings, kind string, hostID int64, domains []string, rules []models.AccessRule, tail []string) ([]string, error) {
 	var login *models.AccessRule
 	for i := range rules {
 		if !rules[i].HasLogin() {
@@ -71,14 +71,16 @@ func accessRoute(s models.Settings, domains []string, rules []models.AccessRule,
 	}
 	if login != nil {
 		id := strconv.FormatInt(login.ID, 10)
-		out = append(out, "reverse_proxy "+access.Prefix+"/* "+addr+" {\n\theader_up "+access.RuleHeader+" "+id+"\n}")
+		host := access.HostRef(kind, hostID)
+		out = append(out, "reverse_proxy "+access.Prefix+"/* "+addr+" {\n\theader_up "+access.RuleHeader+" "+id+
+			"\n\theader_up "+access.HostHeader+" "+host+"\n}")
 		matcher := ""
 		if login.LoginSkippable() {
 			matcher = "@" + ReservedPrefix + "login_" + id
 			out = append(out, matcher+" not client_ip "+strings.Join(login.AllowList(), " "))
 			matcher += " "
 		}
-		out = append(out, "forward_auth "+matcher+addr+" {\n\turi "+access.Prefix+"/verify?rule="+id+
+		out = append(out, "forward_auth "+matcher+addr+" {\n\turi "+access.Prefix+"/verify?rule="+id+"&host="+host+
 			"\n\tcopy_headers "+strings.Join(access.Headers, " ")+"\n}")
 	}
 	out = append(out, tail...)

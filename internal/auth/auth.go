@@ -23,7 +23,6 @@ import (
 const (
 	sessionCookie = "cpm_session"
 	csrfCookie    = "cpm_csrf"
-	sessionTTL    = 7 * 24 * time.Hour
 	MinPassword   = 8
 )
 
@@ -88,15 +87,46 @@ func (m *Manager) Signer(purpose string) func(payload string) string {
 	return func(payload string) string { return m.sign(purpose + "|" + payload) }
 }
 
-// SetSession issues a signed session cookie: base64(uid|expiry).signature
-func (m *Manager) SetSession(w http.ResponseWriter, r *http.Request, userID int64) {
-	exp := time.Now().Add(sessionTTL)
-	payload := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%d|%d", userID, exp.Unix())))
+// sessionLength returns the session length of the settings and whether
+// "remember me" is offered; the same as for protected hosts.
+func (m *Manager) sessionLength() (time.Duration, bool) {
+	st, err := m.store.GetSettings()
+	if err != nil {
+		return time.Duration(models.SessionHoursDefault) * time.Hour, false
+	}
+	return st.AccessSession()
+}
+
+// RememberOffered reports whether the login page shows "remember me".
+func (m *Manager) RememberOffered() bool {
+	_, remember := m.sessionLength()
+	return remember
+}
+
+func sessionLifetime(dur time.Duration, allowRemember, remember bool) time.Duration {
+	if remember && allowRemember {
+		return models.RememberDuration
+	}
+	return dur
+}
+
+// SetSession issues a signed session cookie: base64(uid|issued|remember).signature.
+// The session length is not stored, so a change in the settings also applies
+// to existing sessions.
+func (m *Manager) SetSession(w http.ResponseWriter, r *http.Request, userID int64, remember bool) {
+	dur, allowRemember := m.sessionLength()
+	remember = remember && allowRemember
+	now := time.Now()
+	flag := 0
+	if remember {
+		flag = 1
+	}
+	payload := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%d|%d|%d", userID, now.Unix(), flag)))
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    payload + "." + m.sign(payload),
 		Path:     "/",
-		Expires:  exp,
+		Expires:  now.Add(sessionLifetime(dur, allowRemember, remember)),
 		HttpOnly: true,
 		Secure:   isSecure(r),
 		SameSite: http.SameSiteLaxMode,
@@ -120,13 +150,17 @@ func (m *Manager) sessionUserID(r *http.Request) (int64, bool) {
 	if err != nil {
 		return 0, false
 	}
-	uidStr, expStr, ok := strings.Cut(string(raw), "|")
-	if !ok {
+	parts := strings.Split(string(raw), "|")
+	if len(parts) != 3 {
 		return 0, false
 	}
-	uid, err1 := strconv.ParseInt(uidStr, 10, 64)
-	exp, err2 := strconv.ParseInt(expStr, 10, 64)
-	if err1 != nil || err2 != nil || time.Now().Unix() > exp {
+	uid, err1 := strconv.ParseInt(parts[0], 10, 64)
+	issued, err2 := strconv.ParseInt(parts[1], 10, 64)
+	if err1 != nil || err2 != nil {
+		return 0, false
+	}
+	dur, allowRemember := m.sessionLength()
+	if !time.Now().Before(time.Unix(issued, 0).Add(sessionLifetime(dur, allowRemember, parts[2] == "1"))) {
 		return 0, false
 	}
 	return uid, true

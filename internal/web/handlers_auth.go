@@ -20,6 +20,8 @@ type authFormData struct {
 	Error    string
 	// TurnstileSiteKey shows the Turnstile widget when not empty.
 	TurnstileSiteKey string
+	// Remember shows the "remember me" checkbox.
+	Remember bool
 }
 
 // formLanguage reads a posted language code; unsupported values mean "follow the browser".
@@ -35,7 +37,8 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/setup", http.StatusSeeOther)
 		return
 	}
-	s.barePage(w, r, http.StatusOK, "login", s.T(r, "login.title"), authFormData{TurnstileSiteKey: s.turnstileSiteKey(r)})
+	s.barePage(w, r, http.StatusOK, "login", s.T(r, "login.title"),
+		authFormData{TurnstileSiteKey: s.turnstileSiteKey(r), Remember: s.auth.RememberOffered()})
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -44,7 +47,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	attempt, st := s.loginAttempt(r, "cpm", access.AccountKey(email))
 	fail := func(status int, key string) {
 		s.barePage(w, r, status, "login", s.T(r, "login.title"),
-			authFormData{Email: email, Error: s.T(r, key), TurnstileSiteKey: s.turnstileSiteKey(r)})
+			authFormData{Email: email, Error: s.T(r, key), TurnstileSiteKey: s.turnstileSiteKey(r), Remember: s.auth.RememberOffered()})
 	}
 	if s.access.Blocked(attempt) {
 		fail(http.StatusTooManyRequests, "login.err.blocked")
@@ -68,7 +71,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.access.Succeed(attempt)
-	s.auth.SetSession(w, r, u.ID)
+	s.auth.SetSession(w, r, u.ID, r.PostFormValue("remember") == "on")
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
@@ -109,7 +112,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 			authFormData{Name: u.Name, Email: u.Email, Language: u.Language, Error: s.errText(r, err)})
 		return
 	}
-	s.auth.SetSession(w, r, u.ID)
+	s.auth.SetSession(w, r, u.ID, false)
 	setFlash(w, "success", i18n.T(lang, "flash.welcome"))
 	http.Redirect(w, r, "/global", http.StatusSeeOther)
 }

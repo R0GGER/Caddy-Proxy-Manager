@@ -13,6 +13,14 @@
         <label class="form-label" for="password">{{t "users.password"}}</label>
         <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password">
       </div>
+      {{if .D.Remember}}
+      <div class="mb-3">
+        <label class="form-check">
+          <input class="form-check-input" type="checkbox" name="remember">
+          <span class="form-check-label">{{t "access.login.remember"}}</span>
+        </label>
+      </div>
+      {{end}}
       {{if .D.TurnstileSiteKey}}
       <div class="cf-turnstile mb-3" data-sitekey="{{.D.TurnstileSiteKey}}" data-language="{{lang}}" data-size="flexible"></div>
       <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>

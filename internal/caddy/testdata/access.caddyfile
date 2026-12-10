@@ -68,9 +68,10 @@ office.example.com {
 		error @cpm_deny_4 403
 		reverse_proxy /.cpm-access/* 127.0.0.1:8080 {
 			header_up X-CPM-Rule 2
+			header_up X-CPM-Host proxy:2
 		}
 		forward_auth 127.0.0.1:8080 {
-			uri /.cpm-access/verify?rule=2
+			uri /.cpm-access/verify?rule=2&host=proxy:2
 			copy_headers X-CPM-User X-CPM-Email X-CPM-Groups
 		}
 	}
@@ -94,10 +95,11 @@ team.example.com {
 		error @cpm_deny_4 403
 		reverse_proxy /.cpm-access/* 127.0.0.1:8080 {
 			header_up X-CPM-Rule 3
+			header_up X-CPM-Host proxy:3
 		}
 		@cpm_login_3 not client_ip 192.168.1.0/24
 		forward_auth @cpm_login_3 127.0.0.1:8080 {
-			uri /.cpm-access/verify?rule=3
+			uri /.cpm-access/verify?rule=3&host=proxy:3
 			copy_headers X-CPM-User X-CPM-Email X-CPM-Groups
 		}
 	}
@@ -140,9 +142,10 @@ off.example.com {
 		error @cpm_outside_5 403
 		reverse_proxy /.cpm-access/* 127.0.0.1:8080 {
 			header_up X-CPM-Rule 5
+			header_up X-CPM-Host redirect:1
 		}
 		forward_auth 127.0.0.1:8080 {
-			uri /.cpm-access/verify?rule=5
+			uri /.cpm-access/verify?rule=5&host=redirect:1
 			copy_headers X-CPM-User X-CPM-Email X-CPM-Groups
 		}
 		redir https://intranet.example.com 302
@@ -163,9 +166,10 @@ go.example.com {
 		error @cpm_deny_4 403
 		reverse_proxy /.cpm-access/* 127.0.0.1:8080 {
 			header_up X-CPM-Rule 2
+			header_up X-CPM-Host file:1
 		}
 		forward_auth 127.0.0.1:8080 {
-			uri /.cpm-access/verify?rule=2
+			uri /.cpm-access/verify?rule=2&host=file:1
 			copy_headers X-CPM-User X-CPM-Email X-CPM-Groups
 		}
 	}

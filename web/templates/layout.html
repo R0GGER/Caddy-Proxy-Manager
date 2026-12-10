@@ -292,6 +292,26 @@
   {{else}}
   <div class="text-secondary">{{th "hosttabs.no_access"}}</div>
   {{end}}
+  {{if .AccessRules}}
+  <div class="row g-2 mt-1">
+    <div class="col-sm-6">
+      <label class="form-label" for="session_hours">{{t "hosttabs.session_hours"}}</label>
+      <select class="form-select" id="session_hours" name="session_hours">
+        <option value="0">{{t "hosttabs.session_default" (sessionLabel .Settings.SessionHours)}}</option>
+        {{range sessionChoices}}<option value="{{.}}"{{if eq . $links.SessionHours}} selected{{end}}>{{sessionLabel .}}</option>{{end}}
+      </select>
+    </div>
+    <div class="col-sm-6">
+      <label class="form-label" for="session_remember">{{t "hosttabs.session_remember"}}</label>
+      <select class="form-select" id="session_remember" name="session_remember">
+        <option value="">{{t "hosttabs.session_default" (t (print "hosttabs.remember_" .Settings.AccessRemember))}}</option>
+        <option value="on"{{if eq $links.SessionRemember "on"}} selected{{end}}>{{t "hosttabs.remember_true"}}</option>
+        <option value="off"{{if eq $links.SessionRemember "off"}} selected{{end}}>{{t "hosttabs.remember_false"}}</option>
+      </select>
+    </div>
+    <small class="form-hint mt-1">{{t "hosttabs.session_hint"}}</small>
+  </div>
+  {{end}}
 </div>
 {{end}}
 

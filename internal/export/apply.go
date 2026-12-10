@@ -422,10 +422,7 @@ func (a *applier) accessRules() error {
 		cur := byName[strings.ToLower(r.Name)]
 		cur.Name, cur.Description, cur.AuthMode, cur.PasswordHash = r.Name, r.Description, r.AuthMode, r.PasswordHash
 		cur.Satisfy, cur.AllowIPs, cur.DenyIPs = r.Satisfy, r.AllowIPs, r.DenyIPs
-		cur.SessionHours, cur.ApplyAll = r.SessionHours, r.ApplyAll
-		if cur.SessionHours == 0 {
-			cur.SessionHours = models.SessionHoursDefault
-		}
+		cur.ApplyAll = r.ApplyAll
 		cur.UserIDs = a.resolve(r.Users, a.userIDs, true, r.Name)
 		cur.GroupIDs = a.resolve(r.Groups, a.groupIDs, true, r.Name)
 		if err := a.tx.SaveAccessRule(&cur); err != nil {
@@ -522,6 +519,8 @@ func (a *applier) links(l Links, owner string) models.HostLinks {
 		ExcludedPlugins:       a.pluginKeys(l.ExcludedPlugins, owner),
 		AccessRuleIDs:         a.resolve(l.AccessRules, a.ruleIDs, true, owner),
 		ExcludedAccessRuleIDs: a.resolve(l.ExcludedAccessRules, a.ruleIDs, true, owner),
+		SessionHours:          l.SessionHours,
+		SessionRemember:       l.SessionRemember,
 	}
 	if l.Certificate != "" {
 		if ids := a.resolve([]string{l.Certificate}, a.certIDs, false, owner); len(ids) > 0 {

@@ -31,6 +31,25 @@ type accessLoginData struct {
 	Error        string
 	// TurnstileSiteKey shows the Turnstile widget when not empty.
 	TurnstileSiteKey string
+	// Remember shows the "remember me" checkbox.
+	Remember bool
+}
+
+// hostSession returns the session length of the protected host named by ref
+// (see access.HostRef) and whether its login page offers "remember me". An
+// unknown host, such as from a config generated before hosts were named,
+// gets the global settings.
+func (s *Server) hostSession(ref string) (time.Duration, bool) {
+	if kind, id, ok := access.ParseHostRef(ref); ok && (kind == models.HostProxy || kind == models.HostRedirect || kind == models.HostFile) {
+		if dur, remember, err := s.store.HostAccessSession(kind, id); err == nil {
+			return dur, remember
+		}
+	}
+	st, err := s.store.GetSettings()
+	if err != nil {
+		return time.Duration(models.SessionHoursDefault) * time.Hour, false
+	}
+	return st.AccessSession()
 }
 
 // accessRoutes serves the pages below access.Prefix. Caddy proxies them on
@@ -68,7 +87,8 @@ func (s *Server) accessVerify(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		return
 	}
-	if ident, ok := s.access.Check(r, s.store, rule); ok {
+	dur, remember := s.hostSession(r.URL.Query().Get("host"))
+	if ident, ok := s.access.Check(r, s.store, rule, dur, remember); ok {
 		if u := ident.User; u != nil {
 			w.Header().Set("X-CPM-User", u.DisplayName())
 			w.Header().Set("X-CPM-Email", u.Email)
@@ -121,6 +141,7 @@ func (s *Server) renderAccessLogin(w http.ResponseWriter, r *http.Request, statu
 	d.RuleName = rule.Name
 	d.PasswordOnly = rule.AuthMode == models.AuthPassword
 	d.TurnstileSiteKey = s.turnstileSiteKey(r)
+	_, d.Remember = s.hostSession(r.Header.Get(access.HostHeader))
 	w.Header().Set("Cache-Control", "no-store")
 	s.r.execute(w, status, s.lang(r), "access_login", "access_login", &PageData{
 		Title: s.T(r, "access.login.title"),
@@ -136,7 +157,8 @@ func (s *Server) accessLoginForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	back := accessBack(r.URL.Query().Get("rd"))
-	if _, ok := s.access.Check(r, s.store, rule); ok {
+	dur, remember := s.hostSession(r.Header.Get(access.HostHeader))
+	if _, ok := s.access.Check(r, s.store, rule, dur, remember); ok {
 		http.Redirect(w, r, back, http.StatusSeeOther)
 		return
 	}
@@ -205,12 +227,13 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.access.Succeed(attempt)
-	sess := s.access.NewSession(rule, userID, hash)
+	dur, allowRemember := s.hostSession(r.Header.Get(access.HostHeader))
+	sess := s.access.NewSession(rule, userID, hash, allowRemember && r.PostFormValue("remember") == "on")
 	http.SetCookie(w, &http.Cookie{
 		Name:     access.CookieName,
 		Value:    s.access.Encode(sess),
 		Path:     "/",
-		Expires:  time.Unix(sess.Expires, 0),
+		Expires:  sess.Expires(dur, allowRemember),
 		HttpOnly: true,
 		Secure:   secureRequest(r),
 		SameSite: http.SameSiteLaxMode,

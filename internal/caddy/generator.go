@@ -336,7 +336,7 @@ func render(in Input) (*rendered, error) {
 		if len(rules) == 0 {
 			return nil, nil
 		}
-		entries, err := accessRoute(in.Settings, domains, rules, tail)
+		entries, err := accessRoute(in.Settings, kind, id, domains, rules, tail)
 		if err != nil {
 			return nil, err
 		}

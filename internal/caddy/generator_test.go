@@ -592,6 +592,11 @@ func TestGenerateAccessRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	golden(t, "access", got)
+	for _, want := range []string{"uri /.cpm-access/verify?rule=2&host=proxy:2", "header_up X-CPM-Host proxy:2", "header_up X-CPM-Host redirect:1", "&host=file:1"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q:\n%s", want, got)
+		}
+	}
 
 	files, err := GenerateFiles(in, "/etc/caddy")
 	if err != nil {
