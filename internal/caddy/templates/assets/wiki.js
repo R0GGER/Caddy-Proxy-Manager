@@ -30,11 +30,14 @@
     var key = "cpm:wiki:" + CPM.version;
     try {
       var cached = JSON.parse(sessionStorage.getItem(key));
-      if (cached && Date.now() - cached.at < TREE_TTL) return Promise.resolve(cached.pages);
+      if (cached && cached.pages.length && Date.now() - cached.at < TREE_TTL) return Promise.resolve(cached.pages);
     } catch (e) { /* no cache */ }
     return CPM.crawl("/", isMd, { maxItems: 3000, maxDirs: 400, maxDepth: 10 }).then(function (items) {
       var list = items.map(function (it) { return { path: it.path, name: it.name }; });
-      try { sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), pages: list })); } catch (e) { /* full */ }
+      // An empty wiki is usually still being filled; it is not cached.
+      if (list.length) {
+        try { sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), pages: list })); } catch (e) { /* full */ }
+      }
       return list;
     });
   }

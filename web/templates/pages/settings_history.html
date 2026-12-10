@@ -10,7 +10,7 @@
     <div class="list-group-item">
       <div class="row align-items-center">
         <div class="col">
-          <a href="/global/history/{{.ID}}" class="text-reset fw-bold">#{{.ID}} {{.Note}}</a>
+          <a href="/global/history/{{.ID}}" class="text-reset fw-medium">#{{.ID}} {{.Note}}</a>
           <div class="small text-secondary">{{fmtTime .CreatedAt}}{{if .UserEmail}} &middot; {{.UserEmail}}{{end}}</div>
           <div class="d-flex flex-wrap gap-1 mt-1">
             {{range .ShownSites}}{{template "history-site" .}}{{end}}
