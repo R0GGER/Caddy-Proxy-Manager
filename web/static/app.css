@@ -817,6 +817,17 @@ tr:has(> .bulk-col input:checked) > td { background: var(--tblr-primary-lt); }
 .docs-toc .nav-link.active { background: none; color: var(--accent); border-left-color: var(--accent); }
 .docs-toc .docs-toc-3 { padding-left: 1.5rem; }
 .docs :is(h2, h3, h4) { scroll-margin-top: 1rem; }
+.docs :is(p, li, td) { color: color-mix(in oklab, var(--tblr-body-color) 78%, var(--tblr-bg-surface)); }
+.docs h1 { font-size: 1.75rem; font-weight: var(--tblr-font-weight-bold); margin-bottom: 1rem; }
+.docs h2 {
+  font-size: 1.375rem;
+  font-weight: var(--tblr-font-weight-bold);
+  margin: 2.5rem 0 1rem;
+  padding-bottom: .5rem;
+  border-bottom: 1px solid var(--tblr-border-color);
+}
+.docs h3 { font-size: 1.0625rem; font-weight: var(--tblr-font-weight-bold); margin: 2rem 0 .5rem; color: var(--accent); }
+.docs h4 { font-size: .9375rem; font-weight: var(--tblr-font-weight-bold); margin: 1.5rem 0 .5rem; }
 .docs a { color: var(--accent); }
 .docs img.docs-zoom {
   display: block;

@@ -85,7 +85,15 @@ CPM can download the GeoLite2 database itself, so you do not have to upload anyt
 2. Open the GeoIP plugin, enter the **account ID** and **license key**, and choose **Country** (enough for country filtering) or **City** (larger).
 3. Leave **Path to database** on **Plugin folder** and click **Download now**.
 
-CPM downloads the `tar.gz`, unpacks it, stores only the `.mmdb` as `GeoLite2-Country.mmdb` or `GeoLite2-City.mmdb` in the plugin folder, selects it and reloads Caddy. After that CPM checks every few hours and downloads a fresh copy once the database is a week old. If you pick another file or a custom path, CPM leaves it alone.
+CPM downloads the `tar.gz`, unpacks it, stores only the `.mmdb` as `GeoLite2-Country.mmdb` or `GeoLite2-City.mmdb` in the plugin folder, selects it and reloads Caddy.
+
+After that CPM keeps the database up to date, about four times a month:
+
+- CPM checks 2 minutes after it starts and then every 6 hours.
+- It downloads a fresh copy once the database is at least 7 days old, so a refresh happens between 7 days and 7 days plus 6 hours after the previous download. Clicking **Download now** counts as a refresh and starts the week again.
+- This only happens while the plugin is enabled, the account ID and license key are filled in, and **Path to database** is on **Plugin folder** with the file CPM downloaded. If you pick another file or a custom path, CPM leaves it alone.
+
+MaxMind publishes GeoLite2 twice a week (Tuesday and Friday). With a weekly refresh the database is at most a few days behind, which is plenty for filtering by country, and it stays far below the daily download limit of a free MaxMind account.
 
 If the download fails (for example a wrong license key), CPM shows MaxMind's answer and still keeps the account ID and key you entered. The license key field is always empty when you open the form; its grey text shows whether a key is stored. Leave it empty to keep the stored key.
 
