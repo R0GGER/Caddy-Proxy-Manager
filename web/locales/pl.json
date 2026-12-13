@@ -1224,5 +1224,6 @@
     "profile.err.current_password":  "Obecne hasło jest nieprawidłowe.",
     "error.password_change_off":  "Zmiana własnego hasła jest wyłączona. Zapytaj administratora.",
     "flash.password_changed":  "Twoje hasło zostało zmienione.",
-    "js.copied":  "Skopiowano"
+    "js.copied":  "Skopiowano",
+    "js.copy":  "Kopiuj"
 }

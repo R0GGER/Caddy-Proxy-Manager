@@ -1224,5 +1224,6 @@
     "profile.err.current_password":  "Det nuvarande lösenordet är fel.",
     "error.password_change_off":  "Att byta ditt eget lösenord är avstängt. Fråga en administratör.",
     "flash.password_changed":  "Ditt lösenord har bytts.",
-    "js.copied":  "Kopierat"
+    "js.copied":  "Kopierat",
+    "js.copy":  "Kopiera"
 }

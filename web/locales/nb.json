@@ -1224,5 +1224,6 @@
     "profile.err.current_password":  "Det nåværende passordet er feil.",
     "error.password_change_off":  "Å bytte ditt eget passord er slått av. Spør en administrator.",
     "flash.password_changed":  "Passordet ditt er byttet.",
-    "js.copied":  "Kopiert"
+    "js.copied":  "Kopiert",
+    "js.copy":  "Kopier"
 }

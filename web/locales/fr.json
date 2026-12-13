@@ -1224,5 +1224,6 @@
     "profile.err.current_password":  "Le mot de passe actuel est incorrect.",
     "error.password_change_off":  "La modification de votre propre mot de passe est désactivée. Demandez à un administrateur.",
     "flash.password_changed":  "Votre mot de passe a été changé.",
-    "js.copied":  "Copié"
+    "js.copied":  "Copié",
+    "js.copy":  "Copier"
 }

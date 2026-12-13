@@ -1224,5 +1224,6 @@
     "profile.err.current_password":  "The current password is incorrect.",
     "error.password_change_off":  "Changing your own password has been switched off. Ask an administrator.",
     "flash.password_changed":  "Your password has been changed.",
-    "js.copied":  "Copied"
+    "js.copied":  "Copied",
+    "js.copy":  "Copy"
 }

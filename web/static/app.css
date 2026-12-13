@@ -510,9 +510,16 @@ code {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.domain-links { gap: .75rem; }
+.domain-links { gap: .35rem; }
 .domain-links a { font-weight: 500; text-decoration: none; }
 .domain-links a:hover { text-decoration: underline; }
+/* inline-block keeps the link underline off the comma */
+.domain-links > a:has(+ a:not([hidden]))::after {
+  content: ",";
+  display: inline-block;
+  color: var(--tblr-secondary);
+  font-weight: 400;
+}
 /* Snippet badges on a source link. The fit-line clips overflow, so a
    notification badge stays in flow at the top-right of the text instead of
    Tabler's absolute position. */
@@ -844,7 +851,23 @@ tr:has(> .bulk-col input:checked) > td { background: var(--tblr-primary-lt); }
 .docs ul:has(> li > input[type="checkbox"], > li > p > input[type="checkbox"]) { padding-left: 0; }
 .docs li:has(> input[type="checkbox"], > p > input[type="checkbox"]) { list-style: none; }
 .docs li input[type="checkbox"] { margin-right: .5rem; vertical-align: -.125em; }
-.docs pre { white-space: pre; overflow-x: auto; }
+.docs pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: none; overflow: visible; }
+
+/* Copy button in the top right corner of every <pre> */
+.code-copy { position: relative; }
+.code-copy > pre { padding-right: 3rem; }
+.code-copy-btn {
+  position: absolute; top: .5rem; right: .5rem; z-index: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2rem; height: 2rem; padding: 0;
+  border: 1px solid rgba(255,255,255,.15); border-radius: var(--tblr-border-radius);
+  background: rgba(255,255,255,.06); color: rgba(255,255,255,.7);
+  cursor: pointer; opacity: .6; transition: opacity .15s, background .15s;
+}
+.code-copy:hover .code-copy-btn, .code-copy-btn:focus-visible, .code-copy-btn.done { opacity: 1; }
+.code-copy-btn:hover { background: rgba(255,255,255,.14); color: #fff; }
+.code-copy-btn.done { color: var(--tblr-green); border-color: currentColor; }
+.code-copy-btn .icon { width: 1rem; height: 1rem; margin: 0; }
 .docs table { display: block; overflow-x: auto; }
 
 /* Certificates */

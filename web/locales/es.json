@@ -1224,5 +1224,6 @@
     "profile.err.current_password":  "La contraseña actual no es correcta.",
     "error.password_change_off":  "Cambiar su propia contraseña está desactivado. Consulte a un administrador.",
     "flash.password_changed":  "Su contraseña se ha cambiado.",
-    "js.copied":  "Copiado"
+    "js.copied":  "Copiado",
+    "js.copy":  "Copiar"
 }

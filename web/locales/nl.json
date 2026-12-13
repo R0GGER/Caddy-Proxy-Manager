@@ -1224,5 +1224,6 @@
     "profile.err.current_password":  "Het huidige wachtwoord klopt niet.",
     "error.password_change_off":  "Je eigen wachtwoord wijzigen is uitgeschakeld. Vraag het een beheerder.",
     "flash.password_changed":  "Je wachtwoord is gewijzigd.",
-    "js.copied":  "Gekopieerd"
+    "js.copied":  "Gekopieerd",
+    "js.copy":  "Kopiëren"
 }

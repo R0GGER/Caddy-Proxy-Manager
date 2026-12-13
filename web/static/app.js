@@ -85,6 +85,7 @@
     const content = modalEl.querySelector('.modal-content');
     content.innerHTML = await res.text();
     initEditors(content);
+    initCopyButtons(content);
     syncShowWhen();
     modal()?.show();
   }
@@ -258,6 +259,7 @@
       if (container) {
         container.innerHTML = await res.text();
         initEditors(container);
+        initCopyButtons(container);
         syncShowWhen();
       } else {
         alert(t('js.save_failed', res.status));
@@ -1275,6 +1277,49 @@
     });
   }
 
+  // Puts a copy button in the top right corner of every code block. The button sits in a
+  // wrapper around the <pre> so it stays in place when the block itself scrolls.
+  const copySvg = (d) => `<svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="${d}"/></svg>`;
+  const copyIcon = copySvg('M8 10a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2');
+  const doneIcon = copySvg('M5 12l5 5L20 7');
+  function initCopyButtons(root) {
+    root.querySelectorAll('pre:not(.history-diff)').forEach((pre) => {
+      if (pre.closest('.CodeMirror') || pre.parentElement.classList.contains('code-copy')) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'code-copy';
+      pre.before(wrap);
+      wrap.appendChild(pre);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'code-copy-btn';
+      btn.title = t('js.copy');
+      btn.setAttribute('aria-label', t('js.copy'));
+      btn.innerHTML = copyIcon;
+      btn.addEventListener('click', async () => {
+        const text = pre.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch (_) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        btn.innerHTML = doneIcon;
+        btn.title = t('js.copied');
+        btn.classList.add('done');
+        setTimeout(() => {
+          btn.innerHTML = copyIcon;
+          btn.title = t('js.copy');
+          btn.classList.remove('done');
+        }, 2000);
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
   document.addEventListener('change', (e) => {
     if (e.target.matches('[data-submit-on-change]')) e.target.form?.requestSubmit();
   });
@@ -1316,6 +1361,7 @@
   });
 
   initEditors(document);
+  initCopyButtons(document);
   syncShowWhen();
   document.querySelectorAll('[data-paginate]').forEach(initPaginate);
   document.querySelectorAll('table:has(th[data-sort])').forEach(initSortable);
