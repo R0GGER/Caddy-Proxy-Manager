@@ -70,23 +70,177 @@ Only **one DNS plugin** can be enabled at a time.
 
 Some plugins need files: the GeoIP database, a TransIP or Google Cloud key, Coraza rule files, the WebDAV folder or the fail2ban ban file. Every enabled plugin that uses files gets its own folder in `.cpm-plugins` below the File Server root, for example `/file_server/.cpm-plugins/geoip`. It is part of the `file_server` volume, so the files survive a container update. Caddy never serves this folder to visitors, and no file host can use it.
 
-1. Upload the files on the **Upload** tab of **Options > Plugins**. That tab lists enabled plugins only; to enable a plugin that needs a file (such as GeoIP), upload the file in the plugin's own settings, and it is picked when you save.
+1. Upload the files on the **Upload** tab of **Options > Plugins**. That tab lists enabled plugins only. To enable a plugin that needs a file (such as TransIP), upload the file in the plugin's own settings; it is selected when you save.
 2. On the **Activate & configure** tab, every path field offers a choice:
-   - **Plugin folder**: pick an uploaded file. For WebDAV, Coraza and Fail2ban CPM uses a fixed location in the folder (the folder itself, all `*.conf` files, and `banned-ips`).
+   - **Plugin folder**: pick an uploaded file. While the folder is still empty, the field only shows an upload button. For WebDAV, Coraza and Fail2ban CPM uses a fixed location in the folder: the folder itself, all `*.conf` files, and `banned-ips`.
    - **Custom path**: enter any path as Caddy sees it, for example a folder on a NAS for WebDAV. CPM does not create or check that path; in Docker it has to be mounted into the container.
 
-Fields that already had a path before the plugin folder existed stay on **Custom path**.
+Fields that already had a path before the plugin folder existed stay on **Custom path**. An enabled plugin whose file field is set to **Plugin folder** without a file is refused with a message, so Caddy never gets a broken config.
 
 ### GeoIP database from MaxMind
 
-CPM can download the GeoLite2 database itself. Create a free MaxMind account and a license key (MaxMind account page > **Manage License Keys**), enter the account ID and license key in the GeoIP plugin, choose **Country** or **City** and click **Download now**. CPM downloads the `tar.gz`, stores only the `.mmdb` as `GeoLite2-Country.mmdb` (or `GeoLite2-City.mmdb`) in the plugin folder, selects it and reloads Caddy. After that CPM refreshes the database once it is a week old. If you pick another file or a custom path, CPM leaves it alone.
+CPM can download the GeoLite2 database itself, so you do not have to upload anything:
+
+1. Create a free account at [maxmind.com](https://www.maxmind.com/en/geolite2/signup) and a license key on your account page (**Manage License Keys**).
+2. Open the GeoIP plugin, enter the **account ID** and **license key**, and choose **Country** (enough for country filtering) or **City** (larger).
+3. Leave **Path to database** on **Plugin folder** and click **Download now**.
+
+CPM downloads the `tar.gz`, unpacks it, stores only the `.mmdb` as `GeoLite2-Country.mmdb` or `GeoLite2-City.mmdb` in the plugin folder, selects it and reloads Caddy. After that CPM checks every few hours and downloads a fresh copy once the database is a week old. If you pick another file or a custom path, CPM leaves it alone.
+
+If the download fails (for example a wrong license key), CPM shows MaxMind's answer and still keeps the account ID and key you entered. The license key field is always empty when you open the form; its grey text shows whether a key is stored. Leave it empty to keep the stored key.
 
 Fail2ban runs on the host and writes the ban file itself. In Docker, use the bind mount `./file_server:/file_server` so fail2ban can write to `file_server/.cpm-plugins/fail2ban/banned-ips` next to your compose file.
 
 ## Your own Caddy build
 
-- **All-in-one image**: change the list with `CADDY_PLUGINS` in the `build.args` of `docker-compose.yml` and run `docker compose up -d --build`. An empty value gives plain Caddy without plugins.
-- **Caddy on the host**: the **Activate & configure** tab of **Options > Plugins** shows ready-to-use `xcaddy` commands and a script that builds Caddy with all plugins. Your original Caddy is kept and can be restored.
+- **All-in-one image**: change the list with `CADDY_PLUGINS` in the `build.args` of `docker-compose.yml` and run `docker compose up -d --build`. An empty value gives plain Caddy without plugins. The build commands are hidden in this image, because the plugins are already built in.
+- **Caddy on the host**: the **Activate & configure** tab of **Options > Plugins** shows ready-to-use `xcaddy` commands per plugin (under **Command line**) and a script that builds Caddy with all plugins. Your original Caddy is kept and can be restored.
+
+## Plugin reference
+
+Fields marked *optional* may stay empty. Durations are written like `30s`, `15m`, `12h`. Secret fields are never shown again after saving; leave them empty to keep the stored value.
+
+### Plausible Analytics
+
+Add the site in Plausible, enable the plugin and switch it on per host. Static files (css, js, images, fonts) and error responses are not counted.
+
+| Field | Default | Notes |
+|---|---|---|
+| Plausible URL | `https://plausible.io` | Change it when you host Plausible yourself |
+| Site domain | *optional* | Empty: each host reports as its first domain. Filled in: all hosts report to this site |
+
+### Umami Analytics
+
+Add the website in Umami, copy its website ID, enable the plugin and switch it on per host. Only pages are counted: URLs without extension, `.htm`, `.html` or `.php`.
+
+| Field | Default | Notes |
+|---|---|---|
+| Umami URL | required | Address of your Umami; `/api/send` is added automatically |
+| Default website ID | | Used for hosts not listed under **Websites per domain** |
+| Websites per domain | *optional* | `example.com <id>; shop.example.com <id>` |
+| Visitor IP header | *optional* | For example `CF-Connecting-IP` behind Cloudflare |
+
+Every host that uses Umami needs a website ID, either from the list or the default.
+
+### Dynamic DNS
+
+Keeps your DNS records on your current public IP. The credentials come from the chosen DNS plugin: fill that plugin in (for Cloudflare: **Settings > Certificates**). It does not need to be enabled, but it must be in your Caddy build.
+
+| Field | Default | Notes |
+|---|---|---|
+| DNS provider | `cloudflare` | Any of the DNS plugins below |
+| Domains | required | Per zone the zone and its subdomains, `@` is the zone itself: `example.com @ www; example.net home` |
+| Check interval | `30m` | |
+| IP versions | `ipv4 ipv6` | Or only `ipv4` / `ipv6` |
+
+### DNS providers
+
+Each one lets Caddy request certificates through the DNS provider (see [DNS plugins](#dns-plugins) below). Only one can be enabled.
+
+| Plugin | Fields | Where to get them |
+|---|---|---|
+| Cloudflare DNS | API token | Token with *Zone:DNS:Edit* and *Zone:Zone:Read*. Same value as on **Settings > Certificates** |
+| DuckDNS | Token | Top of the duckdns.org page after logging in |
+| DigitalOcean DNS | API token | Personal access token with read and write access to Domains |
+| Hetzner DNS | API token | Hetzner Console, read and write |
+| OVH DNS | Endpoint (`ovh-eu`), application key, application secret, consumer key | Token page of your region, for example `eu.api.ovh.com/createToken`, with GET, POST, PUT and DELETE on `/domain/zone/*` |
+| GoDaddy DNS | API key, API secret | Production key at developer.godaddy.com; GoDaddy limits API access to some accounts |
+| Google Cloud DNS | Project ID, service account key (*optional*) | Service account with the *DNS Administrator* role; upload its JSON key. Without a key the server's default credentials are used |
+| Namecheap DNS | Username, API key, client IP (*optional*), API endpoint | Enable API access and whitelist the server's public IP. Use the sandbox endpoint to test |
+| Amazon Route 53 | Access key ID, secret access key, region (*optional*), hosted zone ID (*optional*) | IAM user that may change the zone records. On EC2 with an instance role, leave both keys empty |
+| TransIP DNS | Login name, private key | Key pair under **Account > API** in the TransIP panel; upload the private key |
+
+### Coraza WAF
+
+Start with **DetectionOnly**, check the Caddy log for false positives, then switch to **On**.
+
+| Field | Default | Notes |
+|---|---|---|
+| Mode | `On` | `DetectionOnly` only logs attacks |
+| OWASP Core Rule Set | ticked | Built into the plugin |
+| Extra rules | plugin folder, `*.conf` | Upload your own `.conf` files, or a custom path such as `/etc/caddy/coraza/*.conf` |
+
+### Fail2ban
+
+Install fail2ban on the Caddy server, copy `caddy-banfile.conf` from the [plugin repository](https://github.com/Javex/caddy-fail2ban) to `/etc/fail2ban/action.d/` and add `action = caddy-banfile` to your jails. Banned visitors get a dropped connection.
+
+| Field | Default | Notes |
+|---|---|---|
+| Ban file | plugin folder, `banned-ips` | See [Plugin files](#plugin-files) for the Docker bind mount |
+
+### GeoIP (MaxMind)
+
+Visitors from a denied country get a `403`. On redirect hosts the redirect takes precedence. See [GeoIP database from MaxMind](#geoip-database-from-maxmind) for the download.
+
+| Field | Default | Notes |
+|---|---|---|
+| MaxMind account ID | *optional* | Needed for the download |
+| MaxMind license key | *optional* | Needed for the download |
+| Database | `GeoLite2-Country` | Or `GeoLite2-City` |
+| Path to database | plugin folder | Filled in by **Download now**, or upload/pick a `.mmdb` |
+| Only allow these countries | *optional* | ISO codes, for example `NL BE` |
+| Deny these countries | *optional* | For example `RU CN`; `UNK` is an unknown country |
+
+Fill in at least one of the two country fields.
+
+### CrowdSec bouncer
+
+Create a bouncer key with `cscli bouncers add caddy`.
+
+| Field | Default | Notes |
+|---|---|---|
+| LAPI URL | `http://127.0.0.1:8080` | CrowdSec Local API |
+| Bouncer API key | required | |
+| Ticker interval | `15s` | How often decisions are fetched |
+
+### Rate limit
+
+| Field | Default | Notes |
+|---|---|---|
+| Max. requests | `100` | Per visitor IP per window |
+| Window | `1m` | For example `10s`, `1m`, `1h` |
+
+### Caddy Defender
+
+| Field | Default | Notes |
+|---|---|---|
+| Action | `block` | `block` (403), `garbage` (nonsense), `drop` (close connection), `tarpit` (very slow) |
+| IP lists | `aws azurepubliccloud deepseek gcloud githubcopilot openai` | Names from the plugin or your own CIDR ranges |
+
+### Spamhaus DROP
+
+Caddy fetches the lists when the config loads; if a list cannot be reached, the config fails to load. Blocked visitors get a dropped connection. The plugin looks at the IP of the direct connection, so behind a proxy such as Cloudflare it blocks nothing.
+
+| Field | Default | Notes |
+|---|---|---|
+| IPv4 list | ticked | Spamhaus DROP v4 (JSON) |
+| IPv6 list | ticked | Spamhaus DROP v6 (JSON); tick at least one list |
+| Refresh interval | `24h` | Spamhaus asks not to fetch more than once an hour |
+
+### Cloudflare trusted proxies
+
+Only needed when your domains go through Cloudflare (orange cloud). The Cloudflare IP list is fetched automatically.
+
+| Field | Default | Notes |
+|---|---|---|
+| Refresh list every | `12h` | |
+
+### WebDAV
+
+WebDAV has no login of its own: protect the host with an access list.
+
+| Field | Default | Notes |
+|---|---|---|
+| Folder | plugin folder | All hosts share `.cpm-plugins/webdav`. With a custom path, `{host}` becomes the domain, so every host gets its own folder |
+| Path | `/webdav` | WebDAV is served under this path of the host |
+
+### Cache
+
+The backend decides with `Cache-Control` headers what may be cached; the TTL is the default. The build needs both modules from the command line.
+
+| Field | Default | Notes |
+|---|---|---|
+| Default TTL | `120s` | How long a response is kept |
 
 ## DNS plugins
 
