@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"cpm/internal/geoip"
 	"cpm/internal/i18n"
 	"cpm/internal/models"
 )
@@ -18,7 +19,24 @@ type PluginField struct {
 	// Toggle shows the fixed Default with a checkbox in front, stored as
 	// <key>_enabled ("on"/"off"); a field without a stored state is on.
 	Toggle bool
+	// Setting stores the field in this global setting instead of the plugin
+	// settings, so it stays in sync with the same field elsewhere in the UI.
+	Setting string
+	// Path makes the field a path that can point into the plugin's upload folder:
+	// "file" picks an uploaded file; any other value is a fixed name below the folder.
+	Path string
 }
+
+// Plugin categories; the UI shows them in the order of Categories.
+const (
+	CategoryAnalytics = "analytics"
+	CategoryDDNS      = "ddns"
+	CategoryDNS       = "dns"
+	CategorySecurity  = "security"
+	CategoryUtilities = "utilities"
+)
+
+var Categories = []string{CategoryAnalytics, CategoryDDNS, CategoryDNS, CategorySecurity, CategoryUtilities}
 
 // PluginDef describes a known Caddy plugin and the Caddyfile it produces.
 // Plugins must be compiled into Caddy (xcaddy); CPM only generates config.
@@ -27,6 +45,7 @@ type PluginField struct {
 type PluginDef struct {
 	Key          string
 	Name         string
+	Category     string
 	Module       string
 	ExtraModules []string
 	Fields       []PluginField
@@ -140,247 +159,28 @@ func words(s string) []string {
 	return strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' || r == ';' })
 }
 
+// dnsBlock renders a DNS provider with its non-empty settings as subdirectives.
+func dnsBlock(name string, def PluginDef, p models.Plugin, keys ...string) string {
+	var lines []string
+	for _, k := range keys {
+		if v := def.Value(p, k); v != "" {
+			lines = append(lines, "\t"+k+" "+quote(v))
+		}
+	}
+	if len(lines) == 0 {
+		return name
+	}
+	return name + " {\n" + strings.Join(lines, "\n") + "\n}"
+}
+
 var Plugins = []PluginDef{
+	// Analytics
 	{
-		Key:    "cloudflare",
-		Name:   "Cloudflare DNS",
-		Module: "github.com/caddy-dns/cloudflare",
-		DNS: func(def PluginDef, p models.Plugin, gs models.Settings) (string, error) {
-			token := strings.TrimSpace(gs.CloudflareAPIToken)
-			if token == "" {
-				return "", i18n.Errorf("plugin.err.cloudflare_token")
-			}
-			return "cloudflare " + quote(token), nil
-		},
-	},
-	{
-		Key:    "transip",
-		Name:   "TransIP DNS",
-		Module: "github.com/caddy-dns/transip",
-		Fields: []PluginField{
-			{Key: "login", Type: "text"},
-			{Key: "private_key", Type: "text", Placeholder: "/etc/caddy/transip.key"},
-		},
-		DNS: func(def PluginDef, p models.Plugin, gs models.Settings) (string, error) {
-			login, key := def.Value(p, "login"), def.Value(p, "private_key")
-			if login == "" || key == "" {
-				return "", i18n.Errorf("plugin.err.transip")
-			}
-			return "transip " + quote(login) + " " + quote(key), nil
-		},
-	},
-	{
-		Key:    "hetzner",
-		Name:   "Hetzner DNS",
-		Module: "github.com/caddy-dns/hetzner/v2",
-		Fields: []PluginField{
-			{Key: "api_token", Type: "password"},
-		},
-		DNS: func(def PluginDef, p models.Plugin, gs models.Settings) (string, error) {
-			token := def.Value(p, "api_token")
-			if token == "" {
-				return "", i18n.Errorf("plugin.err.hetzner_token")
-			}
-			return "hetzner " + quote(token), nil
-		},
-	},
-	{
-		Key:    "duckdns",
-		Name:   "DuckDNS",
-		Module: "github.com/caddy-dns/duckdns",
-		Fields: []PluginField{
-			{Key: "api_token", Type: "password"},
-		},
-		DNS: func(def PluginDef, p models.Plugin, gs models.Settings) (string, error) {
-			token := def.Value(p, "api_token")
-			if token == "" {
-				return "", i18n.Errorf("plugin.err.duckdns_token")
-			}
-			return "duckdns " + quote(token), nil
-		},
-	},
-	{
-		Key:    "dynamic_dns",
-		Name:   "Dynamic DNS",
-		Module: "github.com/mholt/caddy-dynamicdns",
-		Fields: []PluginField{
-			{Key: "provider", Type: "select", Default: "cloudflare"},
-			{Key: "domains", Type: "text", Placeholder: "example.com @ www; example.net home"},
-			{Key: "check_interval", Type: "text", Default: "30m"},
-			{Key: "versions", Type: "select", Options: []string{"ipv4 ipv6", "ipv4", "ipv6"}, Default: "ipv4 ipv6"},
-		},
-		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
-			provKey := def.Value(p, "provider")
-			prov, ok := dnsPlugins[provKey]
-			if !ok {
-				return nil, i18n.Errorf("plugin.err.dyndns_provider", strconv.Quote(provKey))
-			}
-			provArgs, err := prov.DNS(prov, in.Plugins[provKey], in.Settings)
-			if err != nil {
-				return nil, i18n.Errorf("plugin.err.dyndns_via", prov.Name, err)
-			}
-			var zones []string
-			for _, z := range strings.Split(def.Value(p, "domains"), ";") {
-				if f := words(z); len(f) > 0 {
-					if len(f) == 1 {
-						f = append(f, "@")
-					}
-					zones = append(zones, "\t\t"+strings.Join(f, " "))
-				}
-			}
-			if len(zones) == 0 {
-				return nil, i18n.Errorf("plugin.err.dyndns_domains")
-			}
-			return []string{fmt.Sprintf("dynamic_dns {\n\tprovider %s\n\tdomains {\n%s\n\t}\n\tcheck_interval %s\n\tversions %s\n}",
-				provArgs, strings.Join(zones, "\n"), def.Value(p, "check_interval"), def.Value(p, "versions"))}, nil
-		},
-	},
-	{
-		Key:    "cloudflare_ip",
-		Name:   "Cloudflare trusted proxies",
-		Module: "github.com/WeidiDeng/caddy-cloudflare-ip",
-		Fields: []PluginField{
-			{Key: "interval", Type: "text", Default: "12h"},
-		},
-		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
-			return []string{fmt.Sprintf("servers {\n\ttrusted_proxies cloudflare {\n\t\tinterval %s\n\t}\n}", def.Value(p, "interval"))}, nil
-		},
-	},
-	{
-		Key:     "crowdsec",
-		Name:    "CrowdSec bouncer",
-		Module:  "github.com/hslatman/caddy-crowdsec-bouncer/http",
-		PerHost: true,
-		Fields: []PluginField{
-			{Key: "api_url", Type: "text", Default: "http://127.0.0.1:8080"},
-			{Key: "api_key", Type: "password"},
-			{Key: "ticker_interval", Type: "text", Default: "15s"},
-		},
-		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
-			key := def.Value(p, "api_key")
-			if key == "" {
-				return nil, i18n.Errorf("plugin.err.crowdsec_key")
-			}
-			return []string{
-				"order crowdsec first",
-				fmt.Sprintf("crowdsec {\n\tapi_url %s\n\tapi_key %s\n\tticker_interval %s\n}",
-					quote(def.Value(p, "api_url")), quote(key), def.Value(p, "ticker_interval")),
-			}, nil
-		},
-		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
-			return []string{"crowdsec"}
-		},
-	},
-	{
-		Key:     "rate_limit",
-		Name:    "Rate limit",
-		Module:  "github.com/mholt/caddy-ratelimit",
-		PerHost: true,
-		Fields: []PluginField{
-			{Key: "events", Type: "number", Default: "100"},
-			{Key: "window", Type: "text", Default: "1m"},
-		},
-		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
-			return []string{"order rate_limit before basic_auth"}, nil
-		},
-		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
-			return []string{fmt.Sprintf("rate_limit {\n\tzone cpm_%s {\n\t\tkey {remote_host}\n\t\tevents %s\n\t\twindow %s\n\t}\n}",
-				siteKey, def.Value(p, "events"), def.Value(p, "window"))}
-		},
-	},
-	{
-		Key:      "geoip",
-		Name:     "GeoIP (MaxMind)",
-		Module:   "github.com/porech/caddy-maxmind-geolocation",
+		Key:      "plausible",
+		Name:     "Plausible Analytics",
+		Category: CategoryAnalytics,
+		Module:   "github.com/muety/caddy-plausible-plugin",
 		PerHost:  true,
-		Homepage: "https://github.com/porech/caddy-maxmind-geolocation",
-		Fields: []PluginField{
-			{Key: "db_path", Type: "text", Default: "/usr/share/GeoIP/GeoLite2-Country.mmdb"},
-			{Key: "allow_countries", Type: "text", Placeholder: "NL BE"},
-			{Key: "deny_countries", Type: "text", Placeholder: "RU CN"},
-		},
-		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
-			if def.Value(p, "allow_countries") == "" && def.Value(p, "deny_countries") == "" {
-				return nil, i18n.Errorf("plugin.err.geoip_countries")
-			}
-			return nil, nil
-		},
-		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
-			rules := []string{"\t\t\tdb_path " + quote(def.Value(p, "db_path"))}
-			for _, k := range []string{"allow_countries", "deny_countries"} {
-				if c := words(strings.ToUpper(def.Value(p, k))); len(c) > 0 {
-					rules = append(rules, "\t\t\t"+k+" "+strings.Join(c, " "))
-				}
-			}
-			return []string{
-				fmt.Sprintf("@cpm_geo_blocked {\n\tnot {\n\t\tmaxmind_geolocation {\n%s\n\t\t}\n\t}\n}", strings.Join(rules, "\n")),
-				"respond @cpm_geo_blocked 403",
-			}
-		},
-	},
-	{
-		Key:          "cache",
-		Name:         "Cache",
-		Module:       "github.com/caddyserver/cache-handler",
-		ExtraModules: []string{"github.com/darkweak/storages/otter/caddy"},
-		PerHost:      true,
-		Fields: []PluginField{
-			{Key: "ttl", Type: "text", Default: "120s"},
-		},
-		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
-			return []string{fmt.Sprintf("cache {\n\tttl %s\n\totter\n}", def.Value(p, "ttl"))}, nil
-		},
-		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
-			return []string{"cache"}
-		},
-	},
-	{
-		Key:      "defender",
-		Name:     "Caddy Defender",
-		Module:   "pkg.jsn.cam/caddy-defender",
-		PerHost:  true,
-		Homepage: "https://github.com/JasonLovesDoggo/caddy-defender",
-		Fields: []PluginField{
-			{Key: "responder", Type: "select", Options: []string{"block", "garbage", "drop", "tarpit"}, Default: "block"},
-			{Key: "ranges", Type: "text", Default: "aws azurepubliccloud deepseek gcloud githubcopilot openai"},
-		},
-		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
-			return []string{fmt.Sprintf("defender %s {\n\tranges %s\n}", def.Value(p, "responder"), strings.Join(words(def.Value(p, "ranges")), " "))}
-		},
-	},
-	{
-		Key:     "spamhaus",
-		Name:    "Spamhaus DROP",
-		Module:  "github.com/aaronfrancis635/caddy-spamhaus",
-		PerHost: true,
-		Fields: []PluginField{
-			{Key: "drop_v4", Type: "text", Toggle: true, Default: "https://www.spamhaus.org/drop/drop_v4.json"},
-			{Key: "drop_v6", Type: "text", Toggle: true, Default: "https://www.spamhaus.org/drop/drop_v6.json"},
-			{Key: "refresh_interval", Type: "text", Default: "24h"},
-		},
-		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
-			if len(spamhausLists(def, p)) == 0 {
-				return nil, i18n.Errorf("plugin.err.spamhaus_lists")
-			}
-			return nil, nil
-		},
-		// The matcher takes a single URL, so every list gets its own named matcher.
-		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
-			var out []string
-			for i, u := range spamhausLists(def, p) {
-				name := fmt.Sprintf("@cpm_spamhaus_%d", i+1)
-				out = append(out,
-					fmt.Sprintf("%s {\n\tspamhaus_drop %s {\n\t\trefresh_interval %s\n\t}\n}", name, quote(u), def.Value(p, "refresh_interval")),
-					"abort "+name)
-			}
-			return out
-		},
-	},
-	{
-		Key:     "plausible",
-		Name:    "Plausible Analytics",
-		Module:  "github.com/muety/caddy-plausible-plugin",
-		PerHost: true,
 		Fields: []PluginField{
 			{Key: "base_url", Type: "text", Default: "https://plausible.io"},
 			{Key: "domain_name", Type: "text", Placeholder: "example.com"},
@@ -398,10 +198,11 @@ var Plugins = []PluginDef{
 		},
 	},
 	{
-		Key:     "umami",
-		Name:    "Umami Analytics",
-		Module:  "github.com/jonaharagon/caddy-umami",
-		PerHost: true,
+		Key:      "umami",
+		Name:     "Umami Analytics",
+		Category: CategoryAnalytics,
+		Module:   "github.com/jonaharagon/caddy-umami",
+		PerHost:  true,
 		Fields: []PluginField{
 			{Key: "event_endpoint", Type: "text", Placeholder: "https://umami.example.com/api/send"},
 			{Key: "website_uuid", Type: "text"},
@@ -445,6 +246,440 @@ var Plugins = []PluginDef{
 				lines = append(lines, "\ttrusted_ip_header "+quote(v))
 			}
 			return []string{"umami {\n" + strings.Join(lines, "\n") + "\n}"}
+		},
+	},
+
+	// DDNS
+	{
+		Key:      "dynamic_dns",
+		Name:     "Dynamic DNS",
+		Category: CategoryDDNS,
+		Module:   "github.com/mholt/caddy-dynamicdns",
+		Fields: []PluginField{
+			{Key: "provider", Type: "select", Default: "cloudflare"},
+			{Key: "domains", Type: "text", Placeholder: "example.com @ www; example.net home"},
+			{Key: "check_interval", Type: "text", Default: "30m"},
+			{Key: "versions", Type: "select", Options: []string{"ipv4 ipv6", "ipv4", "ipv6"}, Default: "ipv4 ipv6"},
+		},
+		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
+			provKey := def.Value(p, "provider")
+			prov, ok := dnsPlugins[provKey]
+			if !ok {
+				return nil, i18n.Errorf("plugin.err.dyndns_provider", strconv.Quote(provKey))
+			}
+			provArgs, err := prov.DNS(prov, in.Plugins[provKey], in.Settings)
+			if err != nil {
+				return nil, i18n.Errorf("plugin.err.dyndns_via", prov.Name, err)
+			}
+			var zones []string
+			for _, z := range strings.Split(def.Value(p, "domains"), ";") {
+				if f := words(z); len(f) > 0 {
+					if len(f) == 1 {
+						f = append(f, "@")
+					}
+					zones = append(zones, "\t\t"+strings.Join(f, " "))
+				}
+			}
+			if len(zones) == 0 {
+				return nil, i18n.Errorf("plugin.err.dyndns_domains")
+			}
+			provArgs = strings.ReplaceAll(provArgs, "\n", "\n\t")
+			return []string{fmt.Sprintf("dynamic_dns {\n\tprovider %s\n\tdomains {\n%s\n\t}\n\tcheck_interval %s\n\tversions %s\n}",
+				provArgs, strings.Join(zones, "\n"), def.Value(p, "check_interval"), def.Value(p, "versions"))}, nil
+		},
+	},
+
+	// DNS
+	{
+		Key:      "cloudflare",
+		Name:     "Cloudflare DNS",
+		Category: CategoryDNS,
+		Module:   "github.com/caddy-dns/cloudflare",
+		Fields: []PluginField{
+			{Key: "api_token", Type: "password", Setting: models.KeyCloudflareAPIToken},
+		},
+		DNS: func(def PluginDef, p models.Plugin, gs models.Settings) (string, error) {
+			token := strings.TrimSpace(gs.CloudflareAPIToken)
+			if token == "" {
+				return "", i18n.Errorf("plugin.err.cloudflare_token")
+			}
+			return "cloudflare " + quote(token), nil
+		},
+	},
+	{
+		Key:      "duckdns",
+		Name:     "DuckDNS",
+		Category: CategoryDNS,
+		Module:   "github.com/caddy-dns/duckdns",
+		Fields: []PluginField{
+			{Key: "api_token", Type: "password"},
+		},
+		DNS: func(def PluginDef, p models.Plugin, gs models.Settings) (string, error) {
+			token := def.Value(p, "api_token")
+			if token == "" {
+				return "", i18n.Errorf("plugin.err.duckdns_token")
+			}
+			return "duckdns " + quote(token), nil
+		},
+	},
+	{
+		Key:      "digitalocean",
+		Name:     "DigitalOcean DNS",
+		Category: CategoryDNS,
+		Module:   "github.com/caddy-dns/digitalocean",
+		Fields: []PluginField{
+			{Key: "api_token", Type: "password"},
+		},
+		DNS: func(def PluginDef, p models.Plugin, gs models.Settings) (string, error) {
+			token := def.Value(p, "api_token")
+			if token == "" {
+				return "", i18n.Errorf("plugin.err.digitalocean_token")
+			}
+			return "digitalocean " + quote(token), nil
+		},
+	},
+	{
+		Key:      "hetzner",
+		Name:     "Hetzner DNS",
+		Category: CategoryDNS,
+		Module:   "github.com/caddy-dns/hetzner/v2",
+		Fields: []PluginField{
+			{Key: "api_token", Type: "password"},
+		},
+		DNS: func(def PluginDef, p models.Plugin, gs models.Settings) (string, error) {
+			token := def.Value(p, "api_token")
+			if token == "" {
+				return "", i18n.Errorf("plugin.err.hetzner_token")
+			}
+			return "hetzner " + quote(token), nil
+		},
+	},
+	{
+		Key:      "ovh",
+		Name:     "OVH DNS",
+		Category: CategoryDNS,
+		Module:   "github.com/caddy-dns/ovh",
+		Fields: []PluginField{
+			{Key: "endpoint", Type: "select", Options: []string{"ovh-eu", "ovh-ca", "ovh-us", "kimsufi-eu", "kimsufi-ca", "soyoustart-eu", "soyoustart-ca"}, Default: "ovh-eu"},
+			{Key: "application_key", Type: "text"},
+			{Key: "application_secret", Type: "password"},
+			{Key: "consumer_key", Type: "password"},
+		},
+		DNS: func(def PluginDef, p models.Plugin, gs models.Settings) (string, error) {
+			keys := []string{"endpoint", "application_key", "application_secret", "consumer_key"}
+			for _, k := range keys {
+				if def.Value(p, k) == "" {
+					return "", i18n.Errorf("plugin.err.ovh")
+				}
+			}
+			return dnsBlock("ovh", def, p, keys...), nil
+		},
+	},
+	{
+		Key:      "godaddy",
+		Name:     "GoDaddy DNS",
+		Category: CategoryDNS,
+		Module:   "github.com/caddy-dns/godaddy",
+		Fields: []PluginField{
+			{Key: "api_key", Type: "text"},
+			{Key: "api_secret", Type: "password"},
+		},
+		DNS: func(def PluginDef, p models.Plugin, gs models.Settings) (string, error) {
+			key, secret := def.Value(p, "api_key"), def.Value(p, "api_secret")
+			if key == "" || secret == "" {
+				return "", i18n.Errorf("plugin.err.godaddy")
+			}
+			return "godaddy " + quote(key+":"+secret), nil
+		},
+	},
+	{
+		Key:      "googleclouddns",
+		Name:     "Google Cloud DNS",
+		Category: CategoryDNS,
+		Module:   "github.com/caddy-dns/googleclouddns",
+		Fields: []PluginField{
+			{Key: "gcp_project", Type: "text"},
+			{Key: "gcp_application_default", Type: "text", Placeholder: "/etc/caddy/gcp-service-account.json", Path: PathFile},
+		},
+		DNS: func(def PluginDef, p models.Plugin, gs models.Settings) (string, error) {
+			if def.Value(p, "gcp_project") == "" {
+				return "", i18n.Errorf("plugin.err.googleclouddns")
+			}
+			return dnsBlock("googleclouddns", def, p, "gcp_project", "gcp_application_default"), nil
+		},
+	},
+	{
+		Key:      "namecheap",
+		Name:     "Namecheap DNS",
+		Category: CategoryDNS,
+		Module:   "github.com/caddy-dns/namecheap",
+		Fields: []PluginField{
+			{Key: "user", Type: "text"},
+			{Key: "api_key", Type: "password"},
+			{Key: "client_ip", Type: "text", Placeholder: "203.0.113.10"},
+			{Key: "api_endpoint", Type: "text", Default: "https://api.namecheap.com/xml.response"},
+		},
+		DNS: func(def PluginDef, p models.Plugin, gs models.Settings) (string, error) {
+			if def.Value(p, "user") == "" || def.Value(p, "api_key") == "" {
+				return "", i18n.Errorf("plugin.err.namecheap")
+			}
+			return dnsBlock("namecheap", def, p, "api_key", "user", "api_endpoint", "client_ip"), nil
+		},
+	},
+	{
+		Key:      "route53",
+		Name:     "Amazon Route 53",
+		Category: CategoryDNS,
+		Module:   "github.com/caddy-dns/route53",
+		Fields: []PluginField{
+			{Key: "access_key_id", Type: "text"},
+			{Key: "secret_access_key", Type: "password"},
+			{Key: "region", Type: "text", Placeholder: "us-east-1"},
+			{Key: "hosted_zone_id", Type: "text"},
+		},
+		DNS: func(def PluginDef, p models.Plugin, gs models.Settings) (string, error) {
+			if (def.Value(p, "access_key_id") == "") != (def.Value(p, "secret_access_key") == "") {
+				return "", i18n.Errorf("plugin.err.route53")
+			}
+			return dnsBlock("route53", def, p, "access_key_id", "secret_access_key", "region", "hosted_zone_id"), nil
+		},
+	},
+	{
+		Key:      "transip",
+		Name:     "TransIP DNS",
+		Category: CategoryDNS,
+		Module:   "github.com/caddy-dns/transip",
+		Fields: []PluginField{
+			{Key: "login", Type: "text"},
+			{Key: "private_key", Type: "text", Placeholder: "/etc/caddy/transip.key", Path: PathFile},
+		},
+		DNS: func(def PluginDef, p models.Plugin, gs models.Settings) (string, error) {
+			login, key := def.Value(p, "login"), def.Value(p, "private_key")
+			if login == "" || key == "" {
+				return "", i18n.Errorf("plugin.err.transip")
+			}
+			return "transip " + quote(login) + " " + quote(key), nil
+		},
+	},
+
+	// Security
+	{
+		Key:      "coraza",
+		Name:     "Coraza WAF",
+		Category: CategorySecurity,
+		Module:   "github.com/corazawaf/coraza-caddy/v2",
+		PerHost:  true,
+		Fields: []PluginField{
+			{Key: "rule_engine", Type: "select", Options: []string{"On", "DetectionOnly"}, Default: "On"},
+			{Key: "owasp_crs", Type: "text", Toggle: true, Default: "@owasp_crs/*.conf"},
+			{Key: "include", Type: "text", Placeholder: "/etc/caddy/coraza/*.conf", Path: "*.conf"},
+		},
+		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
+			return []string{"order coraza_waf first"}, nil
+		},
+		// The @ paths are embedded in the plugin and only resolve with load_owasp_crs.
+		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
+			rules := []string{"Include @coraza.conf-recommended"}
+			if FieldOn(p, "owasp_crs") {
+				rules = append(rules, "Include @crs-setup.conf.example", "Include @owasp_crs/*.conf")
+			}
+			if v := def.Value(p, "include"); v != "" {
+				rules = append(rules, "Include "+v)
+			}
+			rules = append(rules, "SecRuleEngine "+def.Value(p, "rule_engine"))
+			return []string{"coraza_waf {\n\tload_owasp_crs\n\tdirectives `\n\t\t" + strings.Join(rules, "\n\t\t") + "\n\t`\n}"}
+		},
+	},
+	{
+		Key:      "fail2ban",
+		Name:     "Fail2ban",
+		Category: CategorySecurity,
+		Module:   "github.com/Javex/caddy-fail2ban",
+		PerHost:  true,
+		Fields: []PluginField{
+			{Key: "banfile", Type: "text", Default: "/etc/caddy/banned-ips", Path: "banned-ips"},
+		},
+		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
+			return []string{
+				fmt.Sprintf("@cpm_fail2ban {\n\tfail2ban %s\n}", quote(def.Value(p, "banfile"))),
+				"abort @cpm_fail2ban",
+			}
+		},
+	},
+	{
+		Key:      "geoip",
+		Name:     "GeoIP (MaxMind)",
+		Category: CategorySecurity,
+		Module:   "github.com/porech/caddy-maxmind-geolocation",
+		PerHost:  true,
+		Homepage: "https://github.com/porech/caddy-maxmind-geolocation",
+		Fields: []PluginField{
+			{Key: "account_id", Type: "text", Placeholder: "123456"},
+			{Key: "license_key", Type: "password"},
+			{Key: "edition", Type: "select", Options: geoip.Editions, Default: geoip.Editions[0]},
+			{Key: "db_path", Type: "text", Default: "/usr/share/GeoIP/GeoLite2-Country.mmdb", Path: PathFile},
+			{Key: "allow_countries", Type: "text", Placeholder: "NL BE"},
+			{Key: "deny_countries", Type: "text", Placeholder: "RU CN"},
+		},
+		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
+			if def.Value(p, "allow_countries") == "" && def.Value(p, "deny_countries") == "" {
+				return nil, i18n.Errorf("plugin.err.geoip_countries")
+			}
+			return nil, nil
+		},
+		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
+			rules := []string{"\t\t\tdb_path " + quote(def.Value(p, "db_path"))}
+			for _, k := range []string{"allow_countries", "deny_countries"} {
+				if c := words(strings.ToUpper(def.Value(p, k))); len(c) > 0 {
+					rules = append(rules, "\t\t\t"+k+" "+strings.Join(c, " "))
+				}
+			}
+			return []string{
+				fmt.Sprintf("@cpm_geo_blocked {\n\tnot {\n\t\tmaxmind_geolocation {\n%s\n\t\t}\n\t}\n}", strings.Join(rules, "\n")),
+				"respond @cpm_geo_blocked 403",
+			}
+		},
+	},
+	{
+		Key:      "crowdsec",
+		Name:     "CrowdSec bouncer",
+		Category: CategorySecurity,
+		Module:   "github.com/hslatman/caddy-crowdsec-bouncer/http",
+		PerHost:  true,
+		Fields: []PluginField{
+			{Key: "api_url", Type: "text", Default: "http://127.0.0.1:8080"},
+			{Key: "api_key", Type: "password"},
+			{Key: "ticker_interval", Type: "text", Default: "15s"},
+		},
+		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
+			key := def.Value(p, "api_key")
+			if key == "" {
+				return nil, i18n.Errorf("plugin.err.crowdsec_key")
+			}
+			return []string{
+				"order crowdsec first",
+				fmt.Sprintf("crowdsec {\n\tapi_url %s\n\tapi_key %s\n\tticker_interval %s\n}",
+					quote(def.Value(p, "api_url")), quote(key), def.Value(p, "ticker_interval")),
+			}, nil
+		},
+		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
+			return []string{"crowdsec"}
+		},
+	},
+	{
+		Key:      "rate_limit",
+		Name:     "Rate limit",
+		Category: CategorySecurity,
+		Module:   "github.com/mholt/caddy-ratelimit",
+		PerHost:  true,
+		Fields: []PluginField{
+			{Key: "events", Type: "number", Default: "100"},
+			{Key: "window", Type: "text", Default: "1m"},
+		},
+		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
+			return []string{"order rate_limit before basic_auth"}, nil
+		},
+		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
+			return []string{fmt.Sprintf("rate_limit {\n\tzone cpm_%s {\n\t\tkey {remote_host}\n\t\tevents %s\n\t\twindow %s\n\t}\n}",
+				siteKey, def.Value(p, "events"), def.Value(p, "window"))}
+		},
+	},
+	{
+		Key:      "defender",
+		Name:     "Caddy Defender",
+		Category: CategorySecurity,
+		Module:   "pkg.jsn.cam/caddy-defender",
+		PerHost:  true,
+		Homepage: "https://github.com/JasonLovesDoggo/caddy-defender",
+		Fields: []PluginField{
+			{Key: "responder", Type: "select", Options: []string{"block", "garbage", "drop", "tarpit"}, Default: "block"},
+			{Key: "ranges", Type: "text", Default: "aws azurepubliccloud deepseek gcloud githubcopilot openai"},
+		},
+		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
+			return []string{fmt.Sprintf("defender %s {\n\tranges %s\n}", def.Value(p, "responder"), strings.Join(words(def.Value(p, "ranges")), " "))}
+		},
+	},
+	{
+		Key:      "spamhaus",
+		Name:     "Spamhaus DROP",
+		Category: CategorySecurity,
+		Module:   "github.com/aaronfrancis635/caddy-spamhaus",
+		PerHost:  true,
+		Fields: []PluginField{
+			{Key: "drop_v4", Type: "text", Toggle: true, Default: "https://www.spamhaus.org/drop/drop_v4.json"},
+			{Key: "drop_v6", Type: "text", Toggle: true, Default: "https://www.spamhaus.org/drop/drop_v6.json"},
+			{Key: "refresh_interval", Type: "text", Default: "24h"},
+		},
+		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
+			if len(spamhausLists(def, p)) == 0 {
+				return nil, i18n.Errorf("plugin.err.spamhaus_lists")
+			}
+			return nil, nil
+		},
+		// The matcher takes a single URL, so every list gets its own named matcher.
+		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
+			var out []string
+			for i, u := range spamhausLists(def, p) {
+				name := fmt.Sprintf("@cpm_spamhaus_%d", i+1)
+				out = append(out,
+					fmt.Sprintf("%s {\n\tspamhaus_drop %s {\n\t\trefresh_interval %s\n\t}\n}", name, quote(u), def.Value(p, "refresh_interval")),
+					"abort "+name)
+			}
+			return out
+		},
+	},
+
+	// Utilities
+	{
+		Key:      "cloudflare_ip",
+		Name:     "Cloudflare trusted proxies",
+		Category: CategoryUtilities,
+		Module:   "github.com/WeidiDeng/caddy-cloudflare-ip",
+		Fields: []PluginField{
+			{Key: "interval", Type: "text", Default: "12h"},
+		},
+		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
+			return []string{fmt.Sprintf("servers {\n\ttrusted_proxies cloudflare {\n\t\tinterval %s\n\t}\n}", def.Value(p, "interval"))}, nil
+		},
+	},
+	{
+		Key:      "webdav",
+		Name:     "WebDAV",
+		Category: CategoryUtilities,
+		Module:   "github.com/mholt/caddy-webdav",
+		PerHost:  true,
+		Fields: []PluginField{
+			{Key: "root", Type: "text", Default: "/srv/webdav", Path: "."},
+			{Key: "prefix", Type: "text", Default: "/webdav"},
+		},
+		// route keeps webdav ahead of reverse_proxy and file_server without a global order.
+		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
+			prefix := strings.TrimRight(def.Value(p, "prefix"), "/")
+			if prefix == "" {
+				return []string{fmt.Sprintf("route {\n\twebdav {\n\t\troot %s\n\t}\n}", quote(def.Value(p, "root")))}
+			}
+			if !strings.HasPrefix(prefix, "/") {
+				prefix = "/" + prefix
+			}
+			return []string{fmt.Sprintf("route %s/* {\n\twebdav {\n\t\troot %s\n\t\tprefix %s\n\t}\n}",
+				prefix, quote(def.Value(p, "root")), prefix)}
+		},
+	},
+	{
+		Key:          "cache",
+		Name:         "Cache",
+		Category:     CategoryUtilities,
+		Module:       "github.com/caddyserver/cache-handler",
+		ExtraModules: []string{"github.com/darkweak/storages/otter/caddy"},
+		PerHost:      true,
+		Fields: []PluginField{
+			{Key: "ttl", Type: "text", Default: "120s"},
+		},
+		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
+			return []string{fmt.Sprintf("cache {\n\tttl %s\n\totter\n}", def.Value(p, "ttl"))}, nil
+		},
+		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
+			return []string{"cache"}
 		},
 	},
 }

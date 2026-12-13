@@ -166,6 +166,12 @@ func hostFileName(kind string, id int64, domains []string) string {
 func render(in Input) (*rendered, error) {
 	r := &rendered{}
 
+	plugins, err := resolvePluginPaths(in.Plugins, in.Settings)
+	if err != nil {
+		return nil, err
+	}
+	in.Plugins = plugins
+
 	global, err := globalOptions(in)
 	if err != nil {
 		return nil, err

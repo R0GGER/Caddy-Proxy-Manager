@@ -175,6 +175,19 @@ body {
   --tblr-icon-size: 1rem;
 }
 
+.app-footer-eu {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.app-footer-eu-flag {
+  width: 1.5em;
+  height: 1em;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
 .table thead th {
   background: var(--npm-surface-muted);
   color: var(--npm-muted);

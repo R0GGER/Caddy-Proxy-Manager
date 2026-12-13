@@ -79,6 +79,8 @@ type config struct {
 	flat     string
 	files    []File
 	certs    []models.Certificate
+	// force makes Caddy reload even when the config did not change.
+	force bool
 }
 
 func build(in Input) (config, error) {
@@ -156,7 +158,14 @@ func (a *Applier) Mutate(userID int64, note string, fn func(tx *models.Store) er
 
 // Apply pushes the current database state to Caddy.
 func (a *Applier) Apply(userID int64, note string) error {
-	return a.apply(userID, note, false)
+	return a.apply(userID, note, false, false)
+}
+
+// Reload pushes the current database state to Caddy and makes Caddy reload
+// even when the config is unchanged, so files the plugins read (such as the
+// GeoIP database) are read again.
+func (a *Applier) Reload(userID int64, note string) error {
+	return a.apply(userID, note, true, true)
 }
 
 // Reissue makes Caddy obtain new certificates for names. Caddy keeps its
@@ -202,7 +211,7 @@ func (a *Applier) Reissue(userID int64, note string, names []string, remove func
 
 // apply pushes the current database state to Caddy; with skipUnchanged no
 // history entry is added when the config equals the latest one.
-func (a *Applier) apply(userID int64, note string, skipUnchanged bool) error {
+func (a *Applier) apply(userID int64, note string, skipUnchanged, force bool) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
@@ -215,6 +224,7 @@ func (a *Applier) apply(userID int64, note string, skipUnchanged bool) error {
 		_ = a.store.RecordApply(time.Now().Unix(), err.Error())
 		return err
 	}
+	cfg.force = force
 	client := NewClient(in.Settings.CaddyAdminURL)
 	if _, err := client.Adapt(cfg.flat); err != nil {
 		var apiErr *APIError
@@ -265,6 +275,9 @@ func (a *Applier) load(client *Client, cfg config, userID int64, note string, sk
 	}
 	text := cfg.flat
 	load := client.Load
+	if cfg.force {
+		load = client.Reload
+	}
 	if usesTemplates(cfg.settings, cfg.flat) {
 		if err := WriteTemplateAssets(cfg.settings.FileRoot()); err != nil {
 			return fail(err)
@@ -345,7 +358,7 @@ func (a *Applier) StartupApply() {
 		log.Printf("caddy: %d unchanged versions removed from history", removed)
 	}
 	for attempt := 1; attempt <= 5; attempt++ {
-		err := a.apply(0, i18n.T(i18n.Default, "note.startup_apply"), true)
+		err := a.apply(0, i18n.T(i18n.Default, "note.startup_apply"), true, false)
 		if err == nil {
 			log.Printf("caddy: config applied at startup")
 			return

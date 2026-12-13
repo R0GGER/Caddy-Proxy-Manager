@@ -71,6 +71,9 @@ func TestMessageKeysExist(t *testing.T) {
 		add("errorpage."+code+".title", "errorpages.go")
 		add("errorpage."+code+".text", "errorpages.go")
 	}
+	for _, c := range caddy.Categories {
+		add("plugins.category."+c, "plugins.go")
+	}
 	for _, p := range caddy.Plugins {
 		add("plugin."+p.Key+".description", "plugins.go")
 		add("plugin."+p.Key+".setup", "plugins.go")

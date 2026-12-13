@@ -16,21 +16,30 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 FROM --platform=$BUILDPLATFORM ${CADDY_BUILDER_IMAGE} AS caddy
 ARG TARGETOS TARGETARCH
 ARG CADDY_PLUGINS="\
-    github.com/caddy-dns/cloudflare \
-    github.com/caddy-dns/transip \
-    github.com/caddy-dns/hetzner/v2 \
-    github.com/caddy-dns/duckdns \
+    github.com/muety/caddy-plausible-plugin \
+    github.com/jonaharagon/caddy-umami \
     github.com/mholt/caddy-dynamicdns \
-    github.com/WeidiDeng/caddy-cloudflare-ip \
+    github.com/caddy-dns/cloudflare \
+    github.com/caddy-dns/duckdns \
+    github.com/caddy-dns/digitalocean \
+    github.com/caddy-dns/hetzner/v2 \
+    github.com/caddy-dns/ovh \
+    github.com/caddy-dns/godaddy \
+    github.com/caddy-dns/googleclouddns \
+    github.com/caddy-dns/namecheap \
+    github.com/caddy-dns/route53 \
+    github.com/caddy-dns/transip \
+    github.com/corazawaf/coraza-caddy/v2 \
+    github.com/Javex/caddy-fail2ban \
+    github.com/porech/caddy-maxmind-geolocation \
     github.com/hslatman/caddy-crowdsec-bouncer/http \
     github.com/mholt/caddy-ratelimit \
-    github.com/porech/caddy-maxmind-geolocation \
-    github.com/caddyserver/cache-handler \
-    github.com/darkweak/storages/otter/caddy \
     pkg.jsn.cam/caddy-defender \
     github.com/aaronfrancis635/caddy-spamhaus \
-    github.com/muety/caddy-plausible-plugin \
-    github.com/jonaharagon/caddy-umami"
+    github.com/WeidiDeng/caddy-cloudflare-ip \
+    github.com/mholt/caddy-webdav \
+    github.com/caddyserver/cache-handler \
+    github.com/darkweak/storages/otter/caddy"
 RUN mkdir -p /out && if [ -n "$CADDY_PLUGINS" ]; then \
       set --; for p in $CADDY_PLUGINS; do set -- "$@" --with "$p"; done; \
       CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH xcaddy build "$@" --output /out/caddy; \

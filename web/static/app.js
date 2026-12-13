@@ -54,10 +54,22 @@
     root.querySelectorAll('textarea[data-editor]').forEach((el) => el._cm && el._cm.refresh());
   }
 
+  // goTo navigates to url; a url that only differs from the current page in
+  // its #hash would just scroll, so the page is reloaded instead.
+  function goTo(url) {
+    const next = new URL(url, window.location.href);
+    if (next.pathname + next.search === window.location.pathname + window.location.search) {
+      window.location.hash = next.hash;
+      window.location.reload();
+      return;
+    }
+    window.location.href = next.href;
+  }
+
   function followRedirect(res) {
     const to = res.headers.get('X-Redirect');
     if (to) {
-      window.location.href = to;
+      goTo(to);
       return true;
     }
     return false;
@@ -189,11 +201,12 @@
     const progress = form.querySelector('[data-upload-progress]');
     const bar = progress?.querySelector('.progress-bar');
     const status = form.querySelector('[data-upload-status]');
-    const btn = form.querySelector('[type="submit"]');
+    const btn = e.submitter || form.querySelector('[type="submit"]');
     btn?.classList.add('btn-loading');
     if (progress) progress.hidden = false;
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', form.action);
+    // getAttribute: a control named "action" would shadow form.action.
+    xhr.open('POST', form.getAttribute('action'));
     xhr.setRequestHeader('X-Requested-With', 'fetch');
     xhr.setRequestHeader('X-CSRF-Token', csrf);
     xhr.upload.addEventListener('progress', (ev) => {
@@ -210,11 +223,11 @@
     };
     xhr.addEventListener('load', () => {
       const to = xhr.getResponseHeader('X-Redirect');
-      if (to) window.location.href = to;
+      if (to) goTo(to);
       else done(t('js.save_failed', xhr.status));
     });
     xhr.addEventListener('error', () => done(t('js.save_failed', 'network')));
-    xhr.send(new FormData(form));
+    xhr.send(new FormData(form, e.submitter));
   });
 
   // data-confirm-replace asks for confirmation when the form submits mode=replace.

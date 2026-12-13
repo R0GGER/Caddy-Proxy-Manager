@@ -211,7 +211,7 @@ func (h FileHost) DomainList() []string { return SplitList(h.Domains) }
 var folderRe = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
 
 // ValidFolder reports whether folder is a relative path below the file server
-// root that does not escape it and is not the template folder.
+// root that does not escape it and is not the template or plugin folder.
 func ValidFolder(folder string) bool {
 	if !folderRe.MatchString(folder) {
 		return false
@@ -222,7 +222,7 @@ func ValidFolder(folder string) bool {
 			return false
 		}
 	}
-	return !strings.EqualFold(segs[0], TemplateAssetsDir)
+	return !strings.EqualFold(segs[0], TemplateAssetsDir) && !strings.EqualFold(segs[0], PluginAssetsDir)
 }
 
 // HideList and IndexList keep the case of the names: file names are case

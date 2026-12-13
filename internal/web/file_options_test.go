@@ -59,6 +59,9 @@ func TestParseFileFormOptions(t *testing.T) {
 	if models.ValidFolder(".CPM-assets") || !models.ValidFolder("media/.cpm-assets") {
 		t.Error("only the template folder itself must be reserved")
 	}
+	if models.ValidFolder(".cpm-plugins") || models.ValidFolder(".CPM-Plugins/geoip") || !models.ValidFolder("media/.cpm-plugins") {
+		t.Error("only the plugin folder itself must be reserved")
+	}
 
 	// A domain error still keeps the options for the re-rendered form.
 	r = fileFormRequest(url.Values{"domains": {"bad domain!"}, "layout": {"list"}})

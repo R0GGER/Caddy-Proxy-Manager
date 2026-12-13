@@ -327,7 +327,7 @@ func TestGenerateExtraPlugins(t *testing.T) {
 		"duckdns":       {Key: "duckdns", Enabled: true, Settings: map[string]string{"api_token": "dt"}},
 		"dynamic_dns":   {Key: "dynamic_dns", Enabled: true, Settings: map[string]string{"provider": "duckdns", "domains": "me.duckdns.org; example.com @ www"}},
 		"cloudflare_ip": {Key: "cloudflare_ip", Enabled: true},
-		"geoip":         {Key: "geoip", Enabled: true, Settings: map[string]string{"allow_countries": "nl, be"}},
+		"geoip":         {Key: "geoip", Enabled: true, Settings: map[string]string{"db_path": "/geo/country.mmdb", "allow_countries": "nl, be"}},
 		"cache":         {Key: "cache", Enabled: true},
 		"defender":      {Key: "defender", Enabled: true},
 		"spamhaus":      {Key: "spamhaus", Enabled: true},
@@ -346,6 +346,7 @@ func TestGenerateExtraPlugins(t *testing.T) {
 		"\t\t\tme.duckdns.org @\n\t\t\texample.com @ www\n",
 		"trusted_proxies cloudflare {",
 		"cache {\n\t\tttl 120s\n\t\totter\n\t}",
+		"db_path /geo/country.mmdb",
 		"allow_countries NL BE",
 		"respond @cpm_geo_blocked 403",
 		"defender block {\n\t\tranges aws azurepubliccloud deepseek gcloud githubcopilot openai\n\t}",
@@ -376,6 +377,108 @@ func TestGenerateExtraPlugins(t *testing.T) {
 	in.Plugins["hetzner"] = models.Plugin{Key: "hetzner", Enabled: true, Settings: map[string]string{"api_token": "h"}}
 	if _, err := Generate(in); err == nil || !strings.Contains(err.Error(), "two DNS plugins") {
 		t.Errorf("expected two DNS plugins error, got %v", err)
+	}
+}
+
+func TestGenerateNewPlugins(t *testing.T) {
+	in := baseInput()
+	in.Plugins = map[string]models.Plugin{
+		"ovh": {Key: "ovh", Enabled: true, Settings: map[string]string{
+			"application_key": "ak", "application_secret": "as", "consumer_key": "ck"}},
+		"dynamic_dns": {Key: "dynamic_dns", Enabled: true, Settings: map[string]string{"provider": "ovh", "domains": "example.com"}},
+		"coraza":      {Key: "coraza", Enabled: true, Settings: map[string]string{"rule_engine": "DetectionOnly"}},
+		"fail2ban":    {Key: "fail2ban", Enabled: true},
+		"webdav":      {Key: "webdav", Enabled: true, Settings: map[string]string{"root": "/srv/dav/{host}", "prefix": "/dav/"}},
+	}
+	in.ProxyHosts = []models.ProxyHost{
+		{ID: 1, Domains: "a.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "app:80", Enabled: true,
+			HostLinks: models.HostLinks{Plugins: []string{"coraza", "fail2ban", "webdav"}}},
+	}
+	got, err := Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"acme_dns ovh {\n\t\tendpoint ovh-eu\n\t\tapplication_key ak\n\t\tapplication_secret as\n\t\tconsumer_key ck\n\t}",
+		"provider ovh {\n\t\t\tendpoint ovh-eu",
+		"order coraza_waf first",
+		"coraza_waf {\n\t\tload_owasp_crs\n\t\tdirectives `\n\t\t\tInclude @coraza.conf-recommended\n\t\t\tInclude @crs-setup.conf.example\n\t\t\tInclude @owasp_crs/*.conf\n\t\t\tSecRuleEngine DetectionOnly\n\t\t`\n\t}",
+		"@cpm_fail2ban {\n\t\tfail2ban /file_server/.cpm-plugins/fail2ban/banned-ips\n\t}",
+		"abort @cpm_fail2ban",
+		"route /dav/* {\n\t\twebdav {\n\t\t\troot \"/srv/dav/{host}\"\n\t\t\tprefix /dav\n\t\t}\n\t}",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+
+	in.Plugins["coraza"] = models.Plugin{Key: "coraza", Enabled: true, Settings: map[string]string{"owasp_crs_enabled": "off"}}
+	if got, err = Generate(in); err != nil || strings.Contains(got, "@owasp_crs") || !strings.Contains(got, "SecRuleEngine On") {
+		t.Errorf("CRS off (err %v):\n%s", err, got)
+	}
+
+	in.Plugins["ovh"] = models.Plugin{Key: "ovh", Enabled: true}
+	if _, err := Generate(in); err == nil {
+		t.Error("expected an error for OVH without keys")
+	}
+	in.Plugins = map[string]models.Plugin{
+		"route53": {Key: "route53", Enabled: true, Settings: map[string]string{"access_key_id": "AKI"}},
+	}
+	if _, err := Generate(in); err == nil {
+		t.Error("expected an error for Route 53 with only an access key ID")
+	}
+	in.Plugins["route53"] = models.Plugin{Key: "route53", Enabled: true}
+	if got, err := Generate(in); err != nil || !strings.Contains(got, "acme_dns route53\n") {
+		t.Errorf("Route 53 with instance role (err %v):\n%s", err, got)
+	}
+}
+
+func TestResolvePluginPaths(t *testing.T) {
+	root := t.TempDir()
+	st := models.Settings{FileServerRoot: filepath.ToSlash(root)}
+	dir := st.PluginDir("coraza")
+	plugins := map[string]models.Plugin{
+		"geoip":  {Key: "geoip", Enabled: true, Settings: map[string]string{"db_path": "GeoLite2-Country.mmdb", "db_path_source": "folder"}},
+		"transip": {Key: "transip", Enabled: true, Settings: map[string]string{"private_key": "/etc/caddy/transip.key"}},
+		"webdav": {Key: "webdav", Enabled: true},
+		"coraza": {Key: "coraza", Enabled: true},
+	}
+	got, err := resolvePluginPaths(plugins, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := got["geoip"].Settings["db_path"]; v != st.PluginDir("geoip")+"/GeoLite2-Country.mmdb" {
+		t.Errorf("geoip folder path: %q", v)
+	}
+	if v := got["transip"].Settings["private_key"]; v != "/etc/caddy/transip.key" {
+		t.Errorf("stored value without source must stay custom: %q", v)
+	}
+	if v := got["webdav"].Settings["root"]; v != st.PluginDir("webdav") {
+		t.Errorf("webdav root: %q", v)
+	}
+	if v := got["coraza"].Settings["include"]; v != "" {
+		t.Errorf("empty coraza folder must not be included: %q", v)
+	}
+	if plugins["geoip"].Settings["db_path"] != "GeoLite2-Country.mmdb" || plugins["webdav"].Settings != nil {
+		t.Error("input plugins were modified")
+	}
+
+	if err := os.MkdirAll(filepath.FromSlash(dir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(filepath.FromSlash(dir), "rules.conf"), []byte("#"), 0o644)
+	got, _ = resolvePluginPaths(plugins, st)
+	if v := got["coraza"].Settings["include"]; v != dir+"/*.conf" {
+		t.Errorf("coraza include: %q", v)
+	}
+
+	plugins["geoip"] = models.Plugin{Key: "geoip", Enabled: true, Settings: map[string]string{"db_path_source": "folder"}}
+	if _, err := resolvePluginPaths(plugins, st); err == nil || !strings.Contains(strings.ReplaceAll(err.Error(), "_", " "), "no file") {
+		t.Errorf("expected no_file error, got %v", err)
+	}
+	plugins["geoip"] = models.Plugin{Key: "geoip", Enabled: true, Settings: map[string]string{"db_path": "/x.mmdb", "db_path_source": "custom"}}
+	if got, _ := resolvePluginPaths(plugins, st); got["geoip"].Settings["db_path"] != "/x.mmdb" {
+		t.Errorf("custom path changed: %q", got["geoip"].Settings["db_path"])
 	}
 }
 

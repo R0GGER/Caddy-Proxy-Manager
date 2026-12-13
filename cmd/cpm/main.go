@@ -136,6 +136,7 @@ func run() int {
 	defer stop()
 	go monitor.Start(ctx)
 	go web.RunCertCleanup(ctx, store, applier)
+	go web.RunGeoIPUpdates(ctx, store, applier)
 
 	go func() {
 		log.Printf("Caddy Proxy Manager listening on %s (data: %s)", cfg.Addr, cfg.DataDir)

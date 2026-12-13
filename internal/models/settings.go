@@ -328,6 +328,16 @@ func (s Settings) TemplateAssetsPath() string {
 	return s.FilePath(TemplateAssetsDir)
 }
 
+// PluginAssetsDir is the folder below the file server root that holds the
+// uploaded plugin files; no file host may use it as folder.
+const PluginAssetsDir = ".cpm-plugins"
+
+// PluginRoot returns the plugin files folder as Caddy sees it.
+func (s Settings) PluginRoot() string { return s.FilePath(PluginAssetsDir) }
+
+// PluginDir returns the files folder of one plugin as Caddy sees it.
+func (s Settings) PluginDir(key string) string { return s.PluginRoot() + "/" + key }
+
 // CaddyDir returns the config dir as Caddy sees it.
 func (s Settings) CaddyDir() string {
 	if s.CaddyConfigDir != "" {

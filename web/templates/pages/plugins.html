@@ -3,12 +3,13 @@
 <div class="card">
 <div class="card-header">
   <ul class="nav nav-tabs card-header-tabs" role="tablist">
-    <li class="nav-item" role="presentation"><a href="#tab-plugin-hosts" class="nav-link{{if not .Manage}} active{{end}}" data-bs-toggle="tab" role="tab"><i class="ti ti-server icon me-2"></i>{{t "plugin_options.tab_hosts"}}</a></li>
+    <li class="nav-item" role="presentation"><a href="#tab-plugin-hosts" class="nav-link{{if not (or .Manage .Upload)}} active{{end}}" data-bs-toggle="tab" role="tab"><i class="ti ti-server icon me-2"></i>{{t "plugin_options.tab_hosts"}}</a></li>
     <li class="nav-item" role="presentation"><a href="#tab-plugin-manage" class="nav-link{{if .Manage}} active{{end}}" data-bs-toggle="tab" role="tab"><i class="ti ti-settings icon me-2"></i>{{t "plugin_options.manage"}}</a></li>
+    <li class="nav-item" role="presentation"><a href="#tab-plugin-upload" class="nav-link{{if .Upload}} active{{end}}" data-bs-toggle="tab" role="tab"><i class="ti ti-upload icon me-2"></i>{{t "plugin_options.tab_upload"}}</a></li>
   </ul>
 </div>
 <div class="card-body tab-content">
-<div class="tab-pane{{if not .Manage}} active show{{end}}" id="tab-plugin-hosts" role="tabpanel">
+<div class="tab-pane{{if not (or .Manage .Upload)}} active show{{end}}" id="tab-plugin-hosts" role="tabpanel">
 <p class="text-secondary">{{th "plugin_options.intro"}}</p>
 {{if or .PerHost .Global}}
 <form method="post" action="/options/plugins">
@@ -70,7 +71,10 @@
 <div class="tab-pane{{if .Manage}} active show{{end}}" id="tab-plugin-manage" role="tabpanel">
 <p class="text-secondary">{{th "plugins.intro"}}</p>
 {{$open := .Open}}
-<div class="accordion accordion-inverted plugin-accordion" id="plugin-list">
+<div id="plugin-list">
+{{range .Groups}}
+<h4 class="subheader mt-3 mb-2">{{tk "plugins.category." .Category}}</h4>
+<div class="accordion accordion-inverted plugin-accordion">
   {{range .Cards}}
   {{$plugin := .Def.Key}}
   {{$isOpen := eq $plugin $open}}
@@ -88,10 +92,11 @@
       </button>
     </h2>
     <div id="plugin-{{$plugin}}" class="accordion-collapse collapse{{if $isOpen}} show{{end}}" data-bs-parent="#plugin-list">
-      <form method="post" action="/options/plugins/{{$plugin}}" class="accordion-body">
+      <form method="post" action="/options/plugins/{{$plugin}}" class="accordion-body"{{if .Def.UsesFiles}} enctype="multipart/form-data" data-upload{{end}}>
         <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
         <p class="text-secondary">{{tk "plugin." $plugin ".description"}}</p>
 
+        {{if $.D.ShowBuild}}
         <div class="accordion accordion-inverted plugin-accordion mb-3">
           <div class="accordion-item">
             <h3 class="accordion-header">
@@ -122,6 +127,7 @@
             </div>
           </div>
         </div>
+        {{end}}
 
         <div class="mb-3"><span class="text-secondary">{{t "plugins.module"}}</span> <code>{{.Def.Module}}</code></div>
         <div class="mb-3"><strong>{{t "plugins.setup"}}</strong> {{tk "plugin." $plugin ".setup"}}</div>
@@ -141,7 +147,35 @@
         {{range .Fields}}
         <div class="mb-3">
           <label class="form-label" for="{{$plugin}}-{{.Key}}">{{tk "plugin." $plugin ".field." .Key ".label"}}</label>
-          {{if eq .Type "password"}}
+          {{if .Path}}
+          {{$key := .Key}}
+          <select class="form-select mb-2" name="{{.Key}}_source" aria-label="{{tk "plugin." $plugin ".field." .Key ".label"}}">
+            <option value="folder" {{if eq .Source "folder"}}selected{{end}}>{{t "plugins.path_source.folder"}}</option>
+            <option value="custom" {{if eq .Source "custom"}}selected{{end}}>{{t "plugins.path_source.custom"}}</option>
+          </select>
+          <div data-show-when="{{.Key}}_source=folder" {{if ne .Source "folder"}}hidden{{end}}>
+            {{if eq .Path "file"}}
+            {{if or .Files .FileMissing}}
+            <select class="form-select mb-2" id="{{$plugin}}-{{.Key}}" name="{{.Key}}_file">
+              <option value="">{{t "plugins.path_file_none"}}</option>
+              {{$cur := .File}}
+              {{range .Files}}<option value="{{.Name}}" {{if eq .Name $cur}}selected{{end}}>{{.Name}}</option>{{end}}
+              {{if .FileMissing}}<option value="{{$cur}}" selected>{{$cur}}</option>{{end}}
+            </select>
+            <input type="file" class="form-control" name="{{.Key}}_upload" aria-label="{{t "plugins.path_upload"}}">
+            <small class="form-hint">{{t "plugins.path_upload"}} {{th "plugins.path_file_hint" .FolderPath}}</small>
+            {{else}}
+            <input type="file" class="form-control" id="{{$plugin}}-{{.Key}}" name="{{.Key}}_upload" aria-label="{{t "plugins.path_upload_only"}}">
+            <small class="form-hint">{{t "plugins.path_upload_only"}} {{th "plugins.path_file_hint" .FolderPath}}</small>
+            {{end}}
+            {{else}}
+            <input type="text" class="form-control font-monospace" value="{{.FolderPath}}" readonly aria-label="{{tk "plugin." $plugin ".field." $key ".label"}}">
+            {{end}}
+          </div>
+          <div data-show-when="{{.Key}}_source=custom" {{if ne .Source "custom"}}hidden{{end}}>
+            <input type="text" class="form-control" {{if ne .Path "file"}}id="{{$plugin}}-{{.Key}}"{{end}} name="{{.Key}}" value="{{or .Value .Default}}" placeholder="{{or .Placeholder .Default}}">
+          </div>
+          {{else if eq .Type "password"}}
           <input type="password" class="form-control" id="{{$plugin}}-{{.Key}}" name="{{.Key}}" autocomplete="new-password"
                  placeholder="{{if .HasSet}}{{t "common.secret_set"}}{{else}}{{t "common.not_set"}}{{end}}">
           {{else if eq .Type "select"}}
@@ -165,12 +199,19 @@
 
         <div class="d-flex justify-content-between align-items-center">
           <a href="{{.DevURL}}" target="_blank" rel="noopener">{{t "plugins.developer" .DevURL}}</a>
-          <button type="submit" class="btn btn-primary"><i class="ti ti-device-floppy icon"></i><span class="ms-1">{{t "common.save"}}</span></button>
+          <div class="btn-list">
+            {{if eq $plugin "geoip"}}
+            <button type="submit" name="geoip_download" value="on" class="btn"><i class="ti ti-cloud-download icon"></i><span class="ms-1">{{t "plugins.geoip_download"}}</span></button>
+            {{end}}
+            <button type="submit" class="btn btn-primary"><i class="ti ti-device-floppy icon"></i><span class="ms-1">{{t "common.save"}}</span></button>
+          </div>
         </div>
       </form>
     </div>
   </div>
   {{end}}
+</div>
+{{end}}
 </div>
 
 {{if .ShowBuild}}
@@ -222,6 +263,80 @@
     </div>
   </div>
 </div>
+{{end}}
+</div>
+
+<div class="tab-pane{{if .Upload}} active show{{end}}" id="tab-plugin-upload" role="tabpanel">
+<p class="text-secondary">{{th "plugin_files.intro"}}</p>
+{{if .Unreachable}}
+<div class="alert alert-warning" role="alert">
+  <div class="d-flex">
+    <div class="me-2"><i class="ti ti-alert-triangle icon"></i></div>
+    <div>{{t "files.unreachable" .FileRoot}}</div>
+  </div>
+</div>
+{{else if .Files}}
+{{$max := .MaxUpload}}
+{{range .Files}}
+{{$key := .Def.Key}}
+<div class="card mb-3" id="plugin-files-{{$key}}">
+  <div class="card-header">
+    <h3 class="card-title"><a href="/options/plugins?tab=manage&amp;open={{$key}}#plugin-{{$key}}" class="text-reset">{{.Def.Name}}</a></h3>
+    <div class="card-actions"><code>{{.Dir}}</code></div>
+  </div>
+  <div class="card-body">
+    <form method="post" action="/options/plugins/files/{{$key}}/upload" enctype="multipart/form-data" data-upload>
+      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+      <div class="input-group">
+        <input type="file" class="form-control" name="files" multiple required aria-label="{{t "files.upload"}}">
+        <button type="submit" class="btn btn-primary"><i class="ti ti-upload icon"></i><span class="ms-1">{{t "files.upload"}}</span></button>
+      </div>
+      <small class="form-hint mt-2">{{t "files.max_upload" $max}}</small>
+      <div class="progress mt-3" data-upload-progress hidden>
+        <div class="progress-bar" style="width: 0%" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div>
+      </div>
+      <small class="form-hint" data-upload-status></small>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-vcenter card-table">
+      <thead>
+        <tr>
+          <th>{{t "files.name"}}</th>
+          <th class="w-1 text-end text-nowrap">{{t "files.size"}}</th>
+          <th class="w-1 text-nowrap">{{t "files.modified"}}</th>
+          <th class="w-1"></th>
+        </tr>
+      </thead>
+      <tbody>
+      {{range .Files}}
+        <tr>
+          <td class="text-break"><a href="/options/plugins/files/{{$key}}/download?name={{.Name}}" class="d-inline-flex align-items-center gap-2 text-reset"><i class="ti ti-file-text icon"></i><span>{{.Name}}</span></a></td>
+          <td class="text-end text-secondary text-nowrap">{{.Size}}</td>
+          <td class="text-secondary text-nowrap">{{fmtTime .ModTime}}</td>
+          <td>
+            <div class="btn-list flex-nowrap">
+              <a href="/options/plugins/files/{{$key}}/download?name={{.Name}}" class="btn btn-icon btn-ghost-secondary" title="{{t "files.download"}}"><i class="ti ti-download icon"></i></a>
+              <form method="post" action="/options/plugins/files/{{$key}}/delete">
+                <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+                <input type="hidden" name="name" value="{{.Name}}">
+                <button type="submit" class="btn btn-icon btn-ghost-danger" title="{{t "common.delete"}}" data-confirm="{{t "files.confirm_delete" .Name}}"><i class="ti ti-trash icon"></i></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {{else}}
+        <tr><td colspan="4" class="text-center text-secondary py-4">{{t "plugin_files.empty_folder"}}</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}
+{{else}}
+<div class="card"><div class="card-body text-center text-secondary py-5">
+  {{th "plugin_files.empty"}}
+</div></div>
 {{end}}
 </div>
 </div>

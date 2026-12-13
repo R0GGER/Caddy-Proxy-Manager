@@ -153,6 +153,9 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	user("GET /options/plugins", s.pluginsPage)
 	user("POST /options/plugins", s.pluginOptionsSave)
 	user("POST /options/plugins/{key}", s.pluginSave)
+	user("POST /options/plugins/files/{key}/upload", s.pluginFileUpload)
+	user("GET /options/plugins/files/{key}/download", s.pluginFileDownload)
+	user("POST /options/plugins/files/{key}/delete", s.pluginFileDelete)
 	user("GET /plugins", http.RedirectHandler("/options/plugins", http.StatusMovedPermanently).ServeHTTP)
 
 	user("GET /docs", s.docsPage)

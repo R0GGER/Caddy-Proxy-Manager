@@ -236,6 +236,15 @@ func TestEndToEnd(t *testing.T) {
 	if body := c.get("/options/plugins?tab=manage&open=crowdsec", http.StatusOK); !strings.Contains(body, `name="apply_all_crowdsec"`) || !strings.Contains(body, `id="plugin-crowdsec" class="accordion-collapse collapse show"`) {
 		t.Fatalf("hosts tab missing crowdsec or manage tab not expanded: %s", body)
 	}
+	// The Cloudflare token field writes the global setting, and an empty field keeps it.
+	c.post("/options/plugins/cloudflare", url.Values{"api_token": {"cf-plugin"}}, http.StatusSeeOther)
+	c.post("/options/plugins/cloudflare", url.Values{"api_token": {""}}, http.StatusSeeOther)
+	if st, _ := store.GetSettings(); st.CloudflareAPIToken != "cf-plugin" {
+		t.Fatalf("cloudflare token not saved as setting: %q", st.CloudflareAPIToken)
+	}
+	if ps, _ := store.ListPlugins(); ps["cloudflare"].Settings["api_token"] != "" {
+		t.Fatalf("cloudflare token also stored in plugin settings: %+v", ps["cloudflare"].Settings)
+	}
 	c.post("/options/plugins", url.Values{"apply_all_crowdsec": {"on"}}, http.StatusSeeOther)
 	c.post("/options/plugins/crowdsec", url.Values{"enabled": {"on"}}, http.StatusSeeOther)
 	plugins, _ := store.ListPlugins()
