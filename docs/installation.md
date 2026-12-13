@@ -9,8 +9,29 @@
 
 ## 2a. All-in-one
 
-```bash
-docker compose up -d
+Save this as `docker-compose.yml` and start it with `docker compose up -d`:
+
+```yaml
+services:
+  cpm:
+    image: ghcr.io/r0gger/cpm:latest
+    container_name: cpm
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+      - "8080:8080"
+    volumes:
+      - cpm_data:/data          # Caddy certs (/data/caddy) and CPM (/data/cpm)
+      - caddy_config:/config    # Caddy autosave.json
+      - caddy_etc:/etc/caddy    # Caddyfile + cpm/ import files
+      - file_server:/file_server  # File Servers: one folder per host (root is set on Settings > Storage)
+volumes:
+  cpm_data:
+  caddy_config:
+  caddy_etc:
+  file_server:
 ```
 
 Or without Compose:
@@ -50,13 +71,33 @@ Everything is preset: the Admin URL is `http://localhost:2019`, storage is **Fil
    sudo setfacl -m u:65532:rwx /etc/caddy
    ```
 
-3. In `docker-compose.app.yml`, set `CPM_CADDY_ADMIN_URL` to the **IP of the host** (not `localhost`, that is the container itself), then start:
+3. Save this as `docker-compose.app.yml`, set `CPM_CADDY_ADMIN_URL` to the **IP of the host** (not `localhost`, that is the container itself), then start it with `docker compose -f docker-compose.app.yml up -d`:
 
-   ```bash
-   docker compose -f docker-compose.app.yml up -d
+   ```yaml
+   services:
+     cpm:
+       image: ghcr.io/r0gger/cpm-app:latest
+       container_name: cpm
+       restart: unless-stopped
+       ports:
+         - "8080:8080"
+         - "9514:9514"
+       environment:
+         CPM_CADDY_ADMIN_URL: "http://192.168.1.10:2019"   # IP of the host itself
+         CPM_LOG_LISTEN: ":9514"
+       volumes:
+         - cpm_data:/data
+         - /etc/caddy:/etc/caddy
+         # File Servers: Caddy on the host serves the files from the root set on
+         # Settings > Storage (default /file_server). Mount it here too so CPM can create
+         # the folder of each host (it needs write access, CPM runs as uid 65532).
+         # - /file_server:/file_server
+
+   volumes:
+     cpm_data:
    ```
 
-> Never expose port `2019` to the internet. The Admin API has no password.
+> !! Never expose port `2019` to the internet. The Admin API has no password.
 
 ## 2c. Without Docker
 
