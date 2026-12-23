@@ -21,6 +21,7 @@ Most settings live in the web UI under **Settings**. Environment variables are o
 | `CPM_CADDY_RUN` | none | Command to start Caddy (all-in-one image only) |
 | `CPM_CADDY_DATA_DIR` | `$XDG_DATA_HOME/caddy`, else `/data/caddy` | Caddy's data folder as CPM sees it, for the [Certificates](using-cpm.md#certificates) page. The all-in-one image finds it on its own. With Caddy on the host, mount its data folder (usually `/var/lib/caddy/.local/share/caddy`) into CPM with write access and point this variable at it |
 | `CPM_TURNSTILE` | none | Set to `off` to ignore the [Cloudflare Turnstile](#cloudflare-turnstile) settings, for example after a wrong key locked you out. The settings stay saved |
+| `CPM_DRY_RUN` | none | `on` or `off` sets **Dry-run (no real certificates)** on **Settings > Certificates** at every start. Changes in the UI last until the next restart. Leave it empty to keep the UI setting |
 | `GOMEMLIMIT` | none | Optional soft memory limit for CPM and Caddy, for example `300MiB`. See [Memory limit](#memory-limit-gomemlimit) |
 
 ### Memory limit (`GOMEMLIMIT`)

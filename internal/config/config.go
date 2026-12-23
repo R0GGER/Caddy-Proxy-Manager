@@ -39,6 +39,9 @@ type Config struct {
 	// TurnstileOff ignores the Turnstile settings of the login pages, to get
 	// back in after a wrong site key or secret key.
 	TurnstileOff bool
+	// DryRun is "1" or "0" to set Dry-run at every start; empty keeps the
+	// value from the UI.
+	DryRun string
 }
 
 func Load() (*Config, error) {
@@ -72,6 +75,15 @@ func Load() (*Config, error) {
 		cfg.TurnstileOff = true
 	default:
 		return nil, fmt.Errorf("CPM_TURNSTILE: %q is invalid, use off or on", v)
+	}
+	switch v := strings.ToLower(env("DRY_RUN", "")); v {
+	case "":
+	case "on", "true", "1":
+		cfg.DryRun = "1"
+	case "off", "false", "0":
+		cfg.DryRun = "0"
+	default:
+		return nil, fmt.Errorf("CPM_DRY_RUN: %q is invalid, use on or off", v)
 	}
 	var err error
 	if cfg.LogAllow, err = parseAllow(env("LOG_ALLOW", "")); err != nil {

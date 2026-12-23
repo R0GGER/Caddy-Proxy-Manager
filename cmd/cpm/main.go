@@ -66,6 +66,12 @@ func run() int {
 			log.Fatalf("settings: %v", err)
 		}
 	}
+	if cfg.DryRun != "" {
+		if err := store.SetSetting(models.KeyDryRun, cfg.DryRun); err != nil {
+			log.Fatalf("settings: %v", err)
+		}
+		log.Printf("Dry-run: set to %s by CPM_DRY_RUN", map[string]string{"1": "on", "0": "off"}[cfg.DryRun])
+	}
 
 	logStore, err := logs.Open(filepath.Join(cfg.DataDir, "logs"))
 	if err != nil {

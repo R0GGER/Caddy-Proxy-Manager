@@ -17,6 +17,8 @@ services:
       - "443:443"
       - "443:443/udp"
       - "8080:8080"
+    environment:
+      CPM_DRY_RUN: "off"          # on = Caddy's local CA instead of Let's Encrypt (testing); empty = use the UI setting
     volumes:
       # Named volumes (default)
       - cpm_data:/data          # Caddy certs (/data/caddy) and CPM (/data/cpm)
