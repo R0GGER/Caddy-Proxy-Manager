@@ -337,6 +337,12 @@ a {
   color: var(--npm-red);
 }
 
+/* Uitgeschakelde host: inhoud grijs, statuslabel en actiemenu niet */
+tr.host-off > td:not(.bulk-col):not(:has(> .status)):not(:last-child) > * {
+  opacity: .45;
+  filter: grayscale(1);
+}
+
 .health-dot {
   display: inline-block;
   flex: 0 0 .5rem;

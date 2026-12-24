@@ -22,7 +22,7 @@
       </thead>
       <tbody>
       {{range .D.Rows}}{{if .Sep}}{{template "list-sep" (dict "Sep" .Sep "Root" $ "Cols" 5)}}{{else}}{{with .Redirect}}
-        <tr data-filter-row data-order="h:{{.ID}}">
+        <tr data-filter-row data-order="h:{{.ID}}"{{if not .Enabled}} class="host-off"{{end}}>
           <td class="bulk-col"><input class="form-check-input m-0 align-middle" type="checkbox" form="bulk-form" name="ids" value="{{.ID}}" data-bulk-item aria-label="{{t "bulk.select"}}"></td>
           <td class="domain-list" data-filter-text data-sort-value="{{.Domains}}">
             {{$proto := "https"}}{{if eq .Scheme "http"}}{{$proto = "http"}}{{end}}
