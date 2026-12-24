@@ -31,6 +31,8 @@ type Bundle struct {
 	ProxyHosts    []ProxyHost       `json:"proxy_hosts"`
 	RedirectHosts []RedirectHost    `json:"redirect_hosts"`
 	FileHosts     []FileHost        `json:"file_hosts"`
+	// Separators are the separators of the custom order of the host lists.
+	Separators []Separator `json:"separators,omitempty"`
 	// Caddyfile is the config generated at export time, for reference only;
 	// it is generated again after an import.
 	Caddyfile string `json:"caddyfile,omitempty"`
@@ -95,6 +97,11 @@ type Set struct {
 	Description      string `json:"description,omitempty"`
 	Body             string `json:"body"`
 	ApplyAll         bool   `json:"apply_all,omitempty"`
+	Badge
+}
+
+// Badge is models.Badge; a set carries its fields inline, a host in Links.
+type Badge struct {
 	BadgeType        string `json:"badge_type,omitempty"`
 	BadgeText        string `json:"badge_text,omitempty"`
 	BadgeBG          string `json:"badge_bg,omitempty"`
@@ -102,6 +109,19 @@ type Set struct {
 	BadgeStyle       string `json:"badge_style,omitempty"`
 	BadgeDotColor    string `json:"badge_dot_color,omitempty"`
 	BadgeDotAnimated bool   `json:"badge_dot_animated,omitempty"`
+	BadgeIcon        string `json:"badge_icon,omitempty"`
+	BadgeLight       bool   `json:"badge_light,omitempty"`
+}
+
+func toBadge(b models.Badge) Badge { return Badge(b) }
+
+// model returns the badge, without an icon name that cannot be a Tabler icon.
+func (b Badge) model() models.Badge {
+	m := models.Badge(b).Normalize()
+	if m.BadgeIcon != "" && !models.ValidBadgeIcon(m.BadgeIcon) {
+		m.BadgeIcon = ""
+	}
+	return m
 }
 
 type Plugin struct {
@@ -130,6 +150,16 @@ type User struct {
 	CanLogin     bool   `json:"can_login"`
 	Language     string `json:"language,omitempty"`
 	Theme        string `json:"theme,omitempty"`
+	HostSort     string `json:"host_sort,omitempty"`
+}
+
+// Separator is a separator of the custom order of a host list ("proxy",
+// "redirect" or "file"); Position is shared with the hosts of that list.
+type Separator struct {
+	HostType string `json:"host_type"`
+	Position int64  `json:"position"`
+	Label    string `json:"label"`
+	Color    string `json:"color,omitempty"`
 }
 
 // Group lists its members by e-mail address.
@@ -167,6 +197,7 @@ type Links struct {
 	ExcludedAccessRules []string `json:"excluded_access_rules,omitempty"`
 	SessionHours        int      `json:"session_hours,omitempty"`
 	SessionRemember     string   `json:"session_remember,omitempty"`
+	Badge               *Badge   `json:"badge,omitempty"`
 }
 
 type ProxyHost struct {
@@ -176,6 +207,8 @@ type ProxyHost struct {
 	Destination    string `json:"destination"`
 	Enabled        bool   `json:"enabled"`
 	ExtraConfig    string `json:"extra_config,omitempty"`
+	// Position is the place in the custom order; 0 (older bundles) appends.
+	Position int64 `json:"position,omitempty"`
 	Links
 }
 
@@ -187,6 +220,7 @@ type RedirectHost struct {
 	StatusCode    int    `json:"status_code"`
 	PreservePath  bool   `json:"preserve_path"`
 	Enabled       bool   `json:"enabled"`
+	Position      int64  `json:"position,omitempty"`
 	Links
 }
 
@@ -206,6 +240,7 @@ type FileHost struct {
 	Layout               string `json:"layout,omitempty"`
 	PageLimit            int    `json:"page_limit,omitempty"`
 	Template             string `json:"template,omitempty"`
+	Position             int64  `json:"position,omitempty"`
 	Links
 }
 
@@ -219,15 +254,12 @@ func (h FileHost) options() models.FileHostOptions {
 
 func toSet(st models.Set) Set {
 	return Set{
-		Name: st.Name, Description: st.Description, Body: st.Body, ApplyAll: st.ApplyAll,
-		BadgeType: st.BadgeType, BadgeText: st.BadgeText, BadgeBG: st.BadgeBG, BadgeFG: st.BadgeFG,
-		BadgeStyle: st.BadgeStyle, BadgeDotColor: st.BadgeDotColor, BadgeDotAnimated: st.BadgeDotAnimated,
+		Name: st.Name, Description: st.Description, Body: st.Body, ApplyAll: st.ApplyAll, Badge: toBadge(st.Badge),
 	}
 }
 
 // apply copies the bundle fields onto st, keeping its ID and timestamps.
 func (s Set) apply(st *models.Set) {
 	st.Name, st.Description, st.Body, st.ApplyAll = s.Name, s.Description, s.Body, s.ApplyAll
-	st.BadgeType, st.BadgeText, st.BadgeBG, st.BadgeFG = s.BadgeType, s.BadgeText, s.BadgeBG, s.BadgeFG
-	st.BadgeStyle, st.BadgeDotColor, st.BadgeDotAnimated = s.BadgeStyle, s.BadgeDotColor, s.BadgeDotAnimated
+	st.Badge = s.Badge.model()
 }

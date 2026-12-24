@@ -1,0 +1,34 @@
+{{define "fragment"}}{{with .D}}
+<form method="post" action="/hosts/separators/{{.Kind}}/{{if .IsNew}}new{{else}}{{.Separator.ID}}{{end}}" data-ajax autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+  <div class="modal-header">
+    <h5 class="modal-title">{{if .IsNew}}{{t "separator.add"}}{{else}}{{t "separator.edit"}}{{end}}</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{t "common.close"}}"></button>
+  </div>
+  <div class="modal-body">
+    {{template "form-error" .Error}}
+    <div class="mb-3">
+      <label class="form-label required" for="label">{{t "separator.label"}}</label>
+      <input type="text" class="form-control" id="label" name="label" value="{{.Separator.Label}}" maxlength="100" required>
+    </div>
+    <div class="mb-0">
+      <div class="form-label" id="separator_color_label">{{t "separator.color"}}</div>
+      {{$color := .Separator.Color}}{{$custom := true}}{{range .Colors}}{{if eq .Hex $color}}{{$custom = false}}{{end}}{{end}}
+      <div class="d-flex flex-wrap gap-2 color-swatches" role="radiogroup" aria-labelledby="separator_color_label">
+        {{range .Colors}}
+        <label class="form-colorinput" title="{{tk "global.primary_color_" .Name}}">
+          <input name="color" type="radio" value="{{.Hex}}" class="form-colorinput-input" aria-label="{{tk "global.primary_color_" .Name}}"{{if eq .Hex $color}} checked{{end}}>
+          <span class="form-colorinput-color bg-{{.Name}}"></span>
+        </label>
+        {{end}}
+        <label class="form-colorinput color-custom" title="{{t "separator.custom_color"}}"{{if $custom}} style="--custom: {{$color}}"{{end}}>
+          <input name="color" type="radio" value="{{if $custom}}{{$color}}{{end}}" class="form-colorinput-input" aria-label="{{t "separator.custom_color"}}"{{if $custom}} checked{{end}}>
+          <span class="form-colorinput-color"></span>
+          <input type="text" id="separator_color_custom" value="{{if $custom}}{{$color}}{{end}}" maxlength="7" tabindex="-1" aria-hidden="true" data-colorpicker>
+        </label>
+      </div>
+    </div>
+  </div>
+  {{template "modal-footer" .}}
+</form>
+{{end}}{{end}}

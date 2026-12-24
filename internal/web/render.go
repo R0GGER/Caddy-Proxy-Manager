@@ -109,6 +109,8 @@ func langFuncs(lang string, assetVersion string) template.FuncMap {
 		"faviconSrc":     faviconSrc,
 		"primaryColors":  func() []string { return models.PrimaryColors },
 		"logoColors":     func() []string { return models.LogoColors },
+		"badgeColors":    func() []string { return models.BadgeColors },
+		"badgeIcons":     func() []string { return badgeIcons },
 		"sessionChoices": func() []int { return models.SessionChoices },
 		"sessionLabel":   func(h int) string { return i18n.T(lang, "session.hours_"+strconv.Itoa(h)) },
 		"jsMessages": func() map[string]string {
@@ -153,6 +155,16 @@ func langFuncs(lang string, assetVersion string) template.FuncMap {
 		"lines": func(s string) int { return strings.Count(s, "\n") + 1 },
 		"option": func(value, label, hint, current string) map[string]string {
 			return map[string]string{"Value": value, "Label": label, "Hint": hint, "Current": current}
+		},
+		// dict builds a map from key/value pairs to pass several values to a sub-template.
+		"dict": func(kv ...any) map[string]any {
+			m := make(map[string]any, len(kv)/2)
+			for i := 0; i+1 < len(kv); i += 2 {
+				if k, ok := kv[i].(string); ok {
+					m[k] = kv[i+1]
+				}
+			}
+			return m
 		},
 	}
 }

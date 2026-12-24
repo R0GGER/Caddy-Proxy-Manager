@@ -75,6 +75,59 @@
     return false;
   }
 
+  // cssColorToHex turns any CSS colour (Tabler uses oklch) into #rrggbb.
+  function cssColorToHex(color) {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+    return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  // Coloris on input[data-colorpicker], with the swatches from the optional
+  // data-swatches. The field lies invisibly over a custom color swatch: a pick sets the value
+  // and color of the radio in the same label. The picker lives inside the
+  // modal, otherwise the modal's focus trap keeps its hex field from focus.
+  function initColorPickers(root) {
+    if (!window.Coloris) return;
+    root.querySelectorAll('input[data-colorpicker][id]').forEach((el) => {
+      const modal = el.closest('.modal');
+      const opts = {
+        el: '#' + el.id,
+        parent: modal ? '#' + modal.id : null,
+        wrap: false,
+        format: 'hex',
+        alpha: false,
+        selectInput: false,
+        focusInput: true,
+        themeMode: document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light',
+        swatches: (el.dataset.swatches || '').split(',').filter(Boolean),
+      };
+      window.Coloris(opts);
+      window.Coloris.setInstance(opts.el, opts);
+      const label = el.closest('label');
+      const radio = label?.querySelector('input[type=radio]');
+      if (!radio) return;
+      el.addEventListener('input', () => {
+        if (!/^#[0-9a-f]{6}$/i.test(el.value)) return;
+        radio.value = el.value;
+        radio.checked = true;
+        label.style.setProperty('--custom', el.value);
+      });
+      el.addEventListener('click', () => {
+        if (radio.value) {
+          radio.checked = true;
+          return;
+        }
+        const swatch = label.parentElement.querySelector('input[type=radio]:checked + .form-colorinput-color');
+        if (swatch && !swatch.matches('.color-swatch-none')) el.value = cssColorToHex(getComputedStyle(swatch).backgroundColor);
+      });
+      radio.addEventListener('change', () => {
+        if (radio.checked && !radio.value) el.click();
+      });
+    });
+  }
+
   async function loadModal(url) {
     const res = await fetch(url, { headers: { 'X-Requested-With': 'fetch' } });
     if (followRedirect(res)) return;
@@ -85,6 +138,7 @@
     const content = modalEl.querySelector('.modal-content');
     content.innerHTML = await res.text();
     initEditors(content);
+    initColorPickers(content);
     initCopyButtons(content);
     syncShowWhen();
     modal()?.show();
@@ -259,6 +313,7 @@
       if (container) {
         container.innerHTML = await res.text();
         initEditors(container);
+        initColorPickers(container);
         initCopyButtons(container);
         syncShowWhen();
       } else {
@@ -350,26 +405,59 @@
     renderTest();
   }
 
-  // The badge preview in the snippet form follows its text, colours and style.
+  // The badge preview in the snippet and host forms follows the type, text,
+  // icon, colours and style.
   function syncBadgePreview(form) {
     const preview = form.querySelector('[data-badge-preview]');
     const val = (name) => form.querySelector('[name="' + name + '"]:is(select, input[type="text"], :checked)')?.value || '';
     const text = val('badge_text').trim();
-    const dot = val('badge_type') === 'dot';
+    const type = val('badge_type') || 'text';
+    const icon = val('badge_icon').trim().toLowerCase().replace(/^ti-/, '');
     const color = val('badge_dot_color');
-    const cls = dot
-      ? ['status-dot', color && 'status-' + color, form.querySelector('[name="badge_dot_animated"]').checked && 'status-dot-animated']
-      : ['badge', val('badge_bg'), val('badge_fg')];
+    const hex = color.startsWith('#');
+    const light = form.querySelector('[name="badge_light"]')?.checked;
+    let cls;
+    if (type === 'dot') {
+      cls = ['status-dot', color && !hex && 'status-' + color, form.querySelector('[name="badge_dot_animated"]').checked && 'status-dot-animated'];
+    } else if (type === 'icon') {
+      cls = ['badge-icon ti', icon && 'ti-' + icon, color && !hex && 'text-' + color];
+    } else if (!color) {
+      cls = ['badge'];
+    } else if (hex) {
+      cls = ['badge', light ? 'badge-custom-lt' : 'badge-custom'];
+    } else {
+      cls = ['badge', light ? 'bg-' + color + '-lt' : 'bg-' + color + ' text-' + color + '-fg'];
+    }
+    ['--tblr-status-color', 'color', '--badge', '--badge-fg'].forEach((p) => preview.style.removeProperty(p));
+    if (hex && type === 'text') {
+      // Same threshold as Badge.BadgeHexFG.
+      const n = parseInt(color.slice(1), 16);
+      const luma = (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255;
+      preview.style.setProperty('--badge', color);
+      preview.style.setProperty('--badge-fg', luma > 0.6 ? '#1d273b' : '#ffffff');
+    } else if (hex) {
+      preview.style.setProperty(type === 'dot' ? '--tblr-status-color' : 'color', color);
+    }
     if (val('badge_style') !== 'inline') cls.push('badge-notification');
     preview.className = cls.filter(Boolean).join(' ');
-    preview.textContent = dot ? '' : text;
-    preview.title = dot ? text : '';
-    preview.hidden = dot ? color === '' : text === '';
+    preview.textContent = type === 'text' ? text : '';
+    preview.title = type === 'text' ? '' : text;
+    preview.hidden = type === 'dot' ? color === '' : type === 'icon' ? icon === '' : text === '';
+    const iconPreview = form.querySelector('[data-badge-icon-preview]');
+    if (iconPreview) iconPreview.className = 'ti icon ' + (icon ? 'ti-' + icon : 'ti-question-mark');
+    form.querySelectorAll('[data-badge-icon]').forEach((b) => b.classList.toggle('active', b.dataset.badgeIcon === icon));
   }
   ['input', 'change'].forEach((type) => document.addEventListener(type, (e) => {
     const form = e.target.closest('[data-badge-form]');
     if (form) syncBadgePreview(form);
   }));
+  document.addEventListener('click', (e) => {
+    const pick = e.target.closest('[data-badge-icon]');
+    const input = pick?.closest('[data-badge-form]')?.querySelector('[name="badge_icon"]');
+    if (!input) return;
+    input.value = pick.dataset.badgeIcon;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
 
   // data-fit keeps a row of items on one line: items that do not fit are
   // hidden and a "+N" tag lists them in its tooltip.
@@ -745,6 +833,8 @@
         if (match) shown++;
       });
       const active = terms.length > 0 || wanted.length > 0;
+      root.classList.toggle('filter-active', active);
+      syncSeps();
       emptyRow.hidden = shown > 0;
       resetBtn.hidden = !active;
       countEl.textContent = active ? t('js.filter.count', shown, rows.length) : t(countEl.dataset.totalKey || 'js.filter.total', rows.length);
@@ -756,6 +846,25 @@
       } catch (_) { /* storage unavailable */ }
       root.dispatchEvent(new CustomEvent('filter:apply'));
     }
+
+    // While filtering, a group heading or separator without matching hosts
+    // below it (up to the next one) is hidden.
+    function syncSeps() {
+      const active = root.classList.contains('filter-active');
+      let sep = null, count = 0;
+      const flush = () => { if (sep) sep.hidden = active && count === 0; };
+      root.querySelectorAll('tbody > tr').forEach((tr) => {
+        if (tr.hasAttribute('data-list-sep')) {
+          flush();
+          sep = tr;
+          count = 0;
+        } else if (tr.hasAttribute('data-filter-row') && !tr.hidden) {
+          count++;
+        }
+      });
+      flush();
+    }
+    root.addEventListener('rows:reorder', syncSeps);
 
     // data-filter-default on a select is its value until the user picks one.
     let saved = null;
@@ -874,18 +983,49 @@
     setEnabled(on);
   }
 
+  // [data-view-tools-toggle] hides the filters, sorting and switches of a
+  // list toolbar; the choice is kept per list. An inline script in the
+  // toolbar applies the stored state before the first paint.
+  function initViewTools(bar) {
+    const toggle = bar?.querySelector('[data-view-tools-toggle]');
+    if (!toggle) return;
+    const storageKey = 'view-tools:' + location.pathname;
+    const sync = () => {
+      const on = !bar.classList.contains('tools-off');
+      const label = t(on ? 'js.filter.tools_hide' : 'js.filter.tools_show');
+      toggle.title = label;
+      toggle.setAttribute('aria-label', label);
+      toggle.setAttribute('aria-pressed', String(on));
+    };
+    toggle.addEventListener('click', () => {
+      const off = bar.classList.toggle('tools-off');
+      try {
+        localStorage.setItem(storageKey, off ? 'off' : 'on');
+      } catch (_) { /* storage unavailable */ }
+      sync();
+    });
+    sync();
+  }
+
   // th[data-sort] makes a table column sortable; clicks cycle ascending,
   // descending and the original order. A cell's data-sort-value replaces its
   // text, data-sort="num" compares numbers and a row's data-sort-group keeps
-  // lower groups on top in both directions. Rows with a colspan stay last.
+  // lower groups on top in both directions. Rows with a colspan stay last;
+  // [data-list-sep] rows (group headings, separators) are hidden while a
+  // column is sorted and return with the original order.
   function initSortable(table, n) {
     const tbody = table.tBodies[0];
     const headers = Array.from(table.querySelectorAll('thead th[data-sort]'));
     if (!tbody || !headers.length) return;
     const all = Array.from(tbody.rows);
-    const rows = all.filter((r) => !r.querySelector(':scope > td[colspan]'));
-    const fixed = all.filter((r) => !rows.includes(r));
+    const seps = all.filter((r) => r.hasAttribute('data-list-sep'));
+    const rows = all.filter((r) => !seps.includes(r) && !r.querySelector(':scope > td[colspan]'));
+    const fixed = all.filter((r) => !rows.includes(r) && !seps.includes(r));
     if (rows.length < 2) return;
+    let original = all.filter((r) => !fixed.includes(r));
+    table.addEventListener('order:saved', () => {
+      original = Array.from(tbody.rows).filter((r) => !fixed.includes(r));
+    });
     const storageKey = 'table-sort:' + location.pathname + ':' + n;
     const collator = new Intl.Collator(document.documentElement.lang || undefined, { numeric: true, sensitivity: 'base' });
 
@@ -915,7 +1055,7 @@
         if (on) th.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending');
         else th.removeAttribute('aria-sort');
       });
-      let sorted = rows;
+      let sorted = original;
       if (dir) {
         const num = headers.find((th) => th.cellIndex === col)?.dataset.sort === 'num';
         const sign = dir === 'asc' ? 1 : -1;
@@ -924,9 +1064,11 @@
           if (group) return group;
           const va = valueOf(a, col), vb = valueOf(b, col);
           return sign * (num ? numOf(va) - numOf(vb) : collator.compare(va, vb));
-        });
+        }).concat(seps);
       }
+      table.classList.toggle('list-sorted', !!dir);
       tbody.append(...sorted, ...fixed);
+      table.dispatchEvent(new CustomEvent('rows:reorder', { bubbles: true }));
       try {
         if (dir) sessionStorage.setItem(storageKey, JSON.stringify({ col, dir }));
         else sessionStorage.removeItem(storageKey);
@@ -943,6 +1085,102 @@
       if (saved && headers.some((th) => th.cellIndex === saved.col)) sort(saved.col, saved.dir);
     } catch (_) { /* ignore corrupt state */ }
   }
+
+  // table[data-host-order] is a host list in the custom order: rows are moved
+  // by their [data-drag-handle] and the new order of the [data-order] rows is
+  // posted to the URL. Moving is off while a filter or column sort is active.
+  function initHostOrder(table) {
+    const url = table?.dataset.hostOrder;
+    const tbody = table?.tBodies[0];
+    if (!url || !tbody) return;
+    const root = table.closest('[data-host-filter]');
+    const locked = () => table.classList.contains('list-sorted') || !!root?.classList.contains('filter-active');
+    const syncLock = () => {
+      const on = locked();
+      table.classList.toggle('order-locked', on);
+      table.querySelectorAll('[data-drag-handle]').forEach((h) => {
+        h.title = t(on ? 'js.sort.drag_locked' : 'js.sort.drag');
+      });
+    };
+    root?.addEventListener('filter:apply', syncLock);
+    root?.addEventListener('rows:reorder', syncLock);
+    syncLock();
+
+    let dragged = null;
+    const clearMarks = () => tbody.querySelectorAll('.drop-before, .drop-after')
+      .forEach((tr) => tr.classList.remove('drop-before', 'drop-after'));
+
+    tbody.addEventListener('mousedown', (e) => {
+      const tr = e.target.closest('[data-drag-handle]') && e.target.closest('tr[data-order]');
+      if (tr && !locked()) tr.draggable = true;
+    });
+    tbody.addEventListener('mouseup', () => {
+      if (!dragged) tbody.querySelectorAll('tr[draggable="true"]').forEach((tr) => { tr.draggable = false; });
+    });
+    tbody.addEventListener('dragstart', (e) => {
+      const tr = e.target.closest?.('tr[data-order]');
+      if (!tr || !tr.draggable) return;
+      dragged = tr;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', tr.dataset.order);
+      tr.classList.add('dragging');
+    });
+    const placement = (e) => {
+      const target = e.target.closest?.('tr[data-order]');
+      if (!dragged || !target || target === dragged || target.parentNode !== tbody) return null;
+      const rect = target.getBoundingClientRect();
+      return { target, before: e.clientY < rect.top + rect.height / 2 };
+    };
+    tbody.addEventListener('dragover', (e) => {
+      if (!dragged) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      clearMarks();
+      const p = placement(e);
+      if (p) p.target.classList.add(p.before ? 'drop-before' : 'drop-after');
+    });
+    tbody.addEventListener('drop', async (e) => {
+      if (!dragged) return;
+      e.preventDefault();
+      const p = placement(e);
+      clearMarks();
+      if (!p) return;
+      p.target[p.before ? 'before' : 'after'](dragged);
+      table.dispatchEvent(new CustomEvent('order:saved'));
+      table.dispatchEvent(new CustomEvent('rows:reorder', { bubbles: true }));
+      const body = new URLSearchParams();
+      tbody.querySelectorAll('tr[data-order]').forEach((tr) => body.append('order', tr.dataset.order));
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'X-Requested-With': 'fetch', 'X-CSRF-Token': csrf },
+          body,
+        });
+        if (!res.ok) throw new Error(res.statusText);
+      } catch (_) {
+        window.alert(t('js.sort.save_failed'));
+        window.location.reload();
+      }
+    });
+    tbody.addEventListener('dragend', () => {
+      clearMarks();
+      if (dragged) {
+        dragged.classList.remove('dragging');
+        dragged.draggable = false;
+      }
+      dragged = null;
+    });
+  }
+
+  // Choosing another sort mode drops a column sort of the list, so the
+  // groups or separators of the new mode are visible.
+  document.querySelectorAll('.host-sort select[name="mode"]').forEach((sel) => sel.addEventListener('change', () => {
+    try {
+      Object.keys(sessionStorage)
+        .filter((k) => k.startsWith('table-sort:' + location.pathname + ':'))
+        .forEach((k) => sessionStorage.removeItem(k));
+    } catch (_) { /* storage unavailable */ }
+  }));
 
   // data-paginate="N" shows N [data-page-item] children per page with a pager below.
   function initPaginate(list) {
@@ -1361,12 +1599,15 @@
   });
 
   initEditors(document);
+  initColorPickers(document);
   initCopyButtons(document);
   syncShowWhen();
   document.querySelectorAll('[data-paginate]').forEach(initPaginate);
   document.querySelectorAll('table:has(th[data-sort])').forEach(initSortable);
   initLogs(document.querySelector('[data-logs]'));
   initHostFilter(document.querySelector('[data-host-filter]'));
+  initViewTools(document.querySelector('[data-view-tools]'));
+  initHostOrder(document.querySelector('table[data-host-order]'));
   initBulkSelect(document.querySelector('[data-host-filter], [data-bulk-root]'));
   initCertStats();
   initHealth();

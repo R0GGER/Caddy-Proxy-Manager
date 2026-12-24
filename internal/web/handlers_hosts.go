@@ -32,13 +32,19 @@ type hostListData struct {
 	ProxyHosts    []models.ProxyHost
 	RedirectHosts []models.RedirectHost
 	FileHosts     []models.FileHost
-	Settings      models.Settings
-	HeaderNames   map[int64]string
-	SnippetNames  map[int64]string
-	AccessNames   map[int64]string
-	Snippets      []models.Set
-	ShowFavicons  bool
-	Favicons      map[string]string
+	// Rows are the hosts of the list in SortMode, with group headings or separators.
+	Rows         []listRow
+	Kind         string
+	SortMode     string
+	SortModes    []string
+	Settings     models.Settings
+	HeaderNames  map[int64]string
+	SnippetNames map[int64]string
+	AccessNames  map[int64]string
+	HeaderSets   []models.Set
+	Snippets     []models.Set
+	ShowFavicons bool
+	Favicons     map[string]string
 	// Always holds the header sets, snippets and plugins applied to all hosts.
 	Always []hostTag
 	// HealthEnabled shows the up/down dots, with Health as their first state.
@@ -143,12 +149,21 @@ func (d hostListData) Tags(l models.HostLinks) []hostTag {
 	return out
 }
 
-// Badges lists the snippets with a badge that are active on the host.
-func (d hostListData) Badges(l models.HostLinks) []models.Set {
-	var out []models.Set
+// Badges lists the badge of the host itself, followed by those of the
+// header sets and snippets that are active on it.
+func (d hostListData) Badges(l models.HostLinks) []models.Badge {
+	var out []models.Badge
+	if l.Badge.HasBadge() {
+		out = append(out, l.Badge)
+	}
+	for _, st := range d.HeaderSets {
+		if st.HasBadge() && l.UsesHeaderSet(st) {
+			out = append(out, st.Badge)
+		}
+	}
 	for _, st := range d.Snippets {
 		if st.HasBadge() && l.UsesSnippet(st) {
-			out = append(out, st)
+			out = append(out, st.Badge)
 		}
 	}
 	return out
@@ -194,6 +209,7 @@ func (s *Server) hostListData() (hostListData, error) {
 	if err != nil {
 		return d, err
 	}
+	d.HeaderSets = headers
 	for _, st := range headers {
 		d.HeaderNames[st.ID] = st.Name
 		if st.ApplyAll {
@@ -381,6 +397,7 @@ func parseLinks(r *http.Request) models.HostLinks {
 		l.SessionHours = h
 	}
 	l.SessionRemember = oneOf(r.PostFormValue("session_remember"), "", models.RememberOn, models.RememberOff)
+	l.Badge = parseBadge(r)
 	return l
 }
 
@@ -437,6 +454,9 @@ func (s *Server) proxyList(w http.ResponseWriter, r *http.Request) {
 	d, err := s.hostListData()
 	if err == nil {
 		d.ProxyHosts, err = s.store.ListProxyHosts()
+	}
+	if err == nil {
+		err = s.setRows(r, &d, models.HostProxy)
 	}
 	if err != nil {
 		s.serverError(w, r, err)
@@ -497,7 +517,7 @@ func parseProxyForm(r *http.Request, h *models.ProxyHost) error {
 	if h.Destination == "" || !destinationRe.MatchString(h.Destination) {
 		return i18n.Errorf("hosts.err.proxy_destination")
 	}
-	return nil
+	return validateBadge(h.Badge)
 }
 
 func (s *Server) proxySave(w http.ResponseWriter, r *http.Request) {
@@ -596,6 +616,9 @@ func (s *Server) redirectList(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		d.RedirectHosts, err = s.store.ListRedirectHosts()
 	}
+	if err == nil {
+		err = s.setRows(r, &d, models.HostRedirect)
+	}
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -652,7 +675,7 @@ func parseRedirectForm(r *http.Request, h *models.RedirectHost) error {
 	if h.StatusCode >= 300 && h.StatusCode < 400 && (h.Target == "" || !targetRe.MatchString(h.Target)) {
 		return i18n.Errorf("hosts.err.redirect_destination")
 	}
-	return nil
+	return validateBadge(h.Badge)
 }
 
 func (s *Server) redirectSave(w http.ResponseWriter, r *http.Request) {
@@ -767,6 +790,9 @@ func (s *Server) fileList(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		d.FileHosts, err = s.store.ListFileHosts()
 	}
+	if err == nil {
+		err = s.setRows(r, &d, models.HostFile)
+	}
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -818,7 +844,10 @@ func parseFileForm(r *http.Request, h *models.FileHost) error {
 	if !models.ValidFolder(h.Folder) {
 		return i18n.Errorf("hosts.err.file_folder", strconv.Quote(h.Folder))
 	}
-	return optErr
+	if optErr != nil {
+		return optErr
+	}
+	return validateBadge(h.Badge)
 }
 
 // fileNameArgRe is one hide/index entry: a single Caddyfile token that cannot

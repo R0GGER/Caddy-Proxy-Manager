@@ -74,7 +74,7 @@ func Build(s *models.Store, caddyfile string) (Bundle, error) {
 		emails[u.ID] = u.Email
 		b.Users = append(b.Users, User{
 			Email: u.Email, Name: u.Name, PasswordHash: u.PasswordHash, IsAdmin: u.IsAdmin,
-			CanLogin: u.CanLogin, Language: u.Language, Theme: u.Theme,
+			CanLogin: u.CanLogin, Language: u.Language, Theme: u.Theme, HostSort: u.HostSort,
 		})
 	}
 
@@ -105,7 +105,13 @@ func Build(s *models.Store, caddyfile string) (Bundle, error) {
 	}
 
 	links := func(l models.HostLinks) Links {
+		var badge *Badge
+		if l.Badge.HasBadge() {
+			b := toBadge(l.Badge)
+			badge = &b
+		}
 		return Links{
+			Badge:               badge,
 			HeaderSets:          names(l.HeaderSetIDs, headerNames),
 			Snippets:            names(l.SnippetIDs, snippetNames),
 			Plugins:             l.Plugins,
@@ -128,7 +134,7 @@ func Build(s *models.Store, caddyfile string) (Bundle, error) {
 	for _, h := range proxies {
 		b.ProxyHosts = append(b.ProxyHosts, ProxyHost{
 			Domains: h.Domains, Scheme: h.Scheme, UpstreamScheme: h.UpstreamScheme, Destination: h.Destination,
-			Enabled: h.Enabled, ExtraConfig: h.ExtraConfig, Links: links(h.HostLinks),
+			Enabled: h.Enabled, ExtraConfig: h.ExtraConfig, Position: h.Position, Links: links(h.HostLinks),
 		})
 	}
 
@@ -140,7 +146,7 @@ func Build(s *models.Store, caddyfile string) (Bundle, error) {
 	for _, h := range redirects {
 		b.RedirectHosts = append(b.RedirectHosts, RedirectHost{
 			Domains: h.Domains, Scheme: h.Scheme, ForwardScheme: h.ForwardScheme, Target: h.Target,
-			StatusCode: h.StatusCode, PreservePath: h.PreservePath, Enabled: h.Enabled, Links: links(h.HostLinks),
+			StatusCode: h.StatusCode, PreservePath: h.PreservePath, Enabled: h.Enabled, Position: h.Position, Links: links(h.HostLinks),
 		})
 	}
 
@@ -155,8 +161,16 @@ func Build(s *models.Store, caddyfile string) (Bundle, error) {
 			Domains: h.Domains, Scheme: h.Scheme, Folder: h.Folder, Browse: h.Browse, Enabled: h.Enabled,
 			Hide: o.Hide, IndexFiles: o.IndexFiles, DisableCanonicalURIs: o.DisableCanonicalURIs,
 			RevealSymlinks: o.RevealSymlinks, SortBy: o.SortBy, SortOrder: o.SortOrder, FileLimit: o.FileLimit,
-			Layout: o.Layout, PageLimit: o.PageLimit, Template: o.Template, Links: links(h.HostLinks),
+			Layout: o.Layout, PageLimit: o.PageLimit, Template: o.Template, Position: h.Position, Links: links(h.HostLinks),
 		})
+	}
+
+	seps, err := s.ListSeparators("")
+	if err != nil {
+		return b, err
+	}
+	for _, sep := range seps {
+		b.Separators = append(b.Separators, Separator{HostType: sep.HostType, Position: sep.Position, Label: sep.Label, Color: sep.Color})
 	}
 	return b, nil
 }

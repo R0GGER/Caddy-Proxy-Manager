@@ -38,6 +38,9 @@ type HostLinks struct {
 	SessionHours int
 	// SessionRemember is RememberOn or RememberOff; "" means the global setting.
 	SessionRemember string
+
+	// Badge is shown on the source link of the host, before snippet badges.
+	Badge Badge
 }
 
 // Values of HostLinks.SessionRemember.
@@ -107,8 +110,10 @@ type ProxyHost struct {
 	Destination    string
 	Enabled        bool
 	ExtraConfig    string
-	CreatedAt      int64
-	UpdatedAt      int64
+	// Position is the place in the custom order of the host list.
+	Position  int64
+	CreatedAt int64
+	UpdatedAt int64
 	HostLinks
 }
 
@@ -131,6 +136,7 @@ type RedirectHost struct {
 	StatusCode    int
 	PreservePath  bool
 	Enabled       bool
+	Position      int64
 	CreatedAt     int64
 	UpdatedAt     int64
 	HostLinks
@@ -167,6 +173,7 @@ type FileHost struct {
 	Browse  bool
 	Enabled bool
 	FileHostOptions
+	Position  int64
 	CreatedAt int64
 	UpdatedAt int64
 	HostLinks
@@ -245,11 +252,11 @@ func splitNames(s string) []string {
 
 // ---- proxy hosts ----
 
-const proxyCols = `id, domains, scheme, upstream_scheme, destination, enabled, extra_config, created_at, updated_at`
+const proxyCols = `id, domains, scheme, upstream_scheme, destination, enabled, extra_config, position, created_at, updated_at`
 
 func scanProxy(row interface{ Scan(...any) error }) (ProxyHost, error) {
 	var h ProxyHost
-	err := row.Scan(&h.ID, &h.Domains, &h.Scheme, &h.UpstreamScheme, &h.Destination, &h.Enabled, &h.ExtraConfig, &h.CreatedAt, &h.UpdatedAt)
+	err := row.Scan(&h.ID, &h.Domains, &h.Scheme, &h.UpstreamScheme, &h.Destination, &h.Enabled, &h.ExtraConfig, &h.Position, &h.CreatedAt, &h.UpdatedAt)
 	return h, err
 }
 
@@ -292,9 +299,13 @@ func (s *Store) SaveProxyHost(h *ProxyHost) error {
 	h.UpdatedAt = now()
 	if h.ID == 0 {
 		h.CreatedAt = h.UpdatedAt
-		res, err := s.q.Exec(`INSERT INTO proxy_hosts (domains, scheme, upstream_scheme, destination, enabled, extra_config, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			h.Domains, h.Scheme, h.UpstreamScheme, h.Destination, boolInt(h.Enabled), h.ExtraConfig, h.CreatedAt, h.UpdatedAt)
+		var err error
+		if h.Position, err = s.nextPosition(HostProxy); err != nil {
+			return err
+		}
+		res, err := s.q.Exec(`INSERT INTO proxy_hosts (domains, scheme, upstream_scheme, destination, enabled, extra_config, position, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			h.Domains, h.Scheme, h.UpstreamScheme, h.Destination, boolInt(h.Enabled), h.ExtraConfig, h.Position, h.CreatedAt, h.UpdatedAt)
 		if err != nil {
 			return err
 		}
@@ -324,11 +335,11 @@ func (s *Store) DeleteProxyHost(id int64) error {
 
 // ---- redirect hosts ----
 
-const redirectCols = `id, domains, scheme, forward_scheme, target, status_code, preserve_path, enabled, created_at, updated_at`
+const redirectCols = `id, domains, scheme, forward_scheme, target, status_code, preserve_path, enabled, position, created_at, updated_at`
 
 func scanRedirect(row interface{ Scan(...any) error }) (RedirectHost, error) {
 	var h RedirectHost
-	err := row.Scan(&h.ID, &h.Domains, &h.Scheme, &h.ForwardScheme, &h.Target, &h.StatusCode, &h.PreservePath, &h.Enabled, &h.CreatedAt, &h.UpdatedAt)
+	err := row.Scan(&h.ID, &h.Domains, &h.Scheme, &h.ForwardScheme, &h.Target, &h.StatusCode, &h.PreservePath, &h.Enabled, &h.Position, &h.CreatedAt, &h.UpdatedAt)
 	return h, err
 }
 
@@ -371,9 +382,13 @@ func (s *Store) SaveRedirectHost(h *RedirectHost) error {
 	h.UpdatedAt = now()
 	if h.ID == 0 {
 		h.CreatedAt = h.UpdatedAt
-		res, err := s.q.Exec(`INSERT INTO redirect_hosts (domains, scheme, forward_scheme, target, status_code, preserve_path, enabled, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			h.Domains, h.Scheme, h.ForwardScheme, h.Target, h.StatusCode, boolInt(h.PreservePath), boolInt(h.Enabled), h.CreatedAt, h.UpdatedAt)
+		var err error
+		if h.Position, err = s.nextPosition(HostRedirect); err != nil {
+			return err
+		}
+		res, err := s.q.Exec(`INSERT INTO redirect_hosts (domains, scheme, forward_scheme, target, status_code, preserve_path, enabled, position, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			h.Domains, h.Scheme, h.ForwardScheme, h.Target, h.StatusCode, boolInt(h.PreservePath), boolInt(h.Enabled), h.Position, h.CreatedAt, h.UpdatedAt)
 		if err != nil {
 			return err
 		}
@@ -404,13 +419,13 @@ func (s *Store) DeleteRedirectHost(id int64) error {
 // ---- file hosts ----
 
 const fileCols = `id, domains, scheme, folder, browse, enabled, hide, index_files, disable_canonical_uris,
-	reveal_symlinks, sort_by, sort_order, file_limit, layout, page_limit, template, created_at, updated_at`
+	reveal_symlinks, sort_by, sort_order, file_limit, layout, page_limit, template, position, created_at, updated_at`
 
 func scanFile(row interface{ Scan(...any) error }) (FileHost, error) {
 	var h FileHost
 	o := &h.FileHostOptions
 	err := row.Scan(&h.ID, &h.Domains, &h.Scheme, &h.Folder, &h.Browse, &h.Enabled, &o.Hide, &o.IndexFiles, &o.DisableCanonicalURIs,
-		&o.RevealSymlinks, &o.SortBy, &o.SortOrder, &o.FileLimit, &o.Layout, &o.PageLimit, &o.Template, &h.CreatedAt, &h.UpdatedAt)
+		&o.RevealSymlinks, &o.SortBy, &o.SortOrder, &o.FileLimit, &o.Layout, &o.PageLimit, &o.Template, &h.Position, &h.CreatedAt, &h.UpdatedAt)
 	return h, err
 }
 
@@ -454,12 +469,16 @@ func (s *Store) SaveFileHost(h *FileHost) error {
 	h.UpdatedAt = now()
 	if h.ID == 0 {
 		h.CreatedAt = h.UpdatedAt
+		var err error
+		if h.Position, err = s.nextPosition(HostFile); err != nil {
+			return err
+		}
 		res, err := s.q.Exec(`INSERT INTO file_hosts (domains, scheme, folder, browse, enabled, hide, index_files,
-			disable_canonical_uris, reveal_symlinks, sort_by, sort_order, file_limit, layout, page_limit, template, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			disable_canonical_uris, reveal_symlinks, sort_by, sort_order, file_limit, layout, page_limit, template, position, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			h.Domains, h.Scheme, h.Folder, boolInt(h.Browse), boolInt(h.Enabled), o.Hide, o.IndexFiles,
 			boolInt(o.DisableCanonicalURIs), boolInt(o.RevealSymlinks), o.SortBy, o.SortOrder, o.FileLimit, o.Layout, o.PageLimit,
-			o.Template, h.CreatedAt, h.UpdatedAt)
+			o.Template, h.Position, h.CreatedAt, h.UpdatedAt)
 		if err != nil {
 			return err
 		}
@@ -523,6 +542,9 @@ func (s *Store) loadLinks(hostType string, id int64) (HostLinks, error) {
 	if l.SessionHours, l.SessionRemember, err = s.hostSession(hostType, id); err != nil {
 		return l, err
 	}
+	if l.Badge, err = s.hostBadge(hostType, id); err != nil {
+		return l, err
+	}
 	certs, err := s.queryIDs(`SELECT certificate_id FROM host_certificates WHERE host_type = ? AND host_id = ?`, hostType, id)
 	if len(certs) > 0 {
 		l.CertificateID = certs[0]
@@ -537,6 +559,17 @@ func (s *Store) hostSession(hostType string, id int64) (hours int, remember stri
 		err = nil
 	}
 	return hours, remember, err
+}
+
+func (s *Store) hostBadge(hostType string, id int64) (Badge, error) {
+	var b Badge
+	err := s.q.QueryRow(`SELECT badge_type, badge_text, badge_bg, badge_fg, badge_style, badge_dot_color, badge_dot_animated, badge_icon, badge_light
+		FROM host_badges WHERE host_type = ? AND host_id = ?`, hostType, id).
+		Scan(&b.BadgeType, &b.BadgeText, &b.BadgeBG, &b.BadgeFG, &b.BadgeStyle, &b.BadgeDotColor, &b.BadgeDotAnimated, &b.BadgeIcon, &b.BadgeLight)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return b.Normalize(), err
 }
 
 // HostAccessSession returns the session length of the login of a host and
@@ -643,13 +676,20 @@ func (s *Store) saveLinks(hostType string, id int64, l HostLinks) error {
 			return err
 		}
 	}
+	if b := l.Badge; b.HasBadge() {
+		if _, err := s.q.Exec(`INSERT OR REPLACE INTO host_badges (host_type, host_id, badge_type, badge_text, badge_bg, badge_fg,
+			badge_style, badge_dot_color, badge_dot_animated, badge_icon, badge_light) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			hostType, id, b.BadgeType, b.BadgeText, b.BadgeBG, b.BadgeFG, b.BadgeStyle, b.BadgeDotColor, boolInt(b.BadgeDotAnimated), b.BadgeIcon, boolInt(b.BadgeLight)); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
 func (s *Store) deleteLinks(hostType string, id int64) error {
 	for _, table := range []string{"host_header_sets", "host_snippets", "host_plugins",
 		"host_header_set_exclusions", "host_snippet_exclusions", "host_plugin_exclusions", "host_certificates",
-		"host_access_rules", "host_access_rule_exclusions", "host_access_sessions"} {
+		"host_access_rules", "host_access_rule_exclusions", "host_access_sessions", "host_badges"} {
 		if _, err := s.q.Exec(`DELETE FROM `+table+` WHERE host_type = ? AND host_id = ?`, hostType, id); err != nil {
 			return err
 		}

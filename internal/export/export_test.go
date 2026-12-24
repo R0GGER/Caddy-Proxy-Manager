@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -50,7 +51,8 @@ func seed(t *testing.T, s *models.Store) {
 	must(t, s.SaveAccessRule(&rule))
 	cert := models.Certificate{Name: "Wild", CertPEM: "cert", KeyPEM: "key", Domains: "*.example.com"}
 	must(t, s.SaveCertificate(&cert))
-	snippet := models.Set{Name: "extra", Body: "encode gzip", ApplyAll: true, BadgeType: models.BadgeTypeText, BadgeText: "X", BadgeBG: "bg-red"}
+	snippet := models.Set{Name: "extra", Body: "encode gzip", ApplyAll: true,
+		Badge: models.Badge{BadgeType: models.BadgeTypeText, BadgeText: "X", BadgeBG: "bg-red"}}
 	must(t, s.SaveSet(models.KindSnippets, &snippet))
 	must(t, s.SavePlugin(models.Plugin{Key: pluginKey, Enabled: true, Settings: map[string]string{"a": "b"}}))
 
@@ -61,6 +63,7 @@ func seed(t *testing.T, s *models.Store) {
 			HeaderSetIDs: []int64{headers[0].ID}, Plugins: []string{pluginKey}, CertificateID: cert.ID,
 			AccessRuleIDs: []int64{rule.ID}, ExcludedSnippetIDs: []int64{snippet.ID},
 			SessionHours: 8, SessionRemember: models.RememberOff,
+			Badge: models.Badge{BadgeType: models.BadgeTypeIcon, BadgeIcon: "star", BadgeDotColor: "yellow", BadgeText: "Fav"},
 		},
 	}))
 	must(t, s.SaveRedirectHost(&models.RedirectHost{Domains: "old.example.com", Scheme: "auto", ForwardScheme: "auto", Target: "app.example.com", StatusCode: 301, Enabled: true}))
@@ -94,6 +97,54 @@ func TestBuildLeavesOutConnection(t *testing.T) {
 		t.Errorf("links not by name: %+v", b.ProxyHosts)
 	}
 }
+
+func TestOrderRoundTrip(t *testing.T) {
+	src := newStore(t)
+	seed(t, src)
+	second := models.ProxyHost{Domains: "api.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "10.0.0.2:80"}
+	must(t, src.SaveProxyHost(&second))
+	sep := models.Separator{HostType: models.HostProxy, Label: "APIs", Color: "#123456"}
+	must(t, src.SaveSeparator(&sep))
+	app, _ := src.ListProxyHosts()
+	var appID int64
+	for _, h := range app {
+		if h.Domains == "app.example.com" {
+			appID = h.ID
+		}
+	}
+	// api, then the separator, then app.
+	must(t, src.SaveOrder(models.HostProxy, []string{"h:" + itoa(second.ID), "s:" + itoa(sep.ID), "h:" + itoa(appID)}))
+	admin, _ := src.GetUserByEmail("admin@example.com")
+	must(t, src.SetUserHostSort(admin.ID, `{"proxy":"manual"}`))
+	b := roundTrip(t, src)
+
+	dst := newStore(t)
+	me := models.User{Email: "me@example.com", PasswordHash: "hash-me", IsAdmin: true}
+	must(t, dst.SaveUser(&me))
+	must(t, dst.SaveSeparator(&models.Separator{HostType: models.HostProxy, Label: "Old"}))
+	must(t, dst.InTx(func(tx *models.Store) error {
+		_, err := export.Apply(tx, b, caddy.ImportReplace, me.ID)
+		return err
+	}))
+
+	pos := map[string]int64{}
+	hosts, _ := dst.ListProxyHosts()
+	for _, h := range hosts {
+		pos[h.Domains] = h.Position
+	}
+	seps, _ := dst.ListSeparators(models.HostProxy)
+	if len(seps) != 1 || seps[0].Label != "APIs" || seps[0].Color != "#123456" {
+		t.Fatalf("separators: %+v", seps)
+	}
+	if !(pos["api.example.com"] < seps[0].Position && seps[0].Position < pos["app.example.com"]) {
+		t.Errorf("order lost: hosts %v, separator %d", pos, seps[0].Position)
+	}
+	if u, _ := dst.GetUserByEmail("admin@example.com"); u.HostSort != `{"proxy":"manual"}` {
+		t.Errorf("host sort = %q", u.HostSort)
+	}
+}
+
+func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 func TestReplaceIntoOtherInstallation(t *testing.T) {
 	src := newStore(t)
@@ -142,7 +193,7 @@ func TestReplaceIntoOtherInstallation(t *testing.T) {
 	}
 	snippets, _ := dst.ListSets(models.KindSnippets)
 	extra := snippets[slices.IndexFunc(snippets, func(s models.Set) bool { return s.Name == "extra" })]
-	if !extra.ApplyAll || extra.BadgeText != "X" || extra.BadgeBG != "bg-red" {
+	if !extra.ApplyAll || extra.BadgeText != "X" || extra.BadgeDotColor != "red" {
 		t.Errorf("snippet: %+v", extra)
 	}
 	plugins, _ := dst.ListPlugins()
@@ -158,7 +209,8 @@ func TestReplaceIntoOtherInstallation(t *testing.T) {
 	headers, _ := dst.ListSets(models.KindHeaderSets)
 	if p.CertificateID != certs[0].ID || !slices.Equal(p.AccessRuleIDs, []int64{rules[0].ID}) ||
 		!slices.Equal(p.HeaderSetIDs, []int64{headers[0].ID}) || !slices.Equal(p.ExcludedSnippetIDs, []int64{extra.ID}) ||
-		!slices.Equal(p.Plugins, []string{pluginKey}) || p.SessionHours != 8 || p.SessionRemember != models.RememberOff {
+		!slices.Equal(p.Plugins, []string{pluginKey}) || p.SessionHours != 8 || p.SessionRemember != models.RememberOff ||
+		p.Badge.BadgeIcon != "star" || p.Badge.BadgeDotColor != "yellow" || p.Badge.BadgeText != "Fav" {
 		t.Errorf("links: %+v", p.HostLinks)
 	}
 	files, _ := dst.ListFileHosts()
@@ -257,6 +309,8 @@ func TestParseRejects(t *testing.T) {
 		"bad auth mode": `{"version":1,"access_rules":[{"name":"r","auth_mode":"magic","satisfy":"all"}]}`,
 		"duplicate host": `{"version":1,"proxy_hosts":[{"domains":"a.example.com,b.example.com","scheme":"auto","upstream_scheme":"http","destination":"x:1"},
 			{"domains":"b.example.com a.example.com","scheme":"auto","upstream_scheme":"http","destination":"x:2"}]}`,
+		"bad separator type":    `{"version":1,"separators":[{"host_type":"stream","position":1,"label":"x"}]}`,
+		"empty separator label": `{"version":1,"separators":[{"host_type":"proxy","position":1,"label":" "}]}`,
 	} {
 		if _, err := export.Parse(strings.NewReader(raw)); err == nil {
 			t.Errorf("%s: accepted", name)

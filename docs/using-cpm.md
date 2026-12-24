@@ -14,7 +14,7 @@ Forward a domain to a service on your network, for example `jellyfin.example.com
 | **Destination** | IP or host name with port, for example `192.168.1.20:8096` |
 | **Advanced** | Extra Caddy lines for this host, for example `basic_auth { ... }` |
 
-The **Headers**, **Snippets** and **Plugins** tabs let you switch extras on or off for this host. A disabled host shows a 503 page.
+The **Headers**, **Snippets** and **Plugins** tabs let you switch extras on or off for this host, and the **Badge** tab gives the host a label in the host list (see [Badges](#badges)). A disabled host shows a 503 page.
 
 ## Redirect Hosts
 
@@ -112,6 +112,33 @@ Good to know for both templates:
 - **Print / PDF** prints the page without the menus. Choose **Save as PDF** as the printer for a PDF. **Markdown** downloads the source file of the page.
 - The sidebar and search are cached for 5 minutes per browser tab. Open a new tab to see a new page right away.
 
+## Sorting and separators
+
+The **Proxy Hosts**, **Redirect Hosts** and **File Servers** pages have a sort menu in the filter bar. CPM remembers your choice per list and per user, so it comes back in every browser.
+
+- **By domain** (default) groups hosts by their main domain, for example all `*.example.com` hosts under one `example.com` heading. Within a group the main domain comes first, then the subdomains. The first domain of a host decides its group. IP addresses and names such as `localhost` are listed under **Other**.
+- **Alphabetical** lists the hosts by their domains from A to Z.
+- **By type** (File Servers only) shows the file servers with **Browse** (directory listing) first, then those without.
+- **Custom order** lets you order the list yourself, like the firewall rules in pfSense. Drag a row by the grip icon in front of the domain. Click **Add separator** above the list to add a labelled, coloured row that splits the list into sections (pick one of the theme colours or any other colour in the colour picker); drag it like a host and use its menu to rename or delete it. The custom order and separators are shared by all users.
+
+Clicking a column header still sorts the table on that column for the moment; group headings and separators are hidden while you do. Click the header until the arrow disappears to go back. You can't drag rows while a filter or column sort is active.
+
+The order of the list has no effect on the Caddyfile.
+
+To keep the filter bar compact, click the sliders icon at its left end. That hides the multi-select checkbox icon, the filter menus, the sort menu and the **Up/down** switch; the search box and the host count stay. Click the icon again to show them. Filters you picked stay active while hidden, and **Clear filters** stays visible. The choice is remembered per list in this browser.
+
+## Badges
+
+A badge is a small label on the source link of a host in the host list, so you can spot hosts at a glance. Open a proxy host, redirect host or file server and go to the **Badge** tab. Pick a type:
+
+| Type | What you see |
+|---|---|
+| **Text** | A short label (at most 20 characters) in a colour of your choice. **Light background** shows the text in that colour on a pale background. Empty text means no badge |
+| **Dot** | A coloured dot, optionally pulsing. The text becomes its tooltip |
+| **Icon** | A [Tabler icon](https://tabler.io/icons) in a colour of your choice. Click one of the suggested icons or type the name of any Tabler icon, for example `star-filled` or `shield-check`. The suggestions are filled (solid) icons, which are easier to see at this size; many icons have a filled version with `-filled` after the name. The text becomes its tooltip |
+
+**Position** puts the badge at the top right of the domain or right after it. The badge of the host comes first, followed by the badges of the header sets and then the snippets that are active on the host. Badges have no effect on the Caddyfile.
+
 ## Changing many hosts at once
 
 On the **Proxy Hosts**, **Redirect Hosts** and **File Servers** pages, multi-select is off by default. Click the checkbox icon at the left of the filter bar to show checkboxes in front of the rows, then select hosts. The checkbox in the header selects all rows that match the current filter, and Shift-click selects a range. A bar with the actions appears above the table:
@@ -168,7 +195,7 @@ Reusable pieces of Caddy config, found under **Options**.
 - **Snippets**: any Caddy config, for example `basic_auth` or `encode`.
 - **Apply to all hosts**: adds it to every host automatically. You can still switch it off for a single host.
 - **Default templates**: ready-made sets you activate with one click, such as `sec_headers`, `compression`, `block_ai_bots` and `cloudflare_headers`.
-- Snippets can show a **Badge** (text or a coloured dot) next to every host that uses it, so you see at a glance which hosts are protected.
+- Header sets and snippets can show a **Badge** (text, a coloured dot or an icon) next to every host that uses them, so you see at a glance which hosts are protected. See [Badges](#badges) for the types; a host can also have a badge of its own.
 
 ## Access rules
 

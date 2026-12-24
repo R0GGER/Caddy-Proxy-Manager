@@ -11,6 +11,7 @@
   <link href="{{asset "tabler/tabler-themes.min.css"}}" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css" rel="stylesheet">
   <link href="{{asset "codemirror/codemirror.css"}}" rel="stylesheet">
+  <link href="{{asset "coloris/coloris.min.css"}}" rel="stylesheet">
   <link href="{{asset "app.css"}}" rel="stylesheet">
 </head>
 <body class="page-{{.Active}}">
@@ -185,6 +186,7 @@
 <script id="i18n" type="application/json">{{jsMessages}}</script>
 <script src="{{asset "tabler/tabler.min.js"}}"></script>
 <script src="{{asset "codemirror/codemirror.js"}}"></script>
+<script src="{{asset "coloris/coloris.min.js"}}"></script>
 <script src="{{asset "app.js"}}"></script>
 </body>
 </html>
@@ -255,6 +257,7 @@
 <li class="nav-item" role="presentation"><a href="#tab-snippets" class="nav-link" data-bs-toggle="tab" role="tab">{{t "nav.snippets"}}</a></li>
 {{if .Plugins}}<li class="nav-item" role="presentation"><a href="#tab-plugins" class="nav-link" data-bs-toggle="tab" role="tab">{{t "nav.plugins"}}</a></li>{{end}}
 <li class="nav-item" role="presentation"><a href="#tab-access" class="nav-link" data-bs-toggle="tab" role="tab">{{t "hosttabs.access"}}</a></li>
+<li class="nav-item" role="presentation"><a href="#tab-badge" class="nav-link" data-bs-toggle="tab" role="tab">{{t "sets.badge"}}</a></li>
 {{end}}
 
 {{define "host-tabs-panes"}}
@@ -331,6 +334,10 @@
   </div>
   {{end}}
 </div>
+<fieldset class="tab-pane" id="tab-badge" role="tabpanel" data-badge-form>
+  <p class="text-secondary small">{{t "hosttabs.badge_intro"}}</p>
+  {{template "badge-fields" (dict "B" $links.Badge "Host" true)}}
+</fieldset>
 {{end}}
 
 {{define "host-cert-field"}}
@@ -345,11 +352,93 @@
 </div>
 {{end}}
 
-{{define "set-badge"}}{{if .IsDot}}<span class="{{.BadgeClass}}"{{with .BadgeText}} title="{{.}}"{{end}}></span>{{else}}<span class="{{.BadgeClass}}">{{.BadgeText}}</span>{{end}}{{end}}
+{{define "badge"}}{{if .IsDot}}<span class="{{.BadgeClass}}"{{with .BadgeDotHex}} style="--tblr-status-color: {{.}}"{{end}}{{with .BadgeText}} title="{{.}}"{{end}}></span>{{else if .IsIcon}}<span class="{{.BadgeClass}}"{{with .BadgeDotHex}} style="color: {{.}}"{{end}}{{with .BadgeText}} title="{{.}}" role="img" aria-label="{{.}}"{{else}} aria-hidden="true"{{end}}></span>{{else}}<span class="{{.BadgeClass}}"{{with .BadgeDotHex}} style="--badge: {{.}}; --badge-fg: {{$.BadgeHexFG}}"{{end}}>{{.BadgeText}}</span>{{end}}{{end}}
+
+{{/* badge-fields: the badge form of a snippet or host. B is the models.Badge, Host is true in a host form. */}}
+{{define "badge-fields"}}
+{{$b := .B}}
+<div class="mb-3">
+  <div class="form-label">{{t "sets.badge_type"}}</div>
+  <label class="form-check form-check-inline">
+    <input class="form-check-input" type="radio" name="badge_type" value="text" {{if and (not $b.IsDot) (not $b.IsIcon)}}checked{{end}}>
+    <span class="form-check-label">{{t "sets.badge_type.text"}}</span>
+  </label>
+  <label class="form-check form-check-inline">
+    <input class="form-check-input" type="radio" name="badge_type" value="dot" {{if $b.IsDot}}checked{{end}}>
+    <span class="form-check-label">{{t "sets.badge_type.dot"}}</span>
+  </label>
+  <label class="form-check form-check-inline">
+    <input class="form-check-input" type="radio" name="badge_type" value="icon" {{if $b.IsIcon}}checked{{end}}>
+    <span class="form-check-label">{{t "sets.badge_type.icon"}}</span>
+  </label>
+</div>
+<div class="mb-3" data-show-when="badge_type=icon">
+  <label class="form-label" for="badge_icon">{{t "sets.badge_icon"}}</label>
+  <div class="input-group mb-2">
+    <span class="input-group-text"><i class="ti icon {{if $b.BadgeIcon}}ti-{{$b.BadgeIcon}}{{else}}ti-question-mark{{end}}" data-badge-icon-preview aria-hidden="true"></i></span>
+    <input type="text" class="form-control" id="badge_icon" name="badge_icon" value="{{$b.BadgeIcon}}" maxlength="64" placeholder="star-filled" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="d-flex flex-wrap gap-1 badge-icon-picks">
+    {{range badgeIcons}}<button type="button" class="btn btn-icon btn-sm btn-ghost-secondary{{if eq . $b.BadgeIcon}} active{{end}}" data-badge-icon="{{.}}" title="{{.}}" aria-label="{{.}}"><i class="ti ti-{{.}} icon"></i></button>{{end}}
+  </div>
+  <small class="form-hint mt-1">{{th "sets.badge_icon_hint"}}</small>
+</div>
+<div class="mb-3">
+  <label class="form-label" for="badge_text">{{t "sets.badge_text"}}</label>
+  <input type="text" class="form-control" id="badge_text" name="badge_text" value="{{$b.BadgeText}}" maxlength="20" placeholder="SSO">
+  <small class="form-hint" data-show-when="badge_type=text">{{if .Host}}{{t "hosttabs.badge_hint"}}{{else}}{{t "sets.badge_hint"}}{{end}}</small>
+  <small class="form-hint" data-show-when="badge_type=dot|icon">{{if .Host}}{{t "hosttabs.badge_tooltip_hint"}}{{else}}{{t "sets.badge_dot_hint"}}{{end}}</small>
+</div>
+<div class="mb-3">
+  <div class="form-label" id="badge_dot_color_label">{{t "sets.badge_color"}}</div>
+  {{$dot := $b.BadgeDotColor}}{{$custom := $b.BadgeDotHex}}
+  <div class="d-flex flex-wrap gap-2 color-swatches mb-2" role="radiogroup" aria-labelledby="badge_dot_color_label">
+    <label class="form-colorinput" title="{{t "sets.badge_color_none"}}">
+      <input name="badge_dot_color" type="radio" value="" class="form-colorinput-input" aria-label="{{t "sets.badge_color_none"}}"{{if eq $dot ""}} checked{{end}}>
+      <span class="form-colorinput-color color-swatch-none"></span>
+    </label>
+    {{range badgeColors}}
+    <label class="form-colorinput" title="{{tk "global.primary_color_" .}}">
+      <input name="badge_dot_color" type="radio" value="{{.}}" class="form-colorinput-input" aria-label="{{tk "global.primary_color_" .}}"{{if eq . $dot}} checked{{end}}>
+      <span class="form-colorinput-color bg-{{.}}"></span>
+    </label>
+    {{end}}
+    <label class="form-colorinput color-custom" title="{{t "separator.custom_color"}}"{{with $custom}} style="--custom: {{.}}"{{end}}>
+      <input name="badge_dot_color" type="radio" value="{{$custom}}" class="form-colorinput-input" aria-label="{{t "separator.custom_color"}}"{{if $custom}} checked{{end}}>
+      <span class="form-colorinput-color"></span>
+      <input type="text" id="badge_dot_color_custom" value="{{$custom}}" maxlength="7" tabindex="-1" aria-hidden="true" data-colorpicker>
+    </label>
+  </div>
+  <label class="form-check" data-show-when="badge_type=dot">
+    <input class="form-check-input" type="checkbox" name="badge_dot_animated" {{if $b.BadgeDotAnimated}}checked{{end}}>
+    <span class="form-check-label">{{t "sets.badge_dot_animated"}}</span>
+  </label>
+  <label class="form-check" data-show-when="badge_type=text">
+    <input class="form-check-input" type="checkbox" name="badge_light" {{if $b.BadgeLight}}checked{{end}}>
+    <span class="form-check-label">{{t "sets.badge_light"}}</span>
+  </label>
+</div>
+<div class="mb-3">
+  <div class="form-label">{{t "sets.badge_style"}}</div>
+  <label class="form-check form-check-inline">
+    <input class="form-check-input" type="radio" name="badge_style" value="notification" {{if ne $b.BadgeStyle "inline"}}checked{{end}}>
+    <span class="form-check-label">{{t "sets.badge_style.notification"}}</span>
+  </label>
+  <label class="form-check form-check-inline">
+    <input class="form-check-input" type="radio" name="badge_style" value="inline" {{if eq $b.BadgeStyle "inline"}}checked{{end}}>
+    <span class="form-check-label">{{t "sets.badge_style.inline"}}</span>
+  </label>
+</div>
+<div class="badge-preview">
+  <span class="source-link"><span class="source-text">example.com</span><span class="{{$b.BadgeClass}}"{{with $b.BadgeDotHex}} style="{{if $b.IsIcon}}color: {{.}}{{else if $b.IsDot}}--tblr-status-color: {{.}}{{else}}--badge: {{.}}; --badge-fg: {{$b.BadgeHexFG}}{{end}}"{{end}} data-badge-preview {{if not $b.HasBadge}}hidden{{end}}>{{if and (not $b.IsDot) (not $b.IsIcon)}}{{$b.BadgeText}}{{end}}</span></span>
+</div>
+{{end}}
 {{define "host-tags"}}{{range .}}<span class="tag tag-{{.Kind}}" data-tag="{{.Kind}}"{{if .Always}} title="{{t "hosttabs.always_active"}}"{{end}}>{{if eq .Kind "access"}}<i class="ti ti-lock-access me-1" aria-hidden="true"></i>{{end}}{{.Name}}</span>{{end}}{{end}}
 
 {{define "host-filter"}}
-<div class="card-header flex-wrap gap-2">
+<div class="card-header flex-wrap gap-2" data-view-tools>
+  <script>try{if(localStorage.getItem('view-tools:'+location.pathname)==='off')document.currentScript.parentElement.classList.add('tools-off')}catch(_){}</script>
+  <button type="button" class="btn btn-icon btn-ghost-secondary view-tools-toggle" data-view-tools-toggle aria-pressed="true" title="{{t "js.filter.tools_hide"}}" aria-label="{{t "js.filter.tools_hide"}}"><i class="ti ti-adjustments-horizontal icon"></i></button>
   {{template "bulk-toggle"}}
   <div class="input-icon host-search">
     <span class="input-icon-addon"><i class="ti ti-search icon"></i></span>
@@ -360,8 +449,19 @@
   <select class="form-select host-filter-select" data-filter-tag="plugin" aria-label="{{t "filter.by_plugin"}}"><option value="">{{t "filter.all_plugins"}}</option></select>
   <select class="form-select host-filter-select" data-filter-tag="access" aria-label="{{t "filter.by_access"}}"><option value="">{{t "filter.all_access"}}</option></select>
   <button type="button" class="btn btn-link link-secondary px-1" data-filter-reset hidden>{{t "filter.reset"}}</button>
-  {{with .}}
-  <form method="post" action="/hosts/health/toggle" class="ms-auto me-2">
+  {{with .D.SortModes}}
+  <form method="post" action="/hosts/{{$.D.Kind}}/sort" class="ms-auto" data-view-tool>
+    <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+    <div class="input-group input-group-flat host-sort">
+      <span class="input-group-text"><i class="ti ti-arrows-sort icon"></i></span>
+      <select class="form-select" name="mode" data-submit-on-change aria-label="{{t "sort.label"}}" title="{{t "sort.label"}}">
+        {{range .}}<option value="{{.}}"{{if eq . $.D.SortMode}} selected{{end}}>{{tk "sort.mode_" .}}</option>{{end}}
+      </select>
+    </div>
+  </form>
+  {{end}}
+  {{if eq .Active "proxy"}}
+  <form method="post" action="/hosts/health/toggle" class="{{if not .D.SortModes}}ms-auto {{end}}me-2" data-view-tool>
     <input type="hidden" name="csrf_token" value="{{.CSRF}}">
     <input type="hidden" name="back" value="{{.Path}}">
     <label class="form-check form-switch m-0" title="{{t "filter.health_title"}}">
@@ -371,10 +471,44 @@
   </form>
   <span class="small text-secondary" data-filter-count></span>
   {{else}}
-  <span class="ms-auto small text-secondary" data-filter-count></span>
+  <span class="{{if not .D.SortModes}}ms-auto{{else}}ms-2{{end}} small text-secondary" data-filter-count></span>
   {{end}}
 </div>
 {{end}}
+
+{{define "list-sep"}}{{$sep := .Sep}}{{$root := .Root}}
+<tr data-list-sep{{if $sep.ID}} data-order="s:{{$sep.ID}}"{{end}} class="list-sep"{{with $sep.Color}} style="--sep: {{.}}"{{end}}>
+  <td class="bulk-col"></td>
+  <td colspan="{{.Cols}}">
+    <div class="d-flex align-items-center gap-2">
+      {{if $sep.ID}}{{template "drag-handle"}}{{end}}
+      <span class="list-sep-label">{{if $sep.LabelKey}}{{t $sep.LabelKey}}{{else}}{{$sep.Label}}{{end}}</span>
+      {{if $sep.Count}}<span class="list-sep-count">{{$sep.Count}}</span>{{end}}
+    </div>
+  </td>
+  <td>
+    {{if $sep.ID}}
+      <div class="dropdown">
+        <button type="button" class="btn btn-icon btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{t "common.actions"}}"><i class="ti ti-dots-vertical icon"></i></button>
+        <div class="dropdown-menu dropdown-menu-end">
+          <a href="#" class="dropdown-item" data-modal-url="/hosts/separators/{{$root.D.Kind}}/{{$sep.ID}}/form"><i class="ti ti-pencil icon"></i><span class="ms-2">{{t "common.edit"}}</span></a>
+          <div class="dropdown-divider"></div>
+          <form method="post" action="/hosts/separators/{{$root.D.Kind}}/{{$sep.ID}}/delete">
+            <input type="hidden" name="csrf_token" value="{{$root.CSRF}}">
+            <button type="submit" class="dropdown-item text-danger" data-confirm="{{t "separator.confirm_delete" $sep.Label}}"><i class="ti ti-trash icon"></i><span class="ms-2">{{t "common.delete"}}</span></button>
+          </form>
+        </div>
+      </div>
+    {{end}}
+  </td>
+</tr>
+{{end}}
+
+{{define "drag-handle"}}<span class="drag-handle" data-drag-handle title="{{t "sort.drag"}}" aria-hidden="true"></span>{{end}}
+
+{{define "sort-actions"}}{{if eq .D.SortMode "manual"}}
+<a href="#" class="btn btn-outline-secondary" data-modal-url="/hosts/separators/{{.D.Kind}}/new/form"><i class="ti ti-separator-horizontal icon"></i><span class="ms-1">{{t "separator.add"}}</span></a>
+{{end}}{{end}}
 
 {{define "bulk-toggle"}}
 <button type="button" class="btn btn-icon btn-ghost-secondary bulk-toggle" data-bulk-toggle aria-pressed="false" title="{{t "js.bulk.show"}}" aria-label="{{t "js.bulk.show"}}">

@@ -14,6 +14,9 @@ type User struct {
 	// CanLogin allows logging in to CPM itself; without it the account only
 	// opens hosts protected by an access rule. Administrators always can.
 	CanLogin bool
+	// HostSort is the sort mode per host list as JSON, e.g. {"proxy":"domain"};
+	// SaveUser leaves it alone, SetUserHostSort writes it.
+	HostSort string
 	// GroupIDs are the groups the user is a member of; only filled by
 	// ListUsers and GetUserGroupIDs.
 	GroupIDs []int64
@@ -27,11 +30,11 @@ func (u User) DisplayName() string {
 	return u.Email
 }
 
-const userCols = `id, email, name, password_hash, is_admin, created_at, language, theme, can_login`
+const userCols = `id, email, name, password_hash, is_admin, created_at, language, theme, can_login, host_sort`
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.PasswordHash, &u.IsAdmin, &u.CreatedAt, &u.Language, &u.Theme, &u.CanLogin)
+	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.PasswordHash, &u.IsAdmin, &u.CreatedAt, &u.Language, &u.Theme, &u.CanLogin, &u.HostSort)
 	return u, err
 }
 
@@ -118,6 +121,11 @@ func (s *Store) SetUserLanguage(id int64, lang string) error {
 
 func (s *Store) SetUserTheme(id int64, theme string) error {
 	_, err := s.q.Exec(`UPDATE users SET theme = ? WHERE id = ?`, theme, id)
+	return err
+}
+
+func (s *Store) SetUserHostSort(id int64, hostSort string) error {
+	_, err := s.q.Exec(`UPDATE users SET host_sort = ? WHERE id = ?`, hostSort, id)
 	return err
 }
 

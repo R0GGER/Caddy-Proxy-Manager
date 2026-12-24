@@ -361,9 +361,9 @@ func TestEndToEnd(t *testing.T) {
 
 	// Snippet badges: only listed colours are accepted, and the badge shows on
 	// the source link of hosts that use the snippet only.
-	badge := url.Values{"name": {"compression"}, "body": {"encode zstd gzip"}, "badge_text": {"SSO"}, "badge_bg": {"bg-nope"}, "badge_fg": {"text-white"}, "badge_style": {"inline"}}
+	badge := url.Values{"name": {"compression"}, "body": {"encode zstd gzip"}, "badge_text": {"SSO"}, "badge_dot_color": {"nope"}, "badge_style": {"inline"}}
 	c.post("/snippets/1", badge, http.StatusUnprocessableEntity)
-	badge.Set("badge_bg", "bg-blue")
+	badge.Set("badge_dot_color", "blue")
 	c.post("/snippets/1", badge, http.StatusSeeOther)
 	withBadge := models.ProxyHost{Domains: "sso.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "10.0.0.1:80", Enabled: true}
 	withBadge.SnippetIDs = []int64{1}
@@ -374,11 +374,11 @@ func TestEndToEnd(t *testing.T) {
 		}
 	}
 	body := c.get("/hosts/proxy", http.StatusOK)
-	if n := strings.Count(body, `<span class="badge bg-blue text-white">SSO</span>`); n != 1 ||
+	if n := strings.Count(body, `<span class="badge bg-blue text-blue-fg">SSO</span>`); n != 1 ||
 		!strings.Contains(body, `<span class="source-text">sso.example.com</span>`) {
 		t.Fatalf("badge shown %d times, want once on sso.example.com:\n%s", n, body)
 	}
-	if body := c.get("/snippets", http.StatusOK); !strings.Contains(body, `<span class="badge bg-blue text-white">SSO</span>`) {
+	if body := c.get("/snippets", http.StatusOK); !strings.Contains(body, `<span class="badge bg-blue text-blue-fg">SSO</span>`) {
 		t.Fatalf("badge missing on snippets list")
 	}
 	badge.Set("badge_type", "dot")

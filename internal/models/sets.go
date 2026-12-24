@@ -27,100 +27,22 @@ type Set struct {
 	UpdatedAt   int64
 	UsageCount  int
 
-	// Badge shown on the source link of hosts using the set: a text badge
-	// (empty text means none) or a coloured dot, with BadgeText as its tooltip.
-	BadgeType        string
-	BadgeText        string
-	BadgeBG          string
-	BadgeFG          string
-	BadgeStyle       string
-	BadgeDotColor    string
-	BadgeDotAnimated bool
-}
-
-// Badge types.
-const (
-	BadgeTypeText = "text"
-	BadgeTypeDot  = "dot"
-)
-
-// Badge styles: a notification sits on the top-right corner of the link,
-// an inline badge follows the link text.
-const (
-	BadgeNotification = "notification"
-	BadgeInline       = "inline"
-)
-
-// IsDot reports whether the badge is a coloured dot rather than text.
-func (s Set) IsDot() bool { return s.BadgeType == BadgeTypeDot }
-
-// HasBadge reports whether a badge is shown for the set.
-func (s Set) HasBadge() bool {
-	if s.IsDot() {
-		return s.BadgeDotColor != ""
-	}
-	return s.BadgeText != ""
-}
-
-// BadgeColors are the Tabler palette colours a badge can use.
-var BadgeColors = []string{"blue", "azure", "indigo", "purple", "pink", "red", "orange", "yellow", "lime", "green", "teal", "cyan"}
-
-// BadgeBGClasses and BadgeFGClasses list the allowed background and text classes.
-var BadgeBGClasses, BadgeFGClasses = badgeClasses()
-
-func badgeClasses() (bg, fg []string) {
-	fg = []string{"text-white", "text-dark"}
-	for _, c := range BadgeColors {
-		bg = append(bg, "bg-"+c)
-	}
-	for _, c := range BadgeColors {
-		bg = append(bg, "bg-"+c+"-lt")
-	}
-	for _, c := range BadgeColors {
-		fg = append(fg, "text-"+c+"-fg")
-	}
-	for _, c := range BadgeColors {
-		fg = append(fg, "text-"+c)
-	}
-	return bg, fg
-}
-
-// BadgeClass returns the CSS classes of the badge span.
-func (s Set) BadgeClass() string {
-	if s.IsDot() {
-		cls := "status-dot status-" + s.BadgeDotColor
-		if s.BadgeDotAnimated {
-			cls += " status-dot-animated"
-		}
-		if s.BadgeStyle != BadgeInline {
-			cls += " badge-notification"
-		}
-		return cls
-	}
-	cls := "badge"
-	if s.BadgeBG != "" {
-		cls += " " + s.BadgeBG
-	}
-	if s.BadgeFG != "" {
-		cls += " " + s.BadgeFG
-	}
-	if s.BadgeStyle != BadgeInline {
-		cls += " badge-notification"
-	}
-	return cls
+	// Badge is shown on the source link of hosts using the set.
+	Badge
 }
 
 const setCols = `id, name, description, body, apply_all, created_at, updated_at,
-	badge_type, badge_text, badge_bg, badge_fg, badge_style, badge_dot_color, badge_dot_animated`
+	badge_type, badge_text, badge_bg, badge_fg, badge_style, badge_dot_color, badge_dot_animated, badge_icon, badge_light`
 
 func (s *Set) scanFields() []any {
 	return []any{&s.ID, &s.Name, &s.Description, &s.Body, &s.ApplyAll, &s.CreatedAt, &s.UpdatedAt,
-		&s.BadgeType, &s.BadgeText, &s.BadgeBG, &s.BadgeFG, &s.BadgeStyle, &s.BadgeDotColor, &s.BadgeDotAnimated}
+		&s.BadgeType, &s.BadgeText, &s.BadgeBG, &s.BadgeFG, &s.BadgeStyle, &s.BadgeDotColor, &s.BadgeDotAnimated, &s.BadgeIcon, &s.BadgeLight}
 }
 
 func scanSet(row interface{ Scan(...any) error }) (Set, error) {
 	var s Set
 	err := row.Scan(s.scanFields()...)
+	s.Badge = s.Badge.Normalize()
 	return s, err
 }
 
@@ -137,6 +59,7 @@ func (s *Store) ListSets(kind SetKind) ([]Set, error) {
 		if err := rows.Scan(append(st.scanFields(), &st.UsageCount)...); err != nil {
 			return nil, err
 		}
+		st.Badge = st.Badge.Normalize()
 		out = append(out, st)
 	}
 	return out, rows.Err()
@@ -173,10 +96,10 @@ func (s *Store) SaveSet(kind SetKind, st *Set) error {
 	if st.ID == 0 {
 		st.CreatedAt = st.UpdatedAt
 		res, err := s.q.Exec(`INSERT INTO `+string(kind)+` (name, description, body, apply_all, created_at, updated_at,
-			badge_type, badge_text, badge_bg, badge_fg, badge_style, badge_dot_color, badge_dot_animated)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			badge_type, badge_text, badge_bg, badge_fg, badge_style, badge_dot_color, badge_dot_animated, badge_icon, badge_light)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			st.Name, st.Description, st.Body, boolInt(st.ApplyAll), st.CreatedAt, st.UpdatedAt,
-			st.BadgeType, st.BadgeText, st.BadgeBG, st.BadgeFG, st.BadgeStyle, st.BadgeDotColor, boolInt(st.BadgeDotAnimated))
+			st.BadgeType, st.BadgeText, st.BadgeBG, st.BadgeFG, st.BadgeStyle, st.BadgeDotColor, boolInt(st.BadgeDotAnimated), st.BadgeIcon, boolInt(st.BadgeLight))
 		if err != nil {
 			return err
 		}
@@ -184,9 +107,9 @@ func (s *Store) SaveSet(kind SetKind, st *Set) error {
 		return err
 	}
 	_, err := s.q.Exec(`UPDATE `+string(kind)+` SET name = ?, description = ?, body = ?, apply_all = ?, updated_at = ?,
-		badge_type = ?, badge_text = ?, badge_bg = ?, badge_fg = ?, badge_style = ?, badge_dot_color = ?, badge_dot_animated = ? WHERE id = ?`,
+		badge_type = ?, badge_text = ?, badge_bg = ?, badge_fg = ?, badge_style = ?, badge_dot_color = ?, badge_dot_animated = ?, badge_icon = ?, badge_light = ? WHERE id = ?`,
 		st.Name, st.Description, st.Body, boolInt(st.ApplyAll), st.UpdatedAt,
-		st.BadgeType, st.BadgeText, st.BadgeBG, st.BadgeFG, st.BadgeStyle, st.BadgeDotColor, boolInt(st.BadgeDotAnimated), st.ID)
+		st.BadgeType, st.BadgeText, st.BadgeBG, st.BadgeFG, st.BadgeStyle, st.BadgeDotColor, boolInt(st.BadgeDotAnimated), st.BadgeIcon, boolInt(st.BadgeLight), st.ID)
 	return err
 }
 

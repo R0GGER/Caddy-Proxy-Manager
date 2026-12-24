@@ -49,6 +49,19 @@ var setNameRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 const maxBadgeText = 20
 
+// badgeIcons are the Tabler icons offered as quick picks in the badge form;
+// any other Tabler icon can be typed by name. Filled icons stand out better
+// at badge size.
+var badgeIcons = []string{
+	"star-filled", "heart-filled", "lock-filled", "shield-check-filled",
+	"key-filled", "user-filled", "bell-filled", "home-filled",
+	"server-filled", "database-filled", "cloud-filled", "world-filled",
+	"device-tv-filled", "movie-filled", "player-play-filled", "photo-filled",
+	"camera-filled", "book-filled", "download-filled", "box-filled",
+	"brand-github-filled", "flask-filled", "tool-filled", "bolt-filled",
+	"alert-triangle-filled", "eye-filled", "clock-filled", "flag-filled",
+}
+
 type setListData struct {
 	Kind      setKind
 	Sets      []models.Set
@@ -66,13 +79,6 @@ type setEditData struct {
 	IsNew bool
 	Error string
 }
-
-func (setEditData) BadgeBGClasses() []string { return models.BadgeBGClasses }
-func (setEditData) BadgeFGClasses() []string { return models.BadgeFGClasses }
-func (setEditData) BadgeColors() []string    { return models.BadgeColors }
-
-// SupportsBadge reports whether the kind supports a badge.
-func (d setEditData) SupportsBadge() bool { return d.Kind.Kind == models.KindSnippets }
 
 func (s *Server) setList(k setKind) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -157,19 +163,7 @@ func (s *Server) setSave(k setKind) http.HandlerFunc {
 			Name:        strings.TrimSpace(r.PostFormValue("name")),
 			Description: strings.TrimSpace(r.PostFormValue("description")),
 			ApplyAll:    r.PostFormValue("apply_all") == "on",
-			BadgeType:        r.PostFormValue("badge_type"),
-			BadgeText:        strings.TrimSpace(r.PostFormValue("badge_text")),
-			BadgeBG:          r.PostFormValue("badge_bg"),
-			BadgeFG:          r.PostFormValue("badge_fg"),
-			BadgeStyle:       r.PostFormValue("badge_style"),
-			BadgeDotColor:    r.PostFormValue("badge_dot_color"),
-			BadgeDotAnimated: r.PostFormValue("badge_dot_animated") == "on",
-		}
-		if st.BadgeType == "" {
-			st.BadgeType = models.BadgeTypeText
-		}
-		if st.BadgeStyle == "" {
-			st.BadgeStyle = models.BadgeNotification
+			Badge:       parseBadge(r),
 		}
 		body, wrapped, desc := caddy.NormalizeSetBody(r.PostFormValue("body"))
 		st.Body = body
@@ -222,13 +216,41 @@ func validateSet(st models.Set) error {
 	if strings.Count(st.Body, "{") != strings.Count(st.Body, "}") {
 		return i18n.Errorf("sets.err.braces")
 	}
-	if utf8.RuneCountInString(st.BadgeText) > maxBadgeText ||
-		(st.BadgeBG != "" && !slices.Contains(models.BadgeBGClasses, st.BadgeBG)) ||
-		(st.BadgeFG != "" && !slices.Contains(models.BadgeFGClasses, st.BadgeFG)) ||
-		(st.BadgeStyle != "" && st.BadgeStyle != models.BadgeNotification && st.BadgeStyle != models.BadgeInline) ||
-		(st.BadgeType != "" && st.BadgeType != models.BadgeTypeText && st.BadgeType != models.BadgeTypeDot) ||
-		(st.BadgeDotColor != "" && !slices.Contains(models.BadgeColors, st.BadgeDotColor)) {
+	return validateBadge(st.Badge)
+}
+
+// parseBadge reads the badge fields of a snippet or host form.
+func parseBadge(r *http.Request) models.Badge {
+	b := models.Badge{
+		BadgeType:        r.PostFormValue("badge_type"),
+		BadgeText:        strings.TrimSpace(r.PostFormValue("badge_text")),
+		BadgeStyle:       r.PostFormValue("badge_style"),
+		BadgeDotColor:    r.PostFormValue("badge_dot_color"),
+		BadgeDotAnimated: r.PostFormValue("badge_dot_animated") == "on",
+		BadgeIcon:        strings.TrimPrefix(strings.ToLower(strings.TrimSpace(r.PostFormValue("badge_icon"))), "ti-"),
+		BadgeLight:       r.PostFormValue("badge_light") == "on",
+	}
+	if b.BadgeType == "" {
+		b.BadgeType = models.BadgeTypeText
+	}
+	if hex := models.HexColor(b.BadgeDotColor); hex != "" {
+		b.BadgeDotColor = hex
+	}
+	if b.BadgeStyle == "" {
+		b.BadgeStyle = models.BadgeNotification
+	}
+	return b
+}
+
+func validateBadge(b models.Badge) error {
+	if utf8.RuneCountInString(b.BadgeText) > maxBadgeText ||
+		(b.BadgeStyle != "" && b.BadgeStyle != models.BadgeNotification && b.BadgeStyle != models.BadgeInline) ||
+		(b.BadgeType != "" && b.BadgeType != models.BadgeTypeText && b.BadgeType != models.BadgeTypeDot && b.BadgeType != models.BadgeTypeIcon) ||
+		(b.BadgeDotColor != "" && !slices.Contains(models.BadgeColors, b.BadgeDotColor) && models.HexColor(b.BadgeDotColor) != b.BadgeDotColor) {
 		return i18n.Errorf("sets.err.badge", maxBadgeText)
+	}
+	if b.BadgeIcon != "" && !models.ValidBadgeIcon(b.BadgeIcon) {
+		return i18n.Errorf("sets.err.badge_icon", strconv.Quote(b.BadgeIcon))
 	}
 	return nil
 }

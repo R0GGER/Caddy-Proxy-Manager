@@ -86,21 +86,31 @@ func TestSetBadge(t *testing.T) {
 	s := newStore(t)
 	snippets, _ := s.ListSets(models.KindSnippets)
 	st := snippets[0]
-	st.BadgeText, st.BadgeBG, st.BadgeFG, st.BadgeStyle = "SSO", "bg-blue", "text-white-fg", models.BadgeNotification
+	// A text badge from before colours were shared reads as colour + light.
+	st.BadgeText, st.BadgeBG, st.BadgeFG, st.BadgeStyle = "SSO", "bg-blue-lt", "text-white", models.BadgeNotification
 	if err := s.SaveSet(models.KindSnippets, &st); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.GetSet(models.KindSnippets, st.ID)
-	if err != nil || got.BadgeText != "SSO" || got.BadgeBG != "bg-blue" || got.BadgeFG != "text-white-fg" {
+	if err != nil || got.BadgeText != "SSO" || got.BadgeDotColor != "blue" || !got.BadgeLight || got.BadgeBG != "" || got.BadgeFG != "" {
 		t.Fatalf("badge not saved: %v %+v", err, got)
 	}
-	if c := got.BadgeClass(); c != "badge bg-blue text-white-fg badge-notification" {
+	if c := got.BadgeClass(); c != "badge bg-blue-lt badge-notification" {
 		t.Fatalf("badge class: %q", c)
 	}
-	got.BadgeStyle = models.BadgeInline
-	if c := got.BadgeClass(); c != "badge bg-blue text-white-fg" {
+	got.BadgeStyle, got.BadgeLight = models.BadgeInline, false
+	if c := got.BadgeClass(); c != "badge bg-blue text-blue-fg" {
 		t.Fatalf("inline badge class: %q", c)
 	}
+	got.BadgeDotColor = "#f1c40f"
+	if got.BadgeClass() != "badge badge-custom" || got.BadgeHexFG() != "#1d273b" {
+		t.Fatalf("custom text colour: %q %q", got.BadgeClass(), got.BadgeHexFG())
+	}
+	got.BadgeDotColor = "#8e44ad"
+	if got.BadgeHexFG() != "#ffffff" {
+		t.Fatalf("custom text colour on dark: %q", got.BadgeHexFG())
+	}
+	got.BadgeDotColor = ""
 
 	got.BadgeType, got.BadgeText, got.BadgeDotColor, got.BadgeDotAnimated = models.BadgeTypeDot, "", "green", true
 	if err := s.SaveSet(models.KindSnippets, &got); err != nil {
@@ -110,9 +120,30 @@ func TestSetBadge(t *testing.T) {
 	if !dot.IsDot() || !dot.HasBadge() || dot.BadgeClass() != "status-dot status-green status-dot-animated" {
 		t.Fatalf("dot badge: %+v %q", dot, dot.BadgeClass())
 	}
+	dot.BadgeDotColor = "#8e44ad"
+	if dot.BadgeDotHex() != "#8e44ad" || dot.BadgeClass() != "status-dot status-dot-animated" {
+		t.Fatalf("custom dot colour: %q %q", dot.BadgeDotHex(), dot.BadgeClass())
+	}
 	dot.BadgeDotColor = ""
 	if dot.HasBadge() {
 		t.Fatal("dot without colour should not show")
+	}
+
+	dot.BadgeType, dot.BadgeIcon, dot.BadgeDotColor = models.BadgeTypeIcon, "shield-check", "teal"
+	if err := s.SaveSet(models.KindSnippets, &dot); err != nil {
+		t.Fatal(err)
+	}
+	icon, _ := s.GetSet(models.KindSnippets, st.ID)
+	if !icon.IsIcon() || !icon.HasBadge() || icon.BadgeClass() != "badge-icon ti ti-shield-check text-teal" {
+		t.Fatalf("icon badge: %+v %q", icon, icon.BadgeClass())
+	}
+	icon.BadgeDotColor = "#8e44ad"
+	if icon.BadgeDotHex() != "#8e44ad" || icon.BadgeClass() != "badge-icon ti ti-shield-check" {
+		t.Fatalf("custom icon colour: %q %q", icon.BadgeDotHex(), icon.BadgeClass())
+	}
+	icon.BadgeIcon = ""
+	if icon.HasBadge() {
+		t.Fatal("icon without name should not show")
 	}
 }
 

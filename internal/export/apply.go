@@ -24,6 +24,7 @@ var (
 	satisfyModes  = []string{models.SatisfyAll, models.SatisfyAny, models.SatisfyLogin}
 	hostSchemes   = []string{"auto", "http", "https"}
 	upstreamModes = []string{"http", "https", "https_insecure"}
+	hostTypes     = []string{models.HostProxy, models.HostRedirect, models.HostFile}
 )
 
 // Parse reads and checks a bundle; nothing is written.
@@ -129,6 +130,11 @@ func (b Bundle) validate() error {
 			return err
 		}
 	}
+	for _, sep := range b.Separators {
+		if !slices.Contains(hostTypes, sep.HostType) || strings.TrimSpace(sep.Label) == "" {
+			return i18n.Errorf("backup.err_invalid_separator", strconv.Quote(sep.Label))
+		}
+	}
 	return nil
 }
 
@@ -161,6 +167,8 @@ type applier struct {
 	// Name to ID of what exists after each step; users, groups and rules
 	// by lower-case name, as the database compares them without case.
 	certIDs, userIDs, groupIDs, ruleIDs, headerIDs, snippetIDs map[string]int64
+	// positions maps the host type to the bundle position of each saved host by ID.
+	positions map[string]map[int64]int64
 }
 
 // Apply writes the bundle into the store. With merge, items are matched by
@@ -170,10 +178,14 @@ func Apply(tx *models.Store, b Bundle, mode caddy.ImportMode, currentUserID int6
 	if mode != caddy.ImportMerge && mode != caddy.ImportReplace {
 		return Stats{}, i18n.Errorf("import.unknown_mode", strconv.Quote(string(mode)))
 	}
-	a := &applier{tx: tx, b: b, replace: mode == caddy.ImportReplace, current: currentUserID}
+	a := &applier{tx: tx, b: b, replace: mode == caddy.ImportReplace, current: currentUserID,
+		positions: map[string]map[int64]int64{}}
+	for _, kind := range hostTypes {
+		a.positions[kind] = map[int64]int64{}
+	}
 	for _, step := range []func() error{
 		a.settings, a.plugins, a.certificates, a.users, a.groups, a.accessRules, a.sets,
-		a.proxyHosts, a.redirectHosts, a.fileHosts,
+		a.proxyHosts, a.redirectHosts, a.fileHosts, a.order,
 	} {
 		if err := step(); err != nil {
 			return a.stats, err
@@ -339,6 +351,11 @@ func (a *applier) users() error {
 		}
 		if err := a.tx.SaveUser(&cur); err != nil {
 			return err
+		}
+		if u.HostSort != "" || a.replace {
+			if err := a.tx.SetUserHostSort(cur.ID, u.HostSort); err != nil {
+				return err
+			}
 		}
 		keep[cur.ID] = true
 		a.stats.Users++
@@ -522,6 +539,9 @@ func (a *applier) links(l Links, owner string) models.HostLinks {
 		SessionHours:          l.SessionHours,
 		SessionRemember:       l.SessionRemember,
 	}
+	if l.Badge != nil {
+		out.Badge = l.Badge.model()
+	}
 	if l.Certificate != "" {
 		if ids := a.resolve([]string{l.Certificate}, a.certIDs, false, owner); len(ids) > 0 {
 			out.CertificateID = ids[0]
@@ -548,6 +568,7 @@ func (a *applier) proxyHosts() error {
 		if err := a.tx.SaveProxyHost(&cur); err != nil {
 			return err
 		}
+		a.positions[models.HostProxy][cur.ID] = h.Position
 		keep[cur.ID] = true
 		a.stats.ProxyHosts++
 	}
@@ -581,6 +602,7 @@ func (a *applier) redirectHosts() error {
 		if err := a.tx.SaveRedirectHost(&cur); err != nil {
 			return err
 		}
+		a.positions[models.HostRedirect][cur.ID] = h.Position
 		keep[cur.ID] = true
 		a.stats.RedirectHosts++
 	}
@@ -614,6 +636,7 @@ func (a *applier) fileHosts() error {
 		if err := a.tx.SaveFileHost(&cur); err != nil {
 			return err
 		}
+		a.positions[models.HostFile][cur.ID] = h.Position
 		keep[cur.ID] = true
 		a.stats.FileHosts++
 	}
@@ -624,6 +647,47 @@ func (a *applier) fileHosts() error {
 					return err
 				}
 			}
+		}
+	}
+	return nil
+}
+
+// order applies the custom order of the host lists. Hosts take their bundle
+// position when it has one; with replace the separators of the bundle replace
+// all others, with merge they replace those with the same label.
+func (a *applier) order() error {
+	for _, kind := range hostTypes {
+		for id, pos := range a.positions[kind] {
+			if pos > 0 {
+				if err := a.tx.SetHostPosition(kind, id, pos); err != nil {
+					return err
+				}
+			}
+		}
+		existing, err := a.tx.ListSeparators(kind)
+		if err != nil {
+			return err
+		}
+		var incoming []Separator
+		for _, sep := range a.b.Separators {
+			if sep.HostType == kind {
+				incoming = append(incoming, sep)
+			}
+		}
+		for _, cur := range existing {
+			if a.replace || slices.ContainsFunc(incoming, func(s Separator) bool { return s.Label == cur.Label }) {
+				if err := a.tx.DeleteSeparator(cur.ID); err != nil {
+					return err
+				}
+			}
+		}
+		for _, sep := range incoming {
+			if err := a.tx.SaveSeparator(&models.Separator{HostType: kind, Position: sep.Position, Label: sep.Label, Color: sep.Color}); err != nil {
+				return err
+			}
+		}
+		if err := a.tx.NormalizeOrder(kind); err != nil {
+			return err
 		}
 	}
 	return nil

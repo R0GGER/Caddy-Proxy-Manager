@@ -85,6 +85,11 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 		user("POST /hosts/"+kind+"/bulk", s.hostBulk(kind))
 		user("GET /hosts/"+kind+"/bulk/links", s.hostBulkLinksForm(kind))
 		user("POST /hosts/"+kind+"/bulk/links", s.hostBulkLinks(kind))
+		user("POST /hosts/"+kind+"/sort", s.hostSortSave(kind))
+		user("POST /hosts/"+kind+"/order", s.hostOrderSave(kind))
+		user("GET /hosts/separators/"+kind+"/{id}/form", s.separatorForm(kind))
+		user("POST /hosts/separators/"+kind+"/{id}", s.separatorSave(kind))
+		user("POST /hosts/separators/"+kind+"/{id}/delete", s.separatorDelete(kind))
 	}
 
 	user("GET /hosts/proxy", s.proxyList)
