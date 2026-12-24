@@ -49,6 +49,31 @@ func TestAccessRuleLogic(t *testing.T) {
 	}
 }
 
+func TestHostServes(t *testing.T) {
+	s := newStore(t)
+	h := models.ProxyHost{Domains: "app.example.com, *.wild.example.com, http://plain.example.com:8081", Scheme: "auto", UpstreamScheme: "http", Destination: "10.0.0.1:80", Enabled: true}
+	if err := s.SaveProxyHost(&h); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]bool{
+		"app.example.com":           true,
+		"APP.example.com:443":       true,
+		"a.wild.example.com":        true,
+		"plain.example.com:8081":    true,
+		"wild.example.com":          false,
+		"a.b.wild.example.com":      false,
+		"evil.example":              false,
+		"app.example.com.evil.test": false,
+	} {
+		if got := s.HostServes(models.HostProxy, h.ID, name); got != want {
+			t.Errorf("%s: %v, want %v", name, got, want)
+		}
+	}
+	if s.HostServes(models.HostRedirect, h.ID, "app.example.com") || s.HostServes(models.HostProxy, 999, "app.example.com") || s.HostServes("bogus", h.ID, "app.example.com") {
+		t.Error("wrong host type or id matched")
+	}
+}
+
 func TestHostAccessSession(t *testing.T) {
 	st := models.Settings{AccessRemember: true}
 	if dur, remember := (models.HostLinks{}).AccessSession(st); dur != time.Hour || !remember {

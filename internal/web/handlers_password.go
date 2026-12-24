@@ -251,10 +251,17 @@ func (s *Server) reset(w http.ResponseWriter, r *http.Request)     { s.handleRes
 // ---- pages of protected hosts ----
 
 // accessForgotAllowed reports whether the login of the protected host from r
-// asks for a user and the settings offer "Forgot password?".
+// asks for a user and the settings offer "Forgot password?". The reset link
+// is built from the Host header, so that must be a domain of the protected
+// host; else anyone who reaches CPM directly could mail links to their own
+// site.
 func (s *Server) accessForgotAllowed(r *http.Request) bool {
 	rule, ok := s.accessRule(r)
-	return ok && rule.AuthMode == models.AuthUser && s.resetActive()
+	if !ok || rule.AuthMode != models.AuthUser || !s.resetActive() {
+		return false
+	}
+	kind, id, ok := access.ParseHostRef(r.Header.Get(access.HostHeader))
+	return ok && s.store.HostServes(kind, id, r.Host)
 }
 
 // accessCSRFValid checks the CSRF token of a form posted on a protected host.
@@ -346,6 +353,9 @@ func (s *Server) profilePassword(w http.ResponseWriter, r *http.Request) {
 		s.page(w, r, http.StatusUnprocessableEntity, "profile_password", s.T(r, "profile.password_title"), "", d)
 		return
 	}
+	renewed := *u
+	renewed.PasswordHash = hash
+	s.auth.RenewSession(w, r, renewed)
 	setFlash(w, "success", s.T(r, "flash.password_changed"))
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

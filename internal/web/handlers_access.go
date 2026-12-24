@@ -152,9 +152,7 @@ func (s *Server) renderAccessLogin(w http.ResponseWriter, r *http.Request, statu
 	d.PasswordOnly = rule.AuthMode == models.AuthPassword
 	d.TurnstileSiteKey = s.turnstileSiteKey(r)
 	_, d.Remember = s.hostSession(r.Header.Get(access.HostHeader))
-	if st, err := s.store.GetSettings(); err == nil {
-		d.Forgot = rule.AuthMode == models.AuthUser && st.PasswordResetActive()
-	}
+	d.Forgot = s.accessForgotAllowed(r)
 	w.Header().Set("Cache-Control", "no-store")
 	s.r.execute(w, status, s.lang(r), "access_login", "access_login", &PageData{
 		Title: s.T(r, "access.login.title"),

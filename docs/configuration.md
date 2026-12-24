@@ -101,18 +101,18 @@ services:
 
 ## Settings
 
-**Settings** opens with a menu on the left. Each item is its own page with its own **Save** button, and saving one page leaves the others as they are.
+**Settings** opens with a menu on the left. Each item is its own page with its own **Save** button, and saving one page leaves the others as they are. Users who are not administrators only see **Certificates** and **Interface**: the other pages control Caddy, the data folder or the login protection, see [Security](security.md#good-to-know).
 
 | Menu item | Options |
 |---|---|
-| **General Settings** | **Caddy Admin URL** (with a **Test** button), **Admin listen (in Caddy)**, **Logs to Caddy Proxy Manager** (for example `cpm:9514`) with the **Minimum log level**, **Access address (CPM for Caddy)** (for example `cpm:8080`, needed for [access rules](using-cpm.md#access-rules) with a login) |
+| **General Settings** | Administrators only. **Caddy Admin URL** (with a **Test** button), **Admin listen (in Caddy)**, **Logs to Caddy Proxy Manager** (for example `cpm:9514`) with the **Minimum log level**, **Access address (CPM for Caddy)** (for example `cpm:8080`, needed for [access rules](using-cpm.md#access-rules) with a login) |
 | **Certificates** | **ACME email address**, **Dry-run (no real certificates)**, **Cloudflare API token** |
 | **Interface** | **Primary color** (a color per menu item, or one fixed color for every page: blue, azure, indigo, purple, pink, red, orange, yellow, lime, green, teal, cyan or inverted), **Logo background**, **Show Help menu**, **Show favicons**, **Check up/down status of hosts**, **Check interval (seconds)**, **Status display** (a bar at the edge of the row, or dots at source and destination) |
-| **Login protection** | **Failed logins per IP** (default 10), **Failed logins per account** (default 20), **Window (minutes)** (default 15), **Never block** (IP addresses and ranges that are never blocked). See [Security](security.md#good-to-know). Optional: **Cloudflare Turnstile** with **Site key** and **Secret key**, see [Cloudflare Turnstile](#cloudflare-turnstile) |
-| **Storage** | **File + load** (recommended) or **Memory**, the folders, **File server root**, and under **Files on disk** the files CPM wrote. See [Configuration storage](#configuration-storage) |
+| **Login protection** | Administrators only. **Failed logins per IP** (default 10), **Failed logins per account** (default 20), **Window (minutes)** (default 15), **Never block** (IP addresses and ranges that are never blocked). See [Security](security.md#good-to-know). Optional: **Cloudflare Turnstile** with **Site key** and **Secret key**, see [Cloudflare Turnstile](#cloudflare-turnstile) |
+| **Storage** | Administrators only. **File + load** (recommended) or **Memory**, the folders, **File server root**, and under **Files on disk** the files CPM wrote. See [Configuration storage](#configuration-storage) |
 | **Mail** | Administrators only. The SMTP server for invitations and password reset links, and the rules for passwords. See [Mail and passwords](#mail-and-passwords) |
 | **Export / Import** | Administrators only. See [Export and import](#settings--export--import) |
-| **Caddyfile** | See [Settings > Caddyfile](#settings--caddyfile) |
+| **Caddyfile** | Administrators only. See [Settings > Caddyfile](#settings--caddyfile) |
 
 **Settings > Certificates** only holds the ACME settings. Certificates themselves are listed and uploaded on the **Certificates** page in the main menu; see [Certificates](using-cpm.md#certificates).
 

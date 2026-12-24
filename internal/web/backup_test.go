@@ -122,12 +122,35 @@ func TestBackupExportImport(t *testing.T) {
 	uc := &client{t: t, base: srv.URL, http: &http.Client{Jar: userJar, CheckRedirect: noFollow}}
 	uc.get("/login", http.StatusOK)
 	uc.post("/login", url.Values{"email": {"user@example.com"}, "password": {"userpassword1"}}, http.StatusSeeOther)
-	if body := uc.get("/global", http.StatusOK); strings.Contains(body, `href="/global/backup"`) {
-		t.Fatal("Export / Import menu item shown to non-admin")
+	uc.get("/global", http.StatusSeeOther)
+	if body := uc.get("/global/certificates", http.StatusOK); strings.Contains(body, `href="/global/backup"`) || strings.Contains(body, `href="/global/storage"`) {
+		t.Fatal("administrator settings shown to non-admin")
+	}
+
+	// The Caddy connection, storage, login protection and raw config are for
+	// administrators only; certificates and interface stay open to users.
+	for _, p := range []string{"/global/storage", "/global/login", "/global/caddyfile"} {
+		uc.get(p, http.StatusForbidden)
+	}
+	for _, section := range []string{"", "general", "storage", "login"} {
+		uc.post("/global", url.Values{"section": {section}, "file_server_root": {"/"}, "login_exempt": {"0.0.0.0/0"}}, http.StatusForbidden)
+	}
+	uc.post("/global/extra", url.Values{"global_extra": {"admin 0.0.0.0:2019"}}, http.StatusForbidden)
+	uc.post("/global/import", url.Values{"caddyfile": {"x.example.com {\n\troot * /data\n}"}}, http.StatusForbidden)
+	uc.post("/global/storage/test", url.Values{}, http.StatusForbidden)
+	uc.post("/global", url.Values{"section": {"interface"}, "favicons": {"on"}, "help": {"on"}}, http.StatusSeeOther)
+	if st, _ := store.GetSettings(); st.FileServerRoot == "/" || strings.Contains(st.LoginExempt, "0.0.0.0/0") {
+		t.Fatalf("non-admin changed admin settings: %+v", st)
 	}
 	uc.get("/global/backup", http.StatusForbidden)
 	uc.get("/global/backup/export", http.StatusForbidden)
 	if resp := uc.uploadBundle("/global/backup/import", "merge", raw, uc.csrf); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("non-admin import: %d", resp.StatusCode)
 	}
+
+	// A new password ends the sessions issued before it.
+	u, _ := store.GetUserByEmail("user@example.com")
+	newHash, _ := auth.HashPassword("userpassword2")
+	store.SetUserPassword(u.ID, newHash)
+	uc.get("/hosts/proxy", http.StatusUnauthorized)
 }

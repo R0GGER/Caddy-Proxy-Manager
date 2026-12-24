@@ -196,6 +196,11 @@ func (s *Server) userSave(w http.ResponseWriter, r *http.Request) {
 		s.fragment(w, r, http.StatusUnprocessableEntity, "user_form", d)
 		return
 	}
+	if u.ID == currentUserID(r) {
+		if saved, err := s.store.GetUser(u.ID); err == nil {
+			s.auth.RenewSession(w, r, saved)
+		}
+	}
 	setFlash(w, "success", s.T(r, "flash.user_saved", u.Email))
 	if !isNew || u.IsAdmin {
 		ajaxRedirect(w, "/users")

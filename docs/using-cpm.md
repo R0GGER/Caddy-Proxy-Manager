@@ -329,8 +329,8 @@ Checks run every 30 seconds by default. On **Settings > Interface** you can chan
 
 **Permissions** in the main menu is only shown to administrators. It opens with a menu on the left with **Users**, **Groups** and **Access rules**. Under **Permissions > Users**:
 
-- Add users with name, email, password and language. Tick the administrator role to let them manage users.
-- All users can manage hosts and settings. Only administrators can manage users, groups and access rules.
+- Add users with name, email, password and language. Tick the administrator role to let them manage users and the settings that control Caddy.
+- All users can manage hosts, files, header sets, snippets, plugins and certificates. Only administrators can manage users, groups and access rules, and the settings pages **General Settings**, **Storage**, **Login protection**, **Mail**, **Caddyfile** and **Export / Import**.
 - Switch off **May log in to CPM** for accounts that only log in to sites protected by an [access rule](#access-rules). Choose their **Groups** in the same form.
 - You cannot delete yourself or remove the last administrator.
 

@@ -114,6 +114,11 @@ func TestClientIP(t *testing.T) {
 	if got := ClientIP(r); got != "127.0.0.1" {
 		t.Errorf("invalid forwarded: %s", got)
 	}
+	r.RemoteAddr = "198.51.100.1:5000"
+	r.Header.Set("X-Forwarded-For", "203.0.113.9")
+	if got := ClientIP(r); got != "198.51.100.1" {
+		t.Errorf("forwarded by a public peer: %s", got)
+	}
 }
 
 func TestLimiter(t *testing.T) {

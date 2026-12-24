@@ -134,19 +134,22 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 		user("POST "+k.Path+"/templates/{name}/activate", s.setActivate(k))
 	}
 
-	user("GET /global", s.settingsPage(pageGlobal))
+	// The Caddy connection, storage, login protection and raw global config
+	// give control over Caddy and the data folder, so only administrators
+	// change them; users keep the certificate and interface settings.
+	user("GET /global", s.settingsHome)
 	user("POST /global", s.globalSave)
 	user("GET /global/certificates", s.settingsPage(pageCertificates))
 	user("GET /global/interface", s.settingsPage(pageInterface))
-	user("GET /global/login", s.settingsPage(pageLogin))
-	user("GET /global/storage", s.settingsPage(pageStorage))
-	user("GET /global/caddyfile", s.settingsPage(pageCaddyfile))
+	admin("GET /global/login", s.settingsPage(pageLogin))
+	admin("GET /global/storage", s.settingsPage(pageStorage))
+	admin("GET /global/caddyfile", s.settingsPage(pageCaddyfile))
 	user("GET /global/history", s.settingsPage(pageHistory))
-	user("POST /global/extra", s.globalExtraSave)
-	user("POST /global/import", s.globalImport)
-	user("POST /global/test", s.globalTest)
+	admin("POST /global/extra", s.globalExtraSave)
+	admin("POST /global/import", s.globalImport)
+	admin("POST /global/test", s.globalTest)
 	user("GET /status", s.caddyStatus)
-	user("POST /global/storage/test", s.globalStorageTest)
+	admin("POST /global/storage/test", s.globalStorageTest)
 
 	user("GET /error-pages", s.errorPagesPage)
 	user("POST /error-pages", s.errorPagesSave)
@@ -254,6 +257,11 @@ func currentUserID(r *http.Request) int64 {
 		return u.ID
 	}
 	return 0
+}
+
+func isAdmin(r *http.Request) bool {
+	u := auth.UserFrom(r.Context())
+	return u != nil && u.IsAdmin
 }
 
 // localPath only allows redirects to paths on this site.

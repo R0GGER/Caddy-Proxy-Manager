@@ -155,10 +155,16 @@ func sessionLifetime(dur time.Duration, allowRemember, remember bool) time.Durat
 	return dur
 }
 
-// SetSession issues a signed session cookie: base64(uid|issued|remember).signature.
-// The session length is not stored, so a change in the settings also applies
-// to existing sessions.
-func (m *Manager) SetSession(w http.ResponseWriter, r *http.Request, userID int64, remember bool) {
+// passwordFingerprint ties a session to the password hash of the user, so a
+// new password ends the sessions issued before it.
+func (m *Manager) passwordFingerprint(hash string) string {
+	return m.sign("password|" + hash)[:16]
+}
+
+// SetSession issues a signed session cookie:
+// base64(uid|issued|remember|fingerprint).signature. The session length is
+// not stored, so a change in the settings also applies to existing sessions.
+func (m *Manager) SetSession(w http.ResponseWriter, r *http.Request, u models.User, remember bool) {
 	dur, allowRemember := m.sessionLength()
 	remember = remember && allowRemember
 	now := time.Now()
@@ -166,7 +172,7 @@ func (m *Manager) SetSession(w http.ResponseWriter, r *http.Request, userID int6
 	if remember {
 		flag = 1
 	}
-	payload := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%d|%d|%d", userID, now.Unix(), flag)))
+	payload := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%d|%d|%d|%s", u.ID, now.Unix(), flag, m.passwordFingerprint(u.PasswordHash))))
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    payload + "." + m.sign(payload),
@@ -182,33 +188,47 @@ func (m *Manager) ClearSession(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true})
 }
 
-func (m *Manager) sessionUserID(r *http.Request) (int64, bool) {
+type session struct {
+	userID      int64
+	remember    bool
+	fingerprint string
+}
+
+func (m *Manager) readSession(r *http.Request) (session, bool) {
 	c, err := r.Cookie(sessionCookie)
 	if err != nil {
-		return 0, false
+		return session{}, false
 	}
 	payload, sig, ok := strings.Cut(c.Value, ".")
 	if !ok || !hmac.Equal([]byte(sig), []byte(m.sign(payload))) {
-		return 0, false
+		return session{}, false
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(payload)
 	if err != nil {
-		return 0, false
+		return session{}, false
 	}
 	parts := strings.Split(string(raw), "|")
-	if len(parts) != 3 {
-		return 0, false
+	if len(parts) != 4 {
+		return session{}, false
 	}
 	uid, err1 := strconv.ParseInt(parts[0], 10, 64)
 	issued, err2 := strconv.ParseInt(parts[1], 10, 64)
 	if err1 != nil || err2 != nil {
-		return 0, false
+		return session{}, false
 	}
+	s := session{userID: uid, remember: parts[2] == "1", fingerprint: parts[3]}
 	dur, allowRemember := m.sessionLength()
-	if !time.Now().Before(time.Unix(issued, 0).Add(sessionLifetime(dur, allowRemember, parts[2] == "1"))) {
-		return 0, false
+	if !time.Now().Before(time.Unix(issued, 0).Add(sessionLifetime(dur, allowRemember, s.remember))) {
+		return session{}, false
 	}
-	return uid, true
+	return s, true
+}
+
+// RenewSession issues a new session for u that keeps "remember me" of the
+// current one; after a password change the old session no longer matches.
+func (m *Manager) RenewSession(w http.ResponseWriter, r *http.Request, u models.User) {
+	s, _ := m.readSession(r)
+	m.SetSession(w, r, u, s.remember)
 }
 
 // CSRF implements the double-submit cookie pattern for all unsafe methods.
@@ -259,11 +279,12 @@ func (m *Manager) RequireUser(next http.Handler) http.Handler {
 			http.Redirect(w, r, "/setup", http.StatusSeeOther)
 			return
 		}
-		uid, ok := m.sessionUserID(r)
+		sess, ok := m.readSession(r)
 		var user models.User
 		if ok {
-			user, err = m.store.GetUser(uid)
-			ok = err == nil && (user.CanLogin || user.IsAdmin)
+			user, err = m.store.GetUser(sess.userID)
+			ok = err == nil && (user.CanLogin || user.IsAdmin) &&
+				hmac.Equal([]byte(sess.fingerprint), []byte(m.passwordFingerprint(user.PasswordHash)))
 		}
 		if !ok {
 			m.ClearSession(w)
@@ -287,10 +308,4 @@ func (m *Manager) RequireAdmin(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	}))
-}
-
-// CurrentUserID returns the logged in user id, or 0.
-func (m *Manager) CurrentUserID(r *http.Request) int64 {
-	uid, _ := m.sessionUserID(r)
-	return uid
 }

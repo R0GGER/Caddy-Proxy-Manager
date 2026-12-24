@@ -620,13 +620,13 @@
 {{define "settings-nav"}}
 <div class="card">
   <div class="list-group list-group-flush list-group-transparent settings-nav">
-    <a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-global"}}active{{end}}" href="/global"><i class="ti ti-world icon me-2"></i>{{t "nav.settings_global"}}</a>
+    {{if .User.IsAdmin}}<a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-global"}}active{{end}}" href="/global"><i class="ti ti-world icon me-2"></i>{{t "nav.settings_global"}}</a>{{end}}
     <a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-interface"}}active{{end}}" href="/global/interface"><i class="ti ti-layout icon me-2"></i>{{t "nav.settings_interface"}}</a>
-    <a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-storage"}}active{{end}}" href="/global/storage"><i class="ti ti-device-floppy icon me-2"></i>{{t "nav.settings_storage"}}</a>
+    {{if .User.IsAdmin}}<a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-storage"}}active{{end}}" href="/global/storage"><i class="ti ti-device-floppy icon me-2"></i>{{t "nav.settings_storage"}}</a>{{end}}
     <a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-certificates"}}active{{end}}" href="/global/certificates"><i class="ti ti-certificate icon me-2"></i>{{t "nav.settings_certificates"}}</a>
-    <a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-login"}}active{{end}}" href="/global/login"><i class="ti ti-lock icon me-2"></i>{{t "nav.settings_login"}}</a>
+    {{if .User.IsAdmin}}<a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-login"}}active{{end}}" href="/global/login"><i class="ti ti-lock icon me-2"></i>{{t "nav.settings_login"}}</a>{{end}}
     {{if .User.IsAdmin}}<a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-mail"}}active{{end}}" href="/global/mail"><i class="ti ti-mail icon me-2"></i>{{t "nav.settings_mail"}}</a>{{end}}
-    <a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-caddyfile"}}active{{end}}" href="/global/caddyfile"><i class="ti ti-code icon me-2"></i>{{t "nav.settings_caddyfile"}}</a>
+    {{if .User.IsAdmin}}<a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-caddyfile"}}active{{end}}" href="/global/caddyfile"><i class="ti ti-code icon me-2"></i>{{t "nav.settings_caddyfile"}}</a>{{end}}
     {{if .User.IsAdmin}}<a class="list-group-item list-group-item-action d-flex align-items-center {{if eq .Active "settings-backup"}}active{{end}}" href="/global/backup"><i class="ti ti-file-export icon me-2"></i>{{t "nav.settings_backup"}}</a>{{end}}
   </div>
 </div>

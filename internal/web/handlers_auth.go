@@ -80,7 +80,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.access.Succeed(attempt)
-	s.auth.SetSession(w, r, u.ID, r.PostFormValue("remember") == "on")
+	s.auth.SetSession(w, r, u, r.PostFormValue("remember") == "on")
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
@@ -121,7 +121,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 			authFormData{Name: u.Name, Email: u.Email, Language: u.Language, Error: s.errText(r, err)})
 		return
 	}
-	s.auth.SetSession(w, r, u.ID, false)
+	s.auth.SetSession(w, r, u, false)
 	setFlash(w, "success", i18n.T(lang, "flash.welcome"))
 	http.Redirect(w, r, "/global", http.StatusSeeOther)
 }

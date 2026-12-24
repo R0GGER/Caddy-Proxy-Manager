@@ -3,6 +3,7 @@ package models
 import (
 	"database/sql"
 	"errors"
+	"net"
 	"regexp"
 	"slices"
 	"strings"
@@ -585,6 +586,42 @@ func (s *Store) HostAccessSession(hostType string, id int64) (time.Duration, boo
 	}
 	dur, remember := l.AccessSession(st)
 	return dur, remember, nil
+}
+
+// HostServes reports whether the host of hostType and id serves the request
+// host name name, a port is ignored; "*.example.com" matches one label.
+func (s *Store) HostServes(hostType string, id int64, name string) bool {
+	table, ok := hostTable(hostType)
+	if !ok {
+		return false
+	}
+	var domains string
+	if err := s.q.QueryRow(`SELECT domains FROM `+table+` WHERE id = ?`, id).Scan(&domains); err != nil {
+		return false
+	}
+	name = strings.ToLower(stripPort(name))
+	for _, d := range SplitList(domains) {
+		if i := strings.Index(d, "://"); i >= 0 {
+			d = d[i+3:]
+		}
+		d = stripPort(d)
+		if d == name {
+			return true
+		}
+		if rest, ok := strings.CutPrefix(d, "*."); ok {
+			if label, parent, found := strings.Cut(name, "."); found && label != "" && parent == rest {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func stripPort(h string) string {
+	if host, _, err := net.SplitHostPort(h); err == nil {
+		return strings.Trim(host, "[]")
+	}
+	return strings.Trim(h, "[]")
 }
 
 func (s *Store) queryKeys(query string, args ...any) ([]string, error) {

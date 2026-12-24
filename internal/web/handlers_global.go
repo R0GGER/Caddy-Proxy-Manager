@@ -188,6 +188,19 @@ func (s *Server) settingsPage(v settingsView) http.HandlerFunc {
 	}
 }
 
+// settingsHome opens the first settings page the user may change.
+func (s *Server) settingsHome(w http.ResponseWriter, r *http.Request) {
+	if !isAdmin(r) {
+		http.Redirect(w, r, pageCertificates.path, http.StatusSeeOther)
+		return
+	}
+	s.settingsPage(pageGlobal)(w, r)
+}
+
+// userSections are the settings sections users who are not administrators
+// may save.
+var userSections = map[string]bool{"certificates": true, "interface": true}
+
 func normalizeAdminURL(raw string) (string, error) {
 	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
 	if raw == "" {
@@ -211,6 +224,10 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 	view, ok := settingsSections[section]
 	if !ok {
 		section, view = "", pageGlobal
+	}
+	if !userSections[section] && !isAdmin(r) {
+		http.Error(w, s.T(r, "error.admin_only"), http.StatusForbidden)
+		return
 	}
 	has := func(s string) bool { return section == "" || section == s }
 

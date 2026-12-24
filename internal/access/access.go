@@ -162,8 +162,9 @@ type Attempt struct {
 
 // NewAttempt names the counters of a login from r on page.
 func (m *Manager) NewAttempt(r *http.Request, page, account string) Attempt {
-	a := Attempt{Client: page + "|" + ClientIP(r), Account: account}
-	if ip := net.ParseIP(trustedClientIP(r)); ip != nil {
+	client := ClientIP(r)
+	a := Attempt{Client: page + "|" + client, Account: account}
+	if ip := net.ParseIP(client); ip != nil {
 		a.Exempt = m.exempted(ip)
 	}
 	return a
@@ -294,15 +295,22 @@ func (m *Manager) Check(r *http.Request, store *models.Store, rule models.Access
 }
 
 // ClientIP is the visitor address Caddy passes on in X-Forwarded-For, or the
-// peer address for requests that do not come through Caddy.
+// peer address for requests that do not come through Caddy. The header is
+// only believed from a peer on a loopback or private address, such as Caddy:
+// anyone who reaches CPM directly could otherwise pose as an exempt address
+// or spread failed logins over made-up addresses.
 func ClientIP(r *http.Request) string {
+	peer := peerIP(r)
+	if ip := net.ParseIP(peer); ip == nil || !(ip.IsLoopback() || ip.IsPrivate()) {
+		return peer
+	}
 	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 		first, _, _ := strings.Cut(xff, ",")
 		if ip := strings.TrimSpace(first); net.ParseIP(ip) != nil {
 			return ip
 		}
 	}
-	return peerIP(r)
+	return peer
 }
 
 func peerIP(r *http.Request) string {
@@ -311,16 +319,6 @@ func peerIP(r *http.Request) string {
 		return r.RemoteAddr
 	}
 	return host
-}
-
-// trustedClientIP is ClientIP, but only believes X-Forwarded-For from a peer
-// on a loopback or private address, such as Caddy. Anyone who reaches CPM
-// directly could otherwise pose as an exempt address.
-func trustedClientIP(r *http.Request) string {
-	if peer := net.ParseIP(peerIP(r)); peer == nil || !(peer.IsLoopback() || peer.IsPrivate()) {
-		return peerIP(r)
-	}
-	return ClientIP(r)
 }
 
 // limiterSweep is how often Fail drops expired keys of other visitors, so
