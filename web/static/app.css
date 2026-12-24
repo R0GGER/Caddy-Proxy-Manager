@@ -574,13 +574,18 @@ code {
 .favicon-results img { object-fit: contain; flex: 0 0 24px; }
 
 /* Zoeken en filteren op de host-lijsten */
-.host-search { width: 16rem; max-width: 100%; }
+.host-search { width: 18rem; max-width: 100%; }
 .host-filter-select { width: 11rem; }
 .host-sort { width: 12rem; }
-.tools-off .bulk-toggle, .tools-off .host-filter-select, .tools-off [data-view-tool] { display: none !important; }
-.tools-off [data-filter-count] { margin-left: auto !important; }
+.host-toolbar .host-search { width: 32rem; }
+.tools-off .host-toolbar-tools { display: none !important; }
+@media (min-width: 992px) {
+  .host-toolbar-tools { flex-wrap: nowrap !important; }
+  .host-toolbar-tools > * { flex-shrink: 0; }
+  .host-toolbar-tools .host-filter-select { flex: 0 1 11rem; min-width: 7rem; }
+}
 .view-tools-toggle {
-  margin-left: -.5rem;
+  margin-right: -.5rem;
   --tblr-btn-color: var(--tblr-gray-400);
   --tblr-btn-hover-color: var(--tblr-secondary);
   --tblr-btn-hover-bg: var(--tblr-bg-surface-secondary);

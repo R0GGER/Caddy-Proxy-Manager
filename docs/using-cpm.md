@@ -125,7 +125,7 @@ Clicking a column header still sorts the table on that column for the moment; gr
 
 The order of the list has no effect on the Caddyfile.
 
-To keep the filter bar compact, click the sliders icon at its left end. That hides the multi-select checkbox icon, the filter menus, the sort menu and the **Up/down** switch; the search box and the host count stay. Click the icon again to show them. Filters you picked stay active while hidden, and **Clear filters** stays visible. The choice is remembered per list in this browser.
+The view options (the multi-select checkbox icon, the filter menus, the sort menu and the **Up/down** switch) sit on a second row below the search box. Click the sliders icon next to the host count to hide that row; the search box and the host count stay. Click the icon again to show them. Filters you picked stay active while hidden, and **Clear filters** stays visible. The choice is remembered per list in this browser.
 
 ## Badges
 

@@ -436,46 +436,47 @@
 {{define "host-tags"}}{{range .}}<span class="tag tag-{{.Kind}}" data-tag="{{.Kind}}"{{if .Always}} title="{{t "hosttabs.always_active"}}"{{end}}>{{if eq .Kind "access"}}<i class="ti ti-lock-access me-1" aria-hidden="true"></i>{{end}}{{.Name}}</span>{{end}}{{end}}
 
 {{define "host-filter"}}
-<div class="card-header flex-wrap gap-2" data-view-tools>
+<div class="card-header flex-column align-items-stretch gap-2 host-toolbar" data-view-tools>
   <script>try{if(localStorage.getItem('view-tools:'+location.pathname)==='off')document.currentScript.parentElement.classList.add('tools-off')}catch(_){}</script>
-  <button type="button" class="btn btn-icon btn-ghost-secondary view-tools-toggle" data-view-tools-toggle aria-pressed="true" title="{{t "js.filter.tools_hide"}}" aria-label="{{t "js.filter.tools_hide"}}"><i class="ti ti-adjustments-horizontal icon"></i></button>
-  {{template "bulk-toggle"}}
-  <div class="input-icon host-search">
-    <span class="input-icon-addon"><i class="ti ti-search icon"></i></span>
-    <input type="search" class="form-control" data-filter-q placeholder="{{t "filter.search_placeholder"}}" aria-label="{{t "filter.search"}}">
-  </div>
-  <select class="form-select host-filter-select" data-filter-tag="header" aria-label="{{t "filter.by_header"}}"><option value="">{{t "filter.all_headers"}}</option></select>
-  <select class="form-select host-filter-select" data-filter-tag="snippet" aria-label="{{t "filter.by_snippet"}}"><option value="">{{t "filter.all_snippets"}}</option></select>
-  <select class="form-select host-filter-select" data-filter-tag="plugin" aria-label="{{t "filter.by_plugin"}}"><option value="">{{t "filter.all_plugins"}}</option></select>
-  <select class="form-select host-filter-select" data-filter-tag="access" aria-label="{{t "filter.by_access"}}"><option value="">{{t "filter.all_access"}}</option></select>
-  <button type="button" class="btn btn-link link-secondary px-1" data-filter-reset hidden>{{t "filter.reset"}}</button>
-  {{with .D.SortModes}}
-  <form method="post" action="/hosts/{{$.D.Kind}}/sort" class="ms-auto" data-view-tool>
-    <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-    <div class="input-group input-group-flat host-sort">
-      <span class="input-group-text"><i class="ti ti-arrows-sort icon"></i></span>
-      <select class="form-select" name="mode" data-submit-on-change aria-label="{{t "sort.label"}}" title="{{t "sort.label"}}">
-        {{range .}}<option value="{{.}}"{{if eq . $.D.SortMode}} selected{{end}}>{{tk "sort.mode_" .}}</option>{{end}}
-      </select>
+  <div class="d-flex align-items-center gap-2">
+    <div class="input-icon host-search">
+      <span class="input-icon-addon"><i class="ti ti-search icon"></i></span>
+      <input type="search" class="form-control" data-filter-q placeholder="{{t "filter.search_placeholder"}}" aria-label="{{t "filter.search"}}">
     </div>
-  </form>
-  {{end}}
-  {{if eq .Active "proxy"}}
-  <form method="post" action="/hosts/health/toggle" class="{{if not .D.SortModes}}ms-auto {{end}}me-2" data-view-tool>
-    <input type="hidden" name="csrf_token" value="{{.CSRF}}">
-    <input type="hidden" name="back" value="{{.Path}}">
-    <label class="form-check form-switch m-0" title="{{t "filter.health_title"}}">
-      <input class="form-check-input" type="checkbox" data-submit-on-change {{if .D.HealthEnabled}}checked{{end}}>
-      <span class="form-check-label small text-secondary">{{t "filter.health"}}</span>
-    </label>
-  </form>
-  <span class="small text-secondary" data-filter-count></span>
-  {{else}}
-  <span class="{{if not .D.SortModes}}ms-auto{{else}}ms-2{{end}} small text-secondary" data-filter-count></span>
-  {{end}}
+    <button type="button" class="btn btn-link link-secondary px-1" data-filter-reset hidden>{{t "filter.reset"}}</button>
+    <span class="ms-auto small text-secondary text-nowrap" data-filter-count></span>
+    <button type="button" class="btn btn-icon btn-ghost-secondary view-tools-toggle" data-view-tools-toggle aria-pressed="true" title="{{t "js.filter.tools_hide"}}" aria-label="{{t "js.filter.tools_hide"}}"><i class="ti ti-adjustments-horizontal icon"></i></button>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2 host-toolbar-tools">
+    {{template "bulk-toggle"}}
+    <select class="form-select host-filter-select" data-filter-tag="header" aria-label="{{t "filter.by_header"}}"><option value="">{{t "filter.all_headers"}}</option></select>
+    <select class="form-select host-filter-select" data-filter-tag="snippet" aria-label="{{t "filter.by_snippet"}}"><option value="">{{t "filter.all_snippets"}}</option></select>
+    <select class="form-select host-filter-select" data-filter-tag="plugin" aria-label="{{t "filter.by_plugin"}}"><option value="">{{t "filter.all_plugins"}}</option></select>
+    <select class="form-select host-filter-select" data-filter-tag="access" aria-label="{{t "filter.by_access"}}"><option value="">{{t "filter.all_access"}}</option></select>
+    {{with .D.SortModes}}
+    <form method="post" action="/hosts/{{$.D.Kind}}/sort">
+      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+      <div class="input-group input-group-flat host-sort">
+        <span class="input-group-text"><i class="ti ti-arrows-sort icon"></i></span>
+        <select class="form-select" name="mode" data-submit-on-change aria-label="{{t "sort.label"}}" title="{{t "sort.label"}}">
+          {{range .}}<option value="{{.}}"{{if eq . $.D.SortMode}} selected{{end}}>{{tk "sort.mode_" .}}</option>{{end}}
+        </select>
+      </div>
+    </form>
+    {{end}}
+    {{if eq .Active "proxy"}}
+    <form method="post" action="/hosts/health/toggle" class="ms-auto">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <input type="hidden" name="back" value="{{.Path}}">
+      <label class="form-check form-switch m-0" title="{{t "filter.health_title"}}">
+        <input class="form-check-input" type="checkbox" data-submit-on-change {{if .D.HealthEnabled}}checked{{end}}>
+        <span class="form-check-label small text-secondary text-nowrap">{{t "filter.health"}}</span>
+      </label>
+    </form>
+    {{end}}
+  </div>
 </div>
 {{end}}
-
 {{define "list-sep"}}{{$sep := .Sep}}{{$root := .Root}}
 <tr data-list-sep{{if $sep.ID}} data-order="s:{{$sep.ID}}"{{end}} class="list-sep"{{with $sep.Color}} style="--sep: {{.}}"{{end}}>
   <td class="bulk-col"></td>
