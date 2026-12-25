@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"net/mail"
+	"regexp"
 	"strings"
 	"time"
 
@@ -126,9 +127,18 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/global", http.StatusSeeOther)
 }
 
+// placeholderRe matches a Caddy placeholder such as {env.EMAIL} or {$EMAIL}.
+var placeholderRe = regexp.MustCompile(`^\{\$?[A-Za-z0-9_.:@/-]+\}$`)
+
+// validEmail reports whether s is a bare email address.
+func validEmail(s string) bool {
+	_, err := mail.ParseAddress(s)
+	return err == nil && !strings.ContainsAny(s, " \t\r\n<>")
+}
+
 // validateUser checks the input and sets the password hash when a password is given.
 func validateUser(u *models.User, password, confirm string, passwordRequired bool, policy auth.Policy) error {
-	if _, err := mail.ParseAddress(u.Email); err != nil || strings.ContainsAny(u.Email, " <>") {
+	if !validEmail(u.Email) {
 		return i18n.Errorf("users.err.email")
 	}
 	if password == "" && !passwordRequired {

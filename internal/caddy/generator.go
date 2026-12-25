@@ -128,13 +128,6 @@ func GenerateFiles(in Input, caddyDir string) ([]File, error) {
 	return files, nil
 }
 
-func quoteArg(s string) string {
-	if strings.ContainsAny(s, " \t\"") {
-		return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"`
-	}
-	return s
-}
-
 var fileNameRe = regexp.MustCompile(`[^a-z0-9._-]+`)
 
 // fileName lowercases so names that differ only in case share a file on
@@ -171,6 +164,13 @@ func render(in Input) (*rendered, error) {
 		return nil, err
 	}
 	in.Plugins = plugins
+	for _, def := range Plugins {
+		if p, ok := plugins[def.Key]; ok && p.Enabled {
+			if err := checkPluginValues(def, p); err != nil {
+				return nil, err
+			}
+		}
+	}
 
 	global, err := globalOptions(in)
 	if err != nil {
@@ -389,6 +389,12 @@ func render(in Input) (*rendered, error) {
 			}
 			continue
 		}
+		// The other status codes send no target.
+		if h.StatusCode == 0 || h.StatusCode/100 == 3 {
+			if err := checkValue(h.Domains, h.Target); err != nil {
+				return nil, err
+			}
+		}
 		scheme := siteScheme(h.DomainList(), h.Scheme)
 		addr, err := siteAddress(h.DomainList(), scheme)
 		if err != nil {
@@ -460,11 +466,12 @@ func render(in Input) (*rendered, error) {
 func globalOptions(in Input) ([]string, error) {
 	s := in.Settings
 	var lines []string
-	if v := strings.TrimSpace(s.AdminListen); v != "" {
-		lines = append(lines, "admin "+v)
+	// An import from an older version can have stored these with their quotes.
+	if v := unquoteToken(strings.TrimSpace(s.AdminListen)); v != "" {
+		lines = append(lines, "admin "+quoteArg(v))
 	}
-	if v := strings.TrimSpace(s.ACMEEmail); v != "" {
-		lines = append(lines, "email "+v)
+	if v := unquoteToken(strings.TrimSpace(s.ACMEEmail)); v != "" {
+		lines = append(lines, "email "+quoteArg(v))
 	}
 	if s.DryRun {
 		lines = append(lines, "local_certs")
@@ -558,7 +565,7 @@ func redirect(h models.RedirectHost) string {
 	if h.PreservePath {
 		target += "{uri}"
 	}
-	return "redir " + target + " " + strconv.Itoa(code)
+	return "redir " + quoteArg(target) + " " + strconv.Itoa(code)
 }
 
 // listingTemplate is the browse template in the template assets folder.

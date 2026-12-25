@@ -825,6 +825,7 @@
     "generator.reserved_name":  "namnet {0} är reserverat: namn som börjar med {1} är till för Caddy Proxy Manager själv",
     "generator.name_conflict":  "namnet {0} används av både en header-uppsättning och en snippet",
     "generator.two_dns":  "två DNS-plugins är aktiverade ({0} och {1}); inaktivera ett",
+    "generator.unsafe_value":  "värdet för {0} innehåller tecken som inte kan användas i en Caddyfile, till exempel en radbrytning",
     "generator.plugin_error":  "{0}: {1}",
     "generator.no_domain":  "host utan domän",
     "import.empty":  "Caddyfile är tom.",

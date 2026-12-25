@@ -825,6 +825,7 @@
     "generator.reserved_name":  "the name {0} is reserved: names starting with {1} are for Caddy Proxy Manager itself",
     "generator.name_conflict":  "the name {0} is used by both a header set and a snippet",
     "generator.two_dns":  "two DNS plugins are enabled ({0} and {1}); disable one",
+    "generator.unsafe_value":  "the value of {0} contains characters that cannot be used in a Caddyfile, such as a line break",
     "generator.plugin_error":  "{0}: {1}",
     "generator.no_domain":  "host without a domain",
     "import.empty":  "The Caddyfile is empty.",

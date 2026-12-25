@@ -453,7 +453,7 @@ func skipString(src string, i int) int {
 	quote := src[i]
 	i++
 	for i < len(src) {
-		if src[i] == '\\' && i+1 < len(src) {
+		if quote == '"' && src[i] == '\\' && i+1 < len(src) {
 			i += 2
 			continue
 		}
@@ -466,12 +466,15 @@ func skipString(src string, i int) int {
 }
 
 // placeholderEnd reports the index of the closing '}' for a Caddy placeholder
-// like {uri} or {scheme}, or (!ok) when s[i] is a real block opener.
+// like {uri}, {scheme} or {$ENV}, or (!ok) when s[i] is a real block opener.
 func placeholderEnd(s string, i int) (int, bool) {
 	if i >= len(s) || s[i] != '{' {
 		return i, false
 	}
 	j := i + 1
+	if j < len(s) && s[j] == '$' {
+		j++
+	}
 	if j >= len(s) || !isPlaceholderChar(s[j], true) {
 		return i, false
 	}
@@ -520,13 +523,13 @@ func parseGlobalBlock(body string) (ParsedGlobal, error) {
 			if len(toks) < 2 {
 				return g, i18n.Errorf("import.admin_no_address")
 			}
-			g.AdminListen = toks[1]
+			g.AdminListen = unquoteToken(toks[1])
 			g.HasAdmin = true
 		case "email":
 			if len(toks) < 2 {
 				return g, i18n.Errorf("import.email_no_address")
 			}
-			g.ACMEEmail = toks[1]
+			g.ACMEEmail = unquoteToken(toks[1])
 			g.HasEmail = true
 		case "local_certs":
 			if len(toks) > 1 {
@@ -791,7 +794,7 @@ func parseRedir(dir string) (forwardScheme, target string, code int, preserve bo
 	if len(toks) < 2 || toks[0] != "redir" {
 		return "", "", 0, false, i18n.Errorf("import.invalid_directive", "redir")
 	}
-	target = toks[1]
+	target = unquoteToken(toks[1])
 	code = 301
 	if len(toks) >= 3 {
 		code, err = strconv.Atoi(toks[2])

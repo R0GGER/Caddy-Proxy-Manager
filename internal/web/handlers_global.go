@@ -238,23 +238,26 @@ func (s *Server) globalSave(w http.ResponseWriter, r *http.Request) {
 		st.LogLevel = oneOf(r.PostFormValue("log_level"), "INFO", "DEBUG", "INFO", "WARN", "ERROR")
 		st.CaddyAdminURL, err = normalizeAdminURL(r.PostFormValue("caddy_admin_url"))
 		if err == nil && st.LogAddress != "" {
-			if host, port, e := net.SplitHostPort(st.LogAddress); e != nil || host == "" || port == "" || strings.ContainsAny(st.LogAddress, " \t{}") {
+			if host, port, e := net.SplitHostPort(st.LogAddress); e != nil || host == "" || port == "" || strings.ContainsAny(st.LogAddress, " \t\r\n{}") {
 				err = i18n.Errorf("global.err.log_address")
 			}
 		}
 		st.AccessAddress = strings.TrimSpace(r.PostFormValue("access_address"))
 		if err == nil && st.AccessAddress != "" {
-			if host, port, e := net.SplitHostPort(st.AccessAddress); e != nil || host == "" || port == "" || strings.ContainsAny(st.AccessAddress, " \t{}") {
+			if host, port, e := net.SplitHostPort(st.AccessAddress); e != nil || host == "" || port == "" || strings.ContainsAny(st.AccessAddress, " \t\r\n{}") {
 				err = i18n.Errorf("global.err.access_address")
 			}
 		}
-		if err == nil && strings.ContainsAny(st.AdminListen, " \t{}") {
+		if err == nil && strings.ContainsAny(st.AdminListen, " \t\r\n{}") {
 			err = i18n.Errorf("global.err.admin_listen")
 		}
 	}
 
 	if has("certificates") {
 		st.ACMEEmail = strings.TrimSpace(r.PostFormValue("acme_email"))
+		if err == nil && st.ACMEEmail != "" && st.ACMEEmail != current.ACMEEmail && !validEmail(st.ACMEEmail) && !placeholderRe.MatchString(st.ACMEEmail) {
+			err = i18n.Errorf("users.err.email")
+		}
 		st.DryRun = r.PostFormValue("dry_run") == "on"
 		if token := strings.TrimSpace(r.PostFormValue("cloudflare_api_token")); token != "" {
 			st.CloudflareAPIToken = token

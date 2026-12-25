@@ -42,7 +42,8 @@ func renderDefaultPages() map[int]map[string]string {
 			}); err != nil {
 				panic(err)
 			}
-			out[code][l.Code] = b.String()
+			// A Windows checkout can embed the pages with CRLF line endings.
+			out[code][l.Code] = strings.ReplaceAll(b.String(), "\r\n", "\n")
 		}
 	}
 	return out
@@ -110,7 +111,7 @@ func defaultSiteBody(d models.DefaultSite) ([]string, error) {
 		if err := ValidateRedirectURL(d.Redirect); err != nil {
 			return nil, err
 		}
-		return []string{"redir " + strings.TrimSpace(d.Redirect) + " 302"}, nil
+		return []string{"redir " + quoteArg(strings.TrimSpace(d.Redirect)) + " 302"}, nil
 	case models.DefaultSiteHTML:
 		if strings.TrimSpace(d.HTML) == "" {
 			return nil, i18n.Errorf("errorpages.default_html_empty")

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"cpm/internal/access"
 	"cpm/internal/auth"
@@ -264,10 +265,17 @@ func isAdmin(r *http.Request) bool {
 	return u != nil && u.IsAdmin
 }
 
-// localPath only allows redirects to paths on this site.
+// localPath only allows redirects to paths on this site. Browsers drop tabs
+// and line breaks from a URL and read a backslash as a slash, so "/<tab>/host"
+// and "/./\host" would leave the site.
 func localPath(p, def string) string {
-	if strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "//") && !strings.HasPrefix(p, "/\\") {
-		return p
+	path := p
+	if i := strings.IndexAny(p, "?#"); i >= 0 {
+		path = p[:i]
 	}
-	return def
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.Contains(path, `\`) ||
+		strings.IndexFunc(p, unicode.IsControl) >= 0 {
+		return def
+	}
+	return p
 }

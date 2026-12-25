@@ -29,7 +29,7 @@ func logLevel(s models.Settings) string {
 // netOutput sends JSON lines to the collector. soft_start (Caddy 2.7+) keeps
 // Caddy running while Caddy Proxy Manager is unreachable.
 func netOutput(addr string) string {
-	return "output net " + addr + " {\n\tsoft_start\n}\nformat json"
+	return "output net " + quote(addr) + " {\n\tsoft_start\n}\nformat json"
 }
 
 // systemLog is the global logger for everything except access logs.

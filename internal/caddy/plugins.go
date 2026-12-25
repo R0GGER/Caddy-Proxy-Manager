@@ -267,6 +267,10 @@ var Plugins = []PluginDef{
 			if !ok {
 				return nil, i18n.Errorf("plugin.err.dyndns_provider", strconv.Quote(provKey))
 			}
+			// The provider can be a DNS plugin that is itself switched off.
+			if err := checkPluginValues(prov, in.Plugins[provKey]); err != nil {
+				return nil, err
+			}
 			provArgs, err := prov.DNS(prov, in.Plugins[provKey], in.Settings)
 			if err != nil {
 				return nil, i18n.Errorf("plugin.err.dyndns_via", prov.Name, err)
@@ -277,7 +281,7 @@ var Plugins = []PluginDef{
 					if len(f) == 1 {
 						f = append(f, "@")
 					}
-					zones = append(zones, "\t\t"+strings.Join(f, " "))
+					zones = append(zones, "\t\t"+quoteWords(f))
 				}
 			}
 			if len(zones) == 0 {
@@ -285,7 +289,7 @@ var Plugins = []PluginDef{
 			}
 			provArgs = strings.ReplaceAll(provArgs, "\n", "\n\t")
 			return []string{fmt.Sprintf("dynamic_dns {\n\tprovider %s\n\tdomains {\n%s\n\t}\n\tcheck_interval %s\n\tversions %s\n}",
-				provArgs, strings.Join(zones, "\n"), def.Value(p, "check_interval"), def.Value(p, "versions"))}, nil
+				provArgs, strings.Join(zones, "\n"), quote(def.Value(p, "check_interval")), quoteWords(words(def.Value(p, "versions"))))}, nil
 		},
 	},
 
@@ -302,6 +306,9 @@ var Plugins = []PluginDef{
 			token := strings.TrimSpace(gs.CloudflareAPIToken)
 			if token == "" {
 				return "", i18n.Errorf("plugin.err.cloudflare_token")
+			}
+			if err := checkValue("api_token", token); err != nil {
+				return "", err
 			}
 			return "cloudflare " + quote(token), nil
 		},
@@ -475,6 +482,12 @@ var Plugins = []PluginDef{
 			{Key: "include", Type: "text", Placeholder: "/etc/caddy/coraza/*.conf", Path: "*.conf"},
 		},
 		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
+			// The rules go between backticks, which cannot be escaped there.
+			for _, k := range []string{"include", "rule_engine"} {
+				if strings.Contains(def.Value(p, k), "`") {
+					return nil, i18n.Errorf("generator.plugin_error", def.Name, i18n.Errorf("generator.unsafe_value", k))
+				}
+			}
 			return []string{"order coraza_waf first"}, nil
 		},
 		// The @ paths are embedded in the plugin and only resolve with load_owasp_crs.
@@ -531,7 +544,7 @@ var Plugins = []PluginDef{
 			rules := []string{"\t\t\tdb_path " + quote(def.Value(p, "db_path"))}
 			for _, k := range []string{"allow_countries", "deny_countries"} {
 				if c := words(strings.ToUpper(def.Value(p, k))); len(c) > 0 {
-					rules = append(rules, "\t\t\t"+k+" "+strings.Join(c, " "))
+					rules = append(rules, "\t\t\t"+k+" "+quoteWords(c))
 				}
 			}
 			return []string{
@@ -559,7 +572,7 @@ var Plugins = []PluginDef{
 			return []string{
 				"order crowdsec first",
 				fmt.Sprintf("crowdsec {\n\tapi_url %s\n\tapi_key %s\n\tticker_interval %s\n}",
-					quote(def.Value(p, "api_url")), quote(key), def.Value(p, "ticker_interval")),
+					quote(def.Value(p, "api_url")), quote(key), quote(def.Value(p, "ticker_interval"))),
 			}, nil
 		},
 		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
@@ -581,7 +594,7 @@ var Plugins = []PluginDef{
 		},
 		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
 			return []string{fmt.Sprintf("rate_limit {\n\tzone cpm_%s {\n\t\tkey {remote_host}\n\t\tevents %s\n\t\twindow %s\n\t}\n}",
-				siteKey, def.Value(p, "events"), def.Value(p, "window"))}
+				siteKey, quote(def.Value(p, "events")), quote(def.Value(p, "window")))}
 		},
 	},
 	{
@@ -596,7 +609,7 @@ var Plugins = []PluginDef{
 			{Key: "ranges", Type: "text", Default: "aws azurepubliccloud deepseek gcloud githubcopilot openai"},
 		},
 		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
-			return []string{fmt.Sprintf("defender %s {\n\tranges %s\n}", def.Value(p, "responder"), strings.Join(words(def.Value(p, "ranges")), " "))}
+			return []string{fmt.Sprintf("defender %s {\n\tranges %s\n}", quote(def.Value(p, "responder")), quoteWords(words(def.Value(p, "ranges"))))}
 		},
 	},
 	{
@@ -622,7 +635,7 @@ var Plugins = []PluginDef{
 			for i, u := range spamhausLists(def, p) {
 				name := fmt.Sprintf("@cpm_spamhaus_%d", i+1)
 				out = append(out,
-					fmt.Sprintf("%s {\n\tspamhaus_drop %s {\n\t\trefresh_interval %s\n\t}\n}", name, quote(u), def.Value(p, "refresh_interval")),
+					fmt.Sprintf("%s {\n\tspamhaus_drop %s {\n\t\trefresh_interval %s\n\t}\n}", name, quote(u), quote(def.Value(p, "refresh_interval"))),
 					"abort "+name)
 			}
 			return out
@@ -639,7 +652,7 @@ var Plugins = []PluginDef{
 			{Key: "interval", Type: "text", Default: "12h"},
 		},
 		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
-			return []string{fmt.Sprintf("servers {\n\ttrusted_proxies cloudflare {\n\t\tinterval %s\n\t}\n}", def.Value(p, "interval"))}, nil
+			return []string{fmt.Sprintf("servers {\n\ttrusted_proxies cloudflare {\n\t\tinterval %s\n\t}\n}", quote(def.Value(p, "interval")))}, nil
 		},
 	},
 	{
@@ -661,8 +674,8 @@ var Plugins = []PluginDef{
 			if !strings.HasPrefix(prefix, "/") {
 				prefix = "/" + prefix
 			}
-			return []string{fmt.Sprintf("route %s/* {\n\twebdav {\n\t\troot %s\n\t\tprefix %s\n\t}\n}",
-				prefix, quote(def.Value(p, "root")), prefix)}
+			return []string{fmt.Sprintf("route %s {\n\twebdav {\n\t\troot %s\n\t\tprefix %s\n\t}\n}",
+				quote(prefix+"/*"), quote(def.Value(p, "root")), quote(prefix))}
 		},
 	},
 	{
@@ -676,7 +689,7 @@ var Plugins = []PluginDef{
 			{Key: "ttl", Type: "text", Default: "120s"},
 		},
 		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
-			return []string{fmt.Sprintf("cache {\n\tttl %s\n\totter\n}", def.Value(p, "ttl"))}, nil
+			return []string{fmt.Sprintf("cache {\n\tttl %s\n\totter\n}", quote(def.Value(p, "ttl")))}, nil
 		},
 		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
 			return []string{"cache"}
@@ -733,10 +746,12 @@ func PluginByKey(key string) (PluginDef, bool) {
 	return PluginDef{}, false
 }
 
-// quote wraps a value in double quotes when it contains Caddyfile-significant characters.
-func quote(s string) string {
-	if s == "" || strings.ContainsAny(s, " \t\"{}#") {
-		return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"`
+// checkPluginValues refuses settings of a plugin that do not fit in a Caddyfile.
+func checkPluginValues(def PluginDef, p models.Plugin) error {
+	for _, f := range def.Fields {
+		if err := checkValue(f.Key, strings.TrimSpace(p.Settings[f.Key])); err != nil {
+			return i18n.Errorf("generator.plugin_error", def.Name, err)
+		}
 	}
-	return s
+	return nil
 }

@@ -1,16 +1,21 @@
 package web
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"mime"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"cpm/internal/models"
@@ -51,8 +56,66 @@ type faviconCache struct {
 func newFaviconCache() *faviconCache {
 	return &faviconCache{
 		api:     faviconAPIBase,
-		client:  &http.Client{Timeout: 10 * time.Second},
+		client:  newFaviconClient(),
 		entries: map[string]faviconEntry{},
+	}
+}
+
+// faviconTrip follows one favicon download over its redirects.
+type faviconTrip struct {
+	// public is set once a public address was used; internal addresses are
+	// refused from the first redirect after that.
+	public, noInternal atomic.Bool
+}
+
+type faviconTripKey struct{}
+
+var (
+	errFaviconAddress = errors.New("favicon: address not allowed")
+	cgnatNet          = netip.MustParsePrefix("100.64.0.0/10")
+)
+
+// newFaviconClient returns the client for icon downloads. Icons on the own
+// network are fine, but a site on the internet cannot redirect CPM to an
+// internal address, and link-local addresses, such as the metadata service
+// of cloud providers, are never used.
+func newFaviconClient() *http.Client {
+	dialer := &net.Dialer{Timeout: 5 * time.Second, ControlContext: func(ctx context.Context, _, address string, _ syscall.RawConn) error {
+		ap, err := netip.ParseAddrPort(address)
+		if err != nil {
+			return errFaviconAddress
+		}
+		ip := ap.Addr().Unmap()
+		if ip.IsLinkLocalUnicast() || ip.IsMulticast() {
+			return errFaviconAddress
+		}
+		trip, _ := ctx.Value(faviconTripKey{}).(*faviconTrip)
+		if trip == nil {
+			return nil
+		}
+		if !(ip.IsPrivate() || ip.IsLoopback() || ip.IsUnspecified() || cgnatNet.Contains(ip)) {
+			trip.public.Store(true)
+		} else if trip.noInternal.Load() {
+			return errFaviconAddress
+		}
+		return nil
+	}}
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.DialContext = dialer.DialContext
+	// A reused connection would skip the check of the address.
+	tr.DisableKeepAlives = true
+	return &http.Client{
+		Timeout:   10 * time.Second,
+		Transport: tr,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return errors.New("favicon: too many redirects")
+			}
+			if trip, _ := req.Context().Value(faviconTripKey{}).(*faviconTrip); trip != nil && trip.public.Load() {
+				trip.noInternal.Store(true)
+			}
+			return nil
+		},
 	}
 }
 
@@ -116,7 +179,8 @@ func (c *faviconCache) get(host, source string) (faviconEntry, bool) {
 
 func (c *faviconCache) fetch(source string) faviconEntry {
 	miss := faviconEntry{expires: time.Now().Add(faviconMissTTL)}
-	req, err := http.NewRequest(http.MethodGet, source, nil)
+	ctx := context.WithValue(context.Background(), faviconTripKey{}, &faviconTrip{})
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, source, nil)
 	if err != nil {
 		return miss
 	}
@@ -169,6 +233,9 @@ func (s *Server) favicon(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("Content-Type", e.contentType)
 	h.Set("Cache-Control", "private, max-age=86400")
+	// An SVG opened as a page must not run scripts on the origin of CPM.
+	h.Set("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:")
+	h.Set("X-Content-Type-Options", "nosniff")
 	w.Write(e.data)
 }
 
