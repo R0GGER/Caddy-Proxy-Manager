@@ -6,6 +6,15 @@ import (
 	"log"
 	"net"
 	"sync"
+	"time"
+)
+
+// Limits on open connections. Caddy keeps one or a few open for a long time and
+// may be silent on them, so idle connections are not closed.
+const (
+	maxConns       = 256
+	maxConnsPerIP  = 32
+	acceptRetryGap = 100 * time.Millisecond
 )
 
 // Collector accepts Caddy's `output net` connections and feeds every JSON
@@ -16,7 +25,8 @@ type Collector struct {
 	ln    net.Listener
 
 	mu     sync.Mutex
-	conns  map[net.Conn]struct{}
+	conns  map[net.Conn]string // remote IP
+	perIP  map[string]int
 	closed bool
 	wg     sync.WaitGroup
 }
@@ -27,7 +37,7 @@ func Listen(addr string, allow []*net.IPNet, store *Store) (*Collector, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Collector{store: store, allow: allow, ln: ln, conns: map[net.Conn]struct{}{}}, nil
+	return &Collector{store: store, allow: allow, ln: ln, conns: map[net.Conn]string{}, perIP: map[string]int{}}, nil
 }
 
 func (c *Collector) Addr() net.Addr { return c.ln.Addr() }
@@ -37,10 +47,13 @@ func (c *Collector) Serve() {
 	for {
 		conn, err := c.ln.Accept()
 		if err != nil {
-			if !errors.Is(err, net.ErrClosed) {
-				log.Printf("logs: accept: %v", err)
+			if errors.Is(err, net.ErrClosed) {
+				return
 			}
-			return
+			// Such as too many open files; that passes.
+			log.Printf("logs: accept: %v", err)
+			time.Sleep(acceptRetryGap)
+			continue
 		}
 		if !c.allowed(conn.RemoteAddr()) {
 			log.Printf("logs: connection from %s refused (CPM_LOG_ALLOW)", conn.RemoteAddr())
@@ -53,11 +66,26 @@ func (c *Collector) Serve() {
 			conn.Close()
 			return
 		}
-		c.conns[conn] = struct{}{}
+		ip := remoteIP(conn)
+		if len(c.conns) >= maxConns || c.perIP[ip] >= maxConnsPerIP {
+			c.mu.Unlock()
+			conn.Close()
+			continue
+		}
+		c.conns[conn] = ip
+		c.perIP[ip]++
 		c.wg.Add(1)
 		c.mu.Unlock()
 		go c.handle(conn)
 	}
+}
+
+func remoteIP(conn net.Conn) string {
+	host, _, err := net.SplitHostPort(conn.RemoteAddr().String())
+	if err != nil {
+		return conn.RemoteAddr().String()
+	}
+	return host
 }
 
 func (c *Collector) allowed(addr net.Addr) bool {
@@ -79,7 +107,11 @@ func (c *Collector) allowed(addr net.Addr) bool {
 func (c *Collector) handle(conn net.Conn) {
 	defer func() {
 		c.mu.Lock()
+		ip := c.conns[conn]
 		delete(c.conns, conn)
+		if c.perIP[ip]--; c.perIP[ip] <= 0 {
+			delete(c.perIP, ip)
+		}
 		c.mu.Unlock()
 		conn.Close()
 		c.wg.Done()

@@ -1,6 +1,7 @@
 package logs
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -122,6 +123,30 @@ func TestStoreRingAndReload(t *testing.T) {
 	}
 }
 
+func TestStoreKnown(t *testing.T) {
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	s.Known = func(source string) bool {
+		kind, id, ok := SourceHost(source)
+		return ok && kind == "proxy" && id == 5
+	}
+	if err := s.Add([]byte(accessLine)); err != nil {
+		t.Errorf("existing host refused: %v", err)
+	}
+	if err := s.Add([]byte(systemLine)); err != nil {
+		t.Errorf("system line refused: %v", err)
+	}
+	if err := s.Add([]byte(strings.Replace(accessLine, "cpm_proxy_5", "cpm_proxy_6", 1))); err == nil {
+		t.Error("line of an unknown host accepted")
+	}
+	if s.Size("proxy_6") != 0 {
+		t.Error("unknown host got a log file")
+	}
+}
+
 func TestStoreRotate(t *testing.T) {
 	dir := t.TempDir()
 	s, err := Open(dir)
@@ -179,6 +204,24 @@ func TestCollector(t *testing.T) {
 	}
 	if len(s.Query("proxy_5", Filter{}, 0)) != 1 {
 		t.Error("access entry not stored")
+	}
+
+	// More connections than allowed for one address are closed.
+	for range maxConnsPerIP {
+		conn, err := net.Dial("tcp", c.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+	}
+	over, err := net.Dial("tcp", c.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer over.Close()
+	over.SetReadDeadline(time.Now().Add(2 * time.Second))
+	if _, err := over.Read(make([]byte, 1)); err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Errorf("connection over the limit stays open: %v", err)
 	}
 
 	_, deny, _ := net.ParseCIDR("10.255.255.0/24")

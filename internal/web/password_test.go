@@ -237,6 +237,12 @@ func TestInvitationsAndPasswordReset(t *testing.T) {
 	anon.get("/password/reset?token="+first, http.StatusNotFound)
 	anon.get("/password/reset?token="+second, http.StatusOK)
 
+	// Without the CPM address the link would follow the Host header.
+	store.SetSetting(models.KeyMailBaseURL, "")
+	anon.get("/password/forgot", http.StatusNotFound)
+	store.SetSetting(models.KeyMailBaseURL, "https://cpm.example.com")
+	anon.get("/password/forgot", http.StatusOK)
+
 	// Switching the feature off hides the pages.
 	form.Del("password_reset_enabled")
 	c.post("/global/mail", form, http.StatusSeeOther)
@@ -374,6 +380,26 @@ func TestPasswordTokens(t *testing.T) {
 	}
 	if _, err := store.LookupPasswordToken(tok); err == nil {
 		t.Fatal("token still valid after a password change")
+	}
+	// Only a new password, email address or role withdraws the links.
+	u, _ = store.GetUser(u.ID)
+	for name, c := range map[string]struct {
+		change func()
+		valid  bool
+	}{
+		"name":     {func() { u.Name = "New name" }, true},
+		"password": {func() { u.PasswordHash = "hash2" }, false},
+		"email":    {func() { u.Email = "b@example.com" }, false},
+		"role":     {func() { u.IsAdmin = true }, false},
+	} {
+		tok, _ = store.CreatePasswordToken(u.ID, models.TokenReset, time.Hour)
+		c.change()
+		if err := store.SaveUser(&u); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.LookupPasswordToken(tok); (err == nil) != c.valid {
+			t.Errorf("token after a new %s: %v", name, err)
+		}
 	}
 	tok, _ = store.CreatePasswordToken(u.ID, models.TokenInvite, time.Hour)
 	store.DeleteUser(u.ID)

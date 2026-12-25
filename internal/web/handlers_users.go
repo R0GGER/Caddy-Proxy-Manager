@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"slices"
@@ -166,11 +167,6 @@ func (s *Server) userSave(w http.ResponseWriter, r *http.Request) {
 	if err == nil && sendMail && !st.MailConfigured() {
 		err = i18n.Errorf("mail.err.not_configured")
 	}
-	if err == nil && wasAdmin && !u.IsAdmin {
-		if n, _ := s.store.CountAdmins(); n <= 1 {
-			err = i18n.Errorf("users.err.last_admin_demote")
-		}
-	}
 	if err == nil {
 		if other, e := s.store.GetUserByEmail(u.Email); e == nil && other.ID != u.ID {
 			err = i18n.Errorf("users.err.email_taken")
@@ -180,6 +176,15 @@ func (s *Server) userSave(w http.ResponseWriter, r *http.Request) {
 		err = s.store.InTx(func(tx *models.Store) error {
 			if err := tx.SaveUser(&u); err != nil {
 				return err
+			}
+			// Counted after saving, inside the transaction: two administrators
+			// who demote each other at the same time cannot both succeed.
+			if wasAdmin && !u.IsAdmin {
+				if n, err := tx.CountAdmins(); err != nil {
+					return err
+				} else if n == 0 {
+					return i18n.Errorf("users.err.last_admin_demote")
+				}
 			}
 			return tx.SetUserGroups(u.ID, u.GroupIDs)
 		})
@@ -310,20 +315,36 @@ func (s *Server) userDelete(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	switch {
-	case id == currentUserID(r):
+	if id == currentUserID(r) {
 		setFlash(w, "danger", s.T(r, "flash.user_delete_self"))
-	case u.IsAdmin && mustCount(s.store.CountAdmins()) <= 1:
-		setFlash(w, "danger", s.T(r, "flash.user_delete_last_admin"))
-	default:
-		if err := s.store.DeleteUser(id); err != nil {
-			s.serverError(w, r, err)
-			return
+		http.Redirect(w, r, "/users", http.StatusSeeOther)
+		return
+	}
+	err = s.store.InTx(func(tx *models.Store) error {
+		if err := tx.DeleteUser(id); err != nil {
+			return err
 		}
+		if n, err := tx.CountAdmins(); err != nil {
+			return err
+		} else if n == 0 {
+			return errLastAdmin
+		}
+		return nil
+	})
+	switch {
+	case errors.Is(err, errLastAdmin):
+		setFlash(w, "danger", s.T(r, "flash.user_delete_last_admin"))
+	case err != nil:
+		s.serverError(w, r, err)
+		return
+	default:
 		setFlash(w, "success", s.T(r, "flash.user_deleted", u.Email))
 	}
 	http.Redirect(w, r, "/users", http.StatusSeeOther)
 }
+
+// errLastAdmin undoes a change that would leave CPM without administrator.
+var errLastAdmin = errors.New("users: last administrator")
 
 // profileLanguage stores the UI language of the logged in user.
 func (s *Server) profileLanguage(w http.ResponseWriter, r *http.Request) {

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -24,6 +25,10 @@ type Store struct {
 	ringSize int
 	maxFile  int64
 	Hub      *Hub
+	// Known reports whether a source that has no log yet exists; lines of
+	// other sources are refused, so a sender cannot fill the disk with made-up
+	// hosts. Nil accepts every source. Set it before Add is used.
+	Known func(source string) bool
 
 	mu    sync.Mutex
 	seq   uint64
@@ -92,6 +97,14 @@ func (s *Store) Add(line []byte) error {
 	e, err := Parse(line)
 	if err != nil {
 		return err
+	}
+	if e.Source != SourceSystem && s.Known != nil {
+		s.mu.Lock()
+		_, seen := s.rings[e.Source]
+		s.mu.Unlock()
+		if !seen && !s.Known(e.Source) {
+			return fmt.Errorf("unknown source %s", e.Source)
+		}
 	}
 	s.mu.Lock()
 	s.seq++

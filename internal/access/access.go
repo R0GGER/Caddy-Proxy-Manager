@@ -170,19 +170,34 @@ func (m *Manager) NewAttempt(r *http.Request, page, account string) Attempt {
 	return a
 }
 
-// Blocked reports whether the address or the account has used up its attempts.
-func (m *Manager) Blocked(a Attempt) bool {
-	return !a.Exempt && (m.Clients.Blocked(a.Client) || m.Accounts.Blocked(a.Account))
+// Begin counts the attempt as failed before the password is checked and
+// reports false when the address or the account has used up its attempts.
+// Counting first keeps parallel requests from slipping past the limit. Follow
+// with Succeed after a login, or Release when the attempt should not count.
+func (m *Manager) Begin(a Attempt) bool {
+	if a.Exempt {
+		return true
+	}
+	if !m.Clients.Take(a.Client) {
+		return false
+	}
+	if !m.Accounts.Take(a.Account) {
+		m.Clients.Release(a.Client)
+		return false
+	}
+	return true
 }
 
-func (m *Manager) Fail(a Attempt) {
+// Release takes back an attempt counted by Begin.
+func (m *Manager) Release(a Attempt) {
 	if a.Exempt {
 		return
 	}
-	m.Clients.Fail(a.Client)
-	m.Accounts.Fail(a.Account)
+	m.Clients.Release(a.Client)
+	m.Accounts.Release(a.Account)
 }
 
+// Succeed clears the counters after a login.
 func (m *Manager) Succeed(a Attempt) {
 	m.Clients.Reset(a.Client)
 	m.Accounts.Reset(a.Account)
@@ -299,18 +314,28 @@ func (m *Manager) Check(r *http.Request, store *models.Store, rule models.Access
 // only believed from a peer on a loopback or private address, such as Caddy:
 // anyone who reaches CPM directly could otherwise pose as an exempt address
 // or spread failed logins over made-up addresses.
+//
+// Each proxy appends to the header and visitors can send a start of their own,
+// so it is read from the end: the last public address counts, or the first
+// one when all are private.
 func ClientIP(r *http.Request) string {
 	peer := peerIP(r)
 	if ip := net.ParseIP(peer); ip == nil || !(ip.IsLoopback() || ip.IsPrivate()) {
 		return peer
 	}
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		first, _, _ := strings.Cut(xff, ",")
-		if ip := strings.TrimSpace(first); net.ParseIP(ip) != nil {
-			return ip
+	client := peer
+	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	for i := len(hops) - 1; i >= 0; i-- {
+		ip := net.ParseIP(strings.TrimSpace(hops[i]))
+		if ip == nil {
+			break
+		}
+		client = ip.String()
+		if !ip.IsLoopback() && !ip.IsPrivate() {
+			break
 		}
 	}
-	return peer
+	return client
 }
 
 func peerIP(r *http.Request) string {
@@ -321,7 +346,7 @@ func peerIP(r *http.Request) string {
 	return host
 }
 
-// limiterSweep is how often Fail drops expired keys of other visitors, so
+// limiterSweep is how often Take drops expired keys of other visitors, so
 // made-up addresses or user names cannot fill the memory.
 const limiterSweep = time.Minute
 
@@ -362,22 +387,33 @@ func (l *Limiter) Configure(max int, window time.Duration) {
 	l.max, l.window = max, window
 }
 
-// Blocked reports whether the key has used up its attempts.
-func (l *Limiter) Blocked(key string) bool {
+// Take counts a failure for the key, or reports false when the key has used up
+// its attempts.
+func (l *Limiter) Take(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return len(l.recent(key)) >= l.max
-}
-
-func (l *Limiter) Fail(key string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.fails[key] = append(l.recent(key), l.now())
+	recent := l.recent(key)
+	if len(recent) >= l.max {
+		return false
+	}
+	l.fails[key] = append(recent, l.now())
 	if l.now().Sub(l.lastSweep) >= limiterSweep {
 		l.lastSweep = l.now()
 		for k := range l.fails {
 			l.recent(k)
 		}
+	}
+	return true
+}
+
+// Release takes back the latest failure of the key.
+func (l *Limiter) Release(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if f := l.fails[key]; len(f) > 1 {
+		l.fails[key] = f[:len(f)-1]
+	} else {
+		delete(l.fails, key)
 	}
 }
 

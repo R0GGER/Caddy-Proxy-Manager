@@ -157,6 +157,55 @@ func TestWriteFiles(t *testing.T) {
 	}
 }
 
+func TestSnapshot(t *testing.T) {
+	dir := t.TempDir()
+	put := func(rel, content string) {
+		p := filepath.Join(dir, filepath.FromSlash(rel))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	content := func() string {
+		var b strings.Builder
+		for _, p := range listTree(t, dir) {
+			c, _ := os.ReadFile(filepath.Join(dir, p))
+			b.WriteString(p + "=" + string(c) + "\n")
+		}
+		return b.String()
+	}
+	put(MainFile, "main")
+	put(ManagedDir+"/sites/a.caddy", "a")
+	put(CertDir+"/1.key", "key")
+	put("own.caddy", "own")
+	before := content()
+	s, err := takeSnapshot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(MainFile, "main2")
+	put(ManagedDir+"/sites/b.caddy", "b")
+	put(CertDir+"/2.key", "key2")
+	os.Remove(filepath.Join(dir, CertDir, "1.key"))
+	os.RemoveAll(filepath.Join(dir, ManagedDir, "sites", "a.caddy"))
+	if err := s.restore(); err != nil {
+		t.Fatal(err)
+	}
+	if got := content(); got != before {
+		t.Errorf("restored:\n%swant:\n%s", got, before)
+	}
+
+	// A first install has nothing to go back to.
+	dir = t.TempDir()
+	if s, err = takeSnapshot(dir); err != nil {
+		t.Fatal(err)
+	}
+	put(MainFile, "new")
+	if err := s.restore(); err != nil || content() != "" {
+		t.Errorf("first install: %v %q", err, content())
+	}
+}
+
 func TestProbeFiles(t *testing.T) {
 	dir := t.TempDir()
 	fc := &fakeCaddy{caddyDir: "/etc/caddy", localDir: dir}
@@ -225,6 +274,20 @@ func TestApplierFileMode(t *testing.T) {
 	}
 	if snapshot() != before {
 		t.Fatal("rejected change was written to disk")
+	}
+
+	// Refused while loading: saved with a warning, the files are put back.
+	fc.rejectLoad = "invalid token"
+	extra := models.ProxyHost{Domains: "extra.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "10.0.0.3:80", Enabled: true}
+	if warn, err := a.Mutate(1, "refused", func(tx *models.Store) error { return tx.SaveProxyHost(&extra) }); err != nil || warn == nil {
+		t.Fatalf("expected warning, got %v %v", warn, err)
+	}
+	if got := snapshot(); got != before {
+		t.Fatalf("files after a refused load:\n%s", got)
+	}
+	fc.rejectLoad = ""
+	if _, err := a.Mutate(1, "undo", func(tx *models.Store) error { return tx.DeleteProxyHost(extra.ID) }); err != nil {
+		t.Fatal(err)
 	}
 
 	// Delete the host, then roll back to the first version.

@@ -21,6 +21,9 @@ type fakeCaddy struct {
 	mu     sync.Mutex
 	loaded string
 	reject string
+	// rejectLoad is only refused by /load, like an error while Caddy starts
+	// the config.
+	rejectLoad string
 	// When localDir is set, imports of files below caddyDir must exist in
 	// localDir, like a Caddy that shares a directory with CPM.
 	caddyDir, localDir string
@@ -69,6 +72,10 @@ func (f *fakeCaddy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if r.URL.Path == "/load" {
+			if f.rejectLoad != "" {
+				http.Error(w, `{"error":"loading new config: `+f.rejectLoad+`"}`, http.StatusBadRequest)
+				return
+			}
 			f.loaded = string(body)
 			return
 		}

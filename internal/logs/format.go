@@ -24,6 +24,13 @@ var sourceRe = regexp.MustCompile(`^(system|proxy_[0-9]+|redirect_[0-9]+|file_[0
 // ValidSource reports whether s is a source name; it is also used as a file name.
 func ValidSource(s string) bool { return sourceRe.MatchString(s) }
 
+// SourceHost splits the source of an access log into the host type and ID.
+func SourceHost(source string) (kind string, id int64, ok bool) {
+	kind, raw, found := strings.Cut(source, "_")
+	id, err := strconv.ParseInt(raw, 10, 64)
+	return kind, id, found && err == nil
+}
+
 // Levels are the levels Caddy (zap) logs with, in display order.
 var Levels = []string{"DEBUG", "INFO", "WARN", "ERROR", "PANIC", "FATAL"}
 

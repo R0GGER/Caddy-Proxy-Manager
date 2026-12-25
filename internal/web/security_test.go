@@ -2,12 +2,14 @@ package web
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"cpm/internal/auth"
 	"cpm/internal/db"
 	"cpm/internal/models"
 )
@@ -72,6 +74,75 @@ func TestFaviconClientAddresses(t *testing.T) {
 	}
 	if err := get(trip); err == nil || !strings.Contains(err.Error(), errFaviconAddress.Error()) {
 		t.Fatalf("redirect to internal address: %v", err)
+	}
+}
+
+func TestLimitBody(t *testing.T) {
+	var got int
+	var readErr error
+	h := limitBody(func(r *http.Request) bool { return r.Header.Get("X-In") != "" }, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, err := io.ReadAll(r.Body)
+		got, readErr = len(b), err
+	}))
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	send := func(size int, in bool) {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPost, srv.URL, strings.NewReader(strings.Repeat("x", size)))
+		if in {
+			req.Header.Set("X-In", "1")
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+	}
+	if send(1000, false); got != 1000 || readErr != nil {
+		t.Errorf("small form: %d %v", got, readErr)
+	}
+	if send(publicBodyMax*2, true); got != publicBodyMax*2 || readErr != nil {
+		t.Errorf("upload while logged in: %d %v", got, readErr)
+	}
+	if send(publicBodyMax*2, false); readErr == nil {
+		t.Error("large body accepted without login")
+	}
+}
+
+func TestAccessLogoutCrossSite(t *testing.T) {
+	s := &Server{}
+	for _, c := range []struct {
+		site, user string
+		want       int
+	}{
+		{"", "", http.StatusSeeOther}, {"same-origin", "", http.StatusSeeOther},
+		{"cross-site", "?1", http.StatusSeeOther}, {"cross-site", "", http.StatusForbidden},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/.cpm-access/logout", nil)
+		r.Header.Set("Sec-Fetch-Site", c.site)
+		r.Header.Set("Sec-Fetch-User", c.user)
+		w := httptest.NewRecorder()
+		s.accessLogout(w, r)
+		if w.Code != c.want {
+			t.Errorf("%+v: %d", c, w.Code)
+		}
+	}
+}
+
+func TestPasswordLength(t *testing.T) {
+	long := strings.Repeat("a", models.PasswordMaxBytes)
+	hash, err := auth.HashPassword(long)
+	if err != nil || !auth.CheckPassword(hash, long) {
+		t.Fatalf("longest password: %v", err)
+	}
+	if _, err := auth.HashPassword(long + "a"); err == nil || !strings.Contains(err.Error(), "72") {
+		t.Errorf("too long: %v", err)
+	}
+	if auth.CheckPassword("", "") || auth.CheckPassword("", "no password") {
+		t.Error("empty hash accepted a password")
+	}
+	if got := (models.Settings{PasswordMinLength: 100}).PasswordMin(); got != 72 {
+		t.Errorf("stored minimum of 100 became %d", got)
 	}
 }
 

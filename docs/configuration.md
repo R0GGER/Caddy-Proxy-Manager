@@ -179,7 +179,7 @@ The login pages then work without Turnstile and the settings page shows that it 
 |---|---|
 | **Users may change their password** | Users can change their password on the protected sites they log in to. Administrators can always change their own password, with **Change password** in the user menu of CPM |
 | **"Forgot password?" on the login pages** | See below. Needs the SMTP server, the sender address and the CPM address for links |
-| **Minimum length** | At least 12 characters (default 12, at most 128) |
+| **Minimum length** | At least 12 characters (default 12, at most 72: longer passwords cannot be stored) |
 | **Require complex passwords** | An upper case letter, a lower case letter, a digit and a special character |
 
 The rules apply whenever a user password is set: at the first-time setup, in **Users**, under **Change password**, through an invitation link and through a reset link. Existing passwords stay valid until they are changed. The shared password of an [access rule](using-cpm.md#access-rules) is not a user password and keeps its own minimum of 8 characters. `cpm reset-password` follows the rules too.

@@ -1,8 +1,10 @@
 package caddy
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -102,6 +104,89 @@ func EnsureBootstrap(path, adminListen string) error {
 		content = "{\n\tadmin " + v + "\n}\n"
 	}
 	return writeAtomic(path, []byte(content))
+}
+
+// snapshot holds the content of the files that CPM manages in a config dir, by
+// path relative to that dir.
+type snapshot struct {
+	dir   string
+	files map[string][]byte
+}
+
+// managedPaths are the entries of a config dir that CPM writes.
+var managedPaths = []string{ManagedDir, CertDir, MainFile}
+
+func takeSnapshot(dir string) (snapshot, error) {
+	s := snapshot{dir: dir, files: map[string][]byte{}}
+	if strings.TrimSpace(dir) == "" {
+		return s, i18n.Errorf("files.no_dir")
+	}
+	err := s.walk(func(rel, path string) error {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return i18n.Errorf("files.read", path, err)
+		}
+		s.files[rel] = data
+		return nil
+	})
+	return s, err
+}
+
+// walk calls fn for every file below the managed paths that exists.
+func (s snapshot) walk(fn func(rel, path string) error) error {
+	for _, name := range managedPaths {
+		err := filepath.WalkDir(filepath.Join(s.dir, name), func(path string, d fs.DirEntry, err error) error {
+			if errors.Is(err, os.ErrNotExist) {
+				return nil
+			}
+			if err != nil || d.IsDir() {
+				return err
+			}
+			rel, err := filepath.Rel(s.dir, path)
+			if err != nil {
+				return err
+			}
+			return fn(rel, path)
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// restore puts the files back as they were and removes the ones added since.
+// The main Caddyfile goes last, after everything it refers to.
+func (s snapshot) restore() error {
+	var errs []error
+	write := func(rel string, data []byte) {
+		path := filepath.Join(s.dir, rel)
+		if cur, err := os.ReadFile(path); err == nil && bytes.Equal(cur, data) {
+			return
+		}
+		if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
+			errs = append(errs, err)
+			return
+		}
+		if err := writeAtomic(path, data); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	for rel, data := range s.files {
+		if rel != MainFile {
+			write(rel, data)
+		}
+	}
+	if data, ok := s.files[MainFile]; ok {
+		write(MainFile, data)
+	}
+	errs = append(errs, s.walk(func(rel, path string) error {
+		if _, ok := s.files[rel]; ok {
+			return nil
+		}
+		return os.Remove(path)
+	}))
+	return errors.Join(errs...)
 }
 
 func writeAtomic(path string, data []byte) error {

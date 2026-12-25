@@ -78,7 +78,9 @@ var MailSecurities = []string{MailSecurityStartTLS, MailSecurityTLS, MailSecurit
 // Bounds of Settings.PasswordMinLength; 0 means PasswordMinLengthMin.
 const (
 	PasswordMinLengthMin = 12
-	PasswordMinLengthMax = 128
+	PasswordMinLengthMax = PasswordMaxBytes
+	// PasswordMaxBytes is the longest password bcrypt accepts.
+	PasswordMaxBytes = 72
 )
 
 // SessionChoices are the session lengths in hours a protected host can have.
@@ -251,9 +253,16 @@ func (s Settings) PasswordResetActive() bool {
 	return s.PasswordResetEnabled && s.MailConfigured()
 }
 
+// CPMPasswordResetActive reports whether the CPM login offers it too. That needs
+// MailBaseURL: without it the link in the mail would follow the Host header,
+// which anyone can forge.
+func (s Settings) CPMPasswordResetActive() bool {
+	return s.PasswordResetActive() && s.MailBaseURL != ""
+}
+
 // PasswordMin returns the minimum length of user passwords.
 func (s Settings) PasswordMin() int {
-	return orDefault(s.PasswordMinLength, PasswordMinLengthMin, PasswordMinLengthMax, PasswordMinLengthMin)
+	return orDefault(min(s.PasswordMinLength, PasswordMinLengthMax), PasswordMinLengthMin, PasswordMinLengthMax, PasswordMinLengthMin)
 }
 
 // AccessSession returns the default session length of protected hosts and

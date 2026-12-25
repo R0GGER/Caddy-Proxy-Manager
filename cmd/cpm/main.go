@@ -78,6 +78,14 @@ func run() int {
 		log.Fatalf("logs: %v", err)
 	}
 	defer logStore.Close()
+	logStore.Known = func(source string) bool {
+		kind, id, ok := logs.SourceHost(source)
+		if !ok {
+			return false
+		}
+		_, _, err := store.GetHost(kind, id)
+		return err == nil
+	}
 	collector, err := logs.Listen(cfg.LogListen, cfg.LogAllow, logStore)
 	if err != nil {
 		log.Printf("logs: collector not started on %s: %v", cfg.LogListen, err)
@@ -134,6 +142,9 @@ func run() int {
 		Addr:              cfg.Addr,
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
+		// No ReadTimeout: it would end uploads and live streams. The handler
+		// limits how long it waits for a request body instead.
+		IdleTimeout: 2 * time.Minute,
 	}
 	srv.RegisterOnShutdown(logStore.Hub.Close)
 	srv.RegisterOnShutdown(monitor.Close)

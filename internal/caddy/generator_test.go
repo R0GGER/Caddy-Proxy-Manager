@@ -345,6 +345,7 @@ func TestGenerateExtraPlugins(t *testing.T) {
 		"provider duckdns dt",
 		"\t\t\tme.duckdns.org @\n\t\t\texample.com @ www\n",
 		"trusted_proxies cloudflare {",
+		"trusted_proxies_strict",
 		"cache {\n\t\tttl 120s\n\t\totter\n\t}",
 		"db_path /geo/country.mmdb",
 		"allow_countries NL BE",

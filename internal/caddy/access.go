@@ -72,8 +72,10 @@ func accessRoute(s models.Settings, kind string, hostID int64, domains []string,
 	if login != nil {
 		id := strconv.FormatInt(login.ID, 10)
 		host := access.HostRef(kind, hostID)
+		// CPM limits failed logins per address, so it gets the client IP that
+		// Caddy determined instead of a list the visitor can add to.
 		out = append(out, "reverse_proxy "+access.Prefix+"/* "+addr+" {\n\theader_up "+access.RuleHeader+" "+id+
-			"\n\theader_up "+access.HostHeader+" "+host+"\n}")
+			"\n\theader_up "+access.HostHeader+" "+host+"\n\theader_up X-Forwarded-For {client_ip}\n}")
 		matcher := ""
 		if login.LoginSkippable() {
 			matcher = "@" + ReservedPrefix + "login_" + id

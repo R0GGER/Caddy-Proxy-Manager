@@ -86,6 +86,8 @@ func (s *Store) GetUserByEmail(email string) (User, error) {
 	return u, notFound(err)
 }
 
+// SaveUser stores the user. A new password, email address or role withdraws the
+// invitation and reset links sent before it.
 func (s *Store) SaveUser(u *User) error {
 	if u.ID == 0 {
 		u.CreatedAt = now()
@@ -95,6 +97,11 @@ func (s *Store) SaveUser(u *User) error {
 			return err
 		}
 		u.ID, err = res.LastInsertId()
+		return err
+	}
+	if _, err := s.q.Exec(`DELETE FROM password_tokens WHERE user_id = ? AND EXISTS (SELECT 1 FROM users
+		WHERE id = ? AND (email != ? OR password_hash != ? OR is_admin != ?))`,
+		u.ID, u.ID, u.Email, u.PasswordHash, boolInt(u.IsAdmin)); err != nil {
 		return err
 	}
 	_, err := s.q.Exec(`UPDATE users SET email = ?, name = ?, password_hash = ?, is_admin = ?, language = ?, theme = ? WHERE id = ?`,

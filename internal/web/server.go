@@ -204,7 +204,7 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	root := http.NewServeMux()
 	root.Handle(access.Prefix+"/", s.accessRoutes(staticFS))
 	root.Handle("/", am.CSRF(securityHeaders(mux)))
-	return root, nil
+	return limitBody(am.LoggedIn, root), nil
 }
 
 func securityHeaders(next http.Handler) http.Handler {

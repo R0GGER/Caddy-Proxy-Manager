@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"net/mail"
@@ -31,7 +32,7 @@ type authFormData struct {
 func (s *Server) loginFormData(r *http.Request, email, errText string) authFormData {
 	d := authFormData{Email: email, Error: errText, TurnstileSiteKey: s.turnstileSiteKey(r), Remember: s.auth.RememberOffered()}
 	if st, err := s.store.GetSettings(); err == nil {
-		d.Forgot = st.PasswordResetActive()
+		d.Forgot = st.CPMPasswordResetActive()
 	}
 	return d
 }
@@ -59,22 +60,24 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	fail := func(status int, key string) {
 		s.barePage(w, r, status, "login", s.T(r, "login.title"), s.loginFormData(r, email, s.T(r, key)))
 	}
-	if s.access.Blocked(attempt) {
+	if !s.access.Begin(attempt) {
 		fail(http.StatusTooManyRequests, "login.err.blocked")
 		return
 	}
 	if err := s.checkTurnstile(r, st, attempt); err != nil {
 		status, key := turnstileStatus(err, "login.")
 		if status == http.StatusUnauthorized {
-			s.access.Fail(attempt)
 			log.Printf("login: failed Turnstile check for %q from %s", email, ip)
+		} else {
+			s.access.Release(attempt)
 		}
 		fail(status, key)
 		return
 	}
+	// The password is checked for unknown accounts too, so the response time
+	// does not tell which accounts exist.
 	u, err := s.store.GetUserByEmail(email)
-	if err != nil || !auth.CheckPassword(u.PasswordHash, r.PostFormValue("password")) {
-		s.access.Fail(attempt)
+	if ok := auth.CheckPassword(u.PasswordHash, r.PostFormValue("password")); err != nil || !ok {
 		log.Printf("login: failed login for %q from %s", email, ip)
 		time.Sleep(loginFailDelay)
 		fail(http.StatusUnauthorized, "login.err.invalid")
@@ -84,6 +87,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	// is no failed login, but does not reset the counters either: a user could
 	// otherwise keep guessing the password of an administrator.
 	if !u.IsAdmin {
+		s.access.Release(attempt)
 		log.Printf("login: %s is not an administrator, refused from %s", u.Email, ip)
 		fail(http.StatusForbidden, "login.err.no_access")
 		return
@@ -106,6 +110,9 @@ func (s *Server) setupForm(w http.ResponseWriter, r *http.Request) {
 	s.barePage(w, r, http.StatusOK, "setup", s.T(r, "setup.title"), authFormData{Language: s.lang(r)})
 }
 
+// errSetupDone means another setup created the first administrator.
+var errSetupDone = errors.New("setup: already done")
+
 func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	if n, _ := s.store.CountUsers(); n > 0 {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
@@ -120,10 +127,23 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	lang := i18n.Resolve(u.Language, r.Header.Get("Accept-Language"))
 	err := validateUser(&u, r.PostFormValue("password"), r.PostFormValue("password_confirm"), true, s.passwordPolicy())
 	if err == nil {
-		err = s.store.SaveUser(&u)
+		// Counted again inside the transaction, so two setups at the same time
+		// cannot both create an administrator.
+		err = s.store.InTx(func(tx *models.Store) error {
+			if n, err := tx.CountUsers(); err != nil {
+				return err
+			} else if n > 0 {
+				return errSetupDone
+			}
+			if err := tx.SaveUser(&u); err != nil {
+				return err
+			}
+			return tx.SetSettingIfEmpty(models.KeyErrorPageLang, lang)
+		})
 	}
-	if err == nil {
-		err = s.store.SetSettingIfEmpty(models.KeyErrorPageLang, lang)
+	if errors.Is(err, errSetupDone) {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
 	}
 	if err != nil {
 		s.barePage(w, r, http.StatusUnprocessableEntity, "setup", s.T(r, "setup.title"),

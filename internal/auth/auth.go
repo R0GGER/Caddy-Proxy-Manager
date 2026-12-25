@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -88,11 +89,26 @@ func NewManager(secret []byte, store *models.Store) *Manager {
 }
 
 func HashPassword(pw string) (string, error) {
+	if len(pw) > models.PasswordMaxBytes {
+		return "", i18n.Errorf("users.err.password_too_long", models.PasswordMaxBytes)
+	}
 	b, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.DefaultCost)
 	return string(b), err
 }
 
+// dummyHash is compared when there is no hash to check against.
+var dummyHash = sync.OnceValue(func() []byte {
+	b, _ := bcrypt.GenerateFromPassword([]byte("no password"), bcrypt.DefaultCost)
+	return b
+})
+
+// CheckPassword reports whether pw belongs to hash. An empty hash (an unknown
+// user, or one without a password) never matches but takes as long.
 func CheckPassword(hash, pw string) bool {
+	if hash == "" {
+		_ = bcrypt.CompareHashAndPassword(dummyHash(), []byte(pw))
+		return false
+	}
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(pw)) == nil
 }
 
@@ -222,6 +238,13 @@ func (m *Manager) readSession(r *http.Request) (session, bool) {
 		return session{}, false
 	}
 	return s, true
+}
+
+// LoggedIn reports whether the request has a session cookie signed by CPM that
+// has not expired; it does not look at the user.
+func (m *Manager) LoggedIn(r *http.Request) bool {
+	_, ok := m.readSession(r)
+	return ok
 }
 
 // RenewSession issues a new session for u that keeps "remember me" of the

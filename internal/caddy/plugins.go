@@ -652,7 +652,9 @@ var Plugins = []PluginDef{
 			{Key: "interval", Type: "text", Default: "12h"},
 		},
 		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
-			return []string{fmt.Sprintf("servers {\n\ttrusted_proxies cloudflare {\n\t\tinterval %s\n\t}\n}", quote(def.Value(p, "interval")))}, nil
+			// Cloudflare appends the visitor to the X-Forwarded-For it gets, so
+			// only the strict (right to left) reading cannot be spoofed.
+			return []string{fmt.Sprintf("servers {\n\ttrusted_proxies cloudflare {\n\t\tinterval %s\n\t}\n\ttrusted_proxies_strict\n}", quote(def.Value(p, "interval")))}, nil
 		},
 	},
 	{

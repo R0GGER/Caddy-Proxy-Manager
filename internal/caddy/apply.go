@@ -268,6 +268,7 @@ func (a *Applier) Rollback(userID, historyID int64) error {
 
 // load writes the files (file mode) and loads the config into Caddy. In file
 // mode Caddy gets the main Caddyfile and reads the imports from disk itself.
+// When loading fails the previous files are put back.
 func (a *Applier) load(client *Client, cfg config, userID int64, note string, skipUnchanged bool) error {
 	fail := func(err error) error {
 		_ = a.store.RecordApply(time.Now().Unix(), err.Error())
@@ -284,6 +285,20 @@ func (a *Applier) load(client *Client, cfg config, userID int64, note string, sk
 		}
 	}
 	if cfg.files != nil {
+		// Caddy only finds some errors while it starts the config, such as a
+		// refused plugin token. The files must then not stay behind: Caddy
+		// reads them at its next start and would not come up anymore.
+		before, err := takeSnapshot(cfg.settings.ConfigDir)
+		if err != nil {
+			return fail(err)
+		}
+		recordFail := fail
+		fail = func(err error) error {
+			if rerr := before.restore(); rerr != nil {
+				log.Printf("caddy: restoring the previous files in %s: %v", cfg.settings.ConfigDir, rerr)
+			}
+			return recordFail(err)
+		}
 		certsChanged, err := WriteCertFiles(cfg.settings.ConfigDir, cfg.certs)
 		if err != nil {
 			return fail(err)

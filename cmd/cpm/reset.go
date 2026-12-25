@@ -93,7 +93,7 @@ func runResetPassword(args []string) error {
 			if _, err := rand.Read(buf); err != nil {
 				return err
 			}
-			password = base64.RawURLEncoding.EncodeToString(buf)
+			password = base64.RawURLEncoding.EncodeToString(buf)[:max(16, policy.MinLength)]
 		}
 	}
 	if err := policy.Check(password); err != nil {

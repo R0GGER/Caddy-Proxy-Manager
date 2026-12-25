@@ -195,7 +195,7 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 		account = access.AccountKey(d.Username)
 	}
 	attempt, st := s.loginAttempt(r, "rule|"+id, account)
-	if s.access.Blocked(attempt) {
+	if !s.access.Begin(attempt) {
 		d.Error = s.T(r, "access.login.err.blocked")
 		s.renderAccessLogin(w, r, http.StatusTooManyRequests, rule, d)
 		return
@@ -203,8 +203,9 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 	if err := s.checkTurnstile(r, st, attempt); err != nil {
 		status, key := turnstileStatus(err, "access.login.")
 		if status == http.StatusUnauthorized {
-			s.access.Fail(attempt)
 			log.Printf("access: failed Turnstile check for rule %q on %s from %s", rule.Name, r.Host, ip)
+		} else {
+			s.access.Release(attempt)
 		}
 		d.Error = s.T(r, key)
 		s.renderAccessLogin(w, r, status, rule, d)
@@ -221,11 +222,13 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 			hash = rule.PasswordHash
 		}
 	case models.AuthUser:
+		// Checked for unknown accounts too: the response time must not tell.
 		u, err := s.store.GetUserByEmail(d.Username)
+		valid := auth.CheckPassword(u.PasswordHash, password)
 		switch {
 		case err != nil:
 			reason = fmt.Sprintf("unknown account %q", d.Username)
-		case !auth.CheckPassword(u.PasswordHash, password):
+		case !valid:
 			reason = fmt.Sprintf("wrong password for %q", d.Username)
 		default:
 			if groups, err := s.store.GetUserGroupIDs(u.ID); err != nil {
@@ -238,7 +241,6 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if hash == "" {
-		s.access.Fail(attempt)
 		log.Printf("access: failed login for rule %q on %s from %s: %s", rule.Name, r.Host, ip, reason)
 		time.Sleep(loginFailDelay)
 		d.Error = s.T(r, "access.login.err.invalid")
@@ -279,7 +281,13 @@ func (s *Server) loginAttempt(r *http.Request, page, account string) (access.Att
 	return s.access.NewAttempt(r, page, account), st
 }
 
+// accessLogout ends the session. It is a plain link, so another site could load
+// it unseen; browsers mark that as cross-site without a click of the user.
 func (s *Server) accessLogout(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("Sec-Fetch-Site") == "cross-site" && r.Header.Get("Sec-Fetch-User") != "?1" {
+		http.Error(w, s.T(r, "error.csrf"), http.StatusForbidden)
+		return
+	}
 	http.SetCookie(w, &http.Cookie{Name: access.CookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: secureRequest(r)})
 	http.Redirect(w, r, access.Prefix+"/login", http.StatusSeeOther)
 }

@@ -3,6 +3,8 @@ package access
 import (
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -110,6 +112,18 @@ func TestClientIP(t *testing.T) {
 	if got := ClientIP(r); got != "203.0.113.9" {
 		t.Errorf("forwarded: %s", got)
 	}
+	for xff, want := range map[string]string{
+		"6.6.6.6, 203.0.113.9":              "203.0.113.9", // made up by the visitor
+		"6.6.6.6, 203.0.113.9, 192.168.1.2": "203.0.113.9",
+		"192.168.1.5, 10.0.0.1":             "192.168.1.5",
+		"192.168.1.5":                       "192.168.1.5",
+		"garbage, 2001:db8::1":              "2001:db8::1",
+	} {
+		r.Header.Set("X-Forwarded-For", xff)
+		if got := ClientIP(r); got != want {
+			t.Errorf("forwarded %q: %s, want %s", xff, got, want)
+		}
+	}
 	r.Header.Set("X-Forwarded-For", "garbage")
 	if got := ClientIP(r); got != "127.0.0.1" {
 		t.Errorf("invalid forwarded: %s", got)
@@ -126,27 +140,30 @@ func TestLimiter(t *testing.T) {
 	l := NewLimiter(3, time.Minute)
 	l.now = func() time.Time { return now }
 	for range 3 {
-		if l.Blocked("ip") {
+		if !l.Take("ip") {
 			t.Fatal("blocked too early")
 		}
-		l.Fail("ip")
 	}
-	if !l.Blocked("ip") || l.Blocked("other") {
+	if l.Take("ip") || !l.Take("other") {
 		t.Fatal("limit not per key")
 	}
+	l.Release("other")
+	l.Release("ip")
+	if !l.Take("ip") || l.Take("ip") {
+		t.Fatal("release did not give back one attempt")
+	}
 	now = now.Add(time.Minute + time.Second)
-	if l.Blocked("ip") {
+	if !l.Take("ip") {
 		t.Error("window did not slide")
 	}
-	l.Fail("ip")
 	l.Reset("ip")
 	if len(l.fails) != 0 {
 		t.Error("reset kept failures")
 	}
 
-	l.Fail("old")
+	l.Take("old")
 	now = now.Add(time.Minute + time.Second)
-	l.Fail("new")
+	l.Take("new")
 	if _, ok := l.fails["old"]; ok || len(l.fails) != 1 {
 		t.Errorf("expired keys not swept: %v", l.fails)
 	}
@@ -184,14 +201,11 @@ func TestExempt(t *testing.T) {
 	}
 
 	ex := attempt("203.0.113.5", "")
-	m.Fail(ex)
-	m.Fail(ex)
-	if m.Blocked(ex) || m.Blocked(attempt("198.51.100.9", "")) {
+	other := attempt("198.51.100.9", "")
+	if !m.Begin(ex) || !m.Begin(ex) || !m.Begin(other) {
 		t.Error("exempt failures counted or blocked")
 	}
-	other := attempt("198.51.100.9", "")
-	m.Fail(other)
-	if !m.Blocked(other) {
+	if m.Begin(other) {
 		t.Error("configured limit of 1 not used")
 	}
 }
@@ -201,17 +215,39 @@ func TestManagerAttempt(t *testing.T) {
 	m := testManager(&now)
 	for i := range 20 {
 		a := Attempt{Client: "ip" + strings.Repeat("x", i), Account: AccountKey(" Bob@Example.com ")}
-		if m.Blocked(a) {
+		if !m.Begin(a) {
 			t.Fatalf("blocked after %d failures", i)
 		}
-		m.Fail(a)
 	}
 	fresh := Attempt{Client: "fresh", Account: AccountKey("bob@example.com")}
-	if !m.Blocked(fresh) {
+	if m.Begin(fresh) {
 		t.Fatal("account not blocked over all addresses")
 	}
+	if len(m.Clients.fails["fresh"]) != 0 {
+		t.Error("refused attempt counted for the address")
+	}
 	m.Succeed(fresh)
-	if m.Blocked(fresh) {
+	if !m.Begin(fresh) {
 		t.Error("success kept the account blocked")
+	}
+}
+
+// Attempts that run at the same time must not pass the limit together.
+func TestBeginParallel(t *testing.T) {
+	now := time.Now()
+	m := testManager(&now)
+	m.SetLimits(Limits{PerClient: 5, PerAccount: 5, Window: time.Minute})
+	var passed atomic.Int32
+	var wg sync.WaitGroup
+	for range 100 {
+		wg.Go(func() {
+			if m.Begin(Attempt{Client: "ip", Account: "acct"}) {
+				passed.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if passed.Load() != 5 {
+		t.Errorf("%d attempts passed, want 5", passed.Load())
 	}
 }

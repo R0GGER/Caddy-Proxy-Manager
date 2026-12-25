@@ -117,23 +117,22 @@ func (s *Server) showForgot(w http.ResponseWriter, r *http.Request, f passwordFl
 func (s *Server) handleForgot(w http.ResponseWriter, r *http.Request, f passwordFlow) {
 	email := strings.TrimSpace(r.PostFormValue("email"))
 	d := passwordPageData{Mode: pwModeForgot, Email: email, LoginURL: f.loginURL, TurnstileSiteKey: s.turnstileSiteKey(r)}
+	// Every request counts, which limits the mails one visitor can trigger.
 	attempt, st := s.loginAttempt(r, f.limitPage, "forgot|"+strings.ToLower(email))
-	if s.access.Blocked(attempt) {
+	if !s.access.Begin(attempt) {
 		d.Error = s.T(r, "login.err.blocked")
 		f.render(w, r, http.StatusTooManyRequests, d)
 		return
 	}
 	if err := s.checkTurnstile(r, st, attempt); err != nil {
 		status, key := turnstileStatus(err, "login.")
-		if status == http.StatusUnauthorized {
-			s.access.Fail(attempt)
+		if status != http.StatusUnauthorized {
+			s.access.Release(attempt)
 		}
 		d.Error = s.T(r, key)
 		f.render(w, r, status, d)
 		return
 	}
-	// Every request counts, which limits the mails one visitor can trigger.
-	s.access.Fail(attempt)
 	if _, err := netmail.ParseAddress(email); err == nil {
 		s.requestReset(r, st, email, f.resetURL(r, st))
 	}
@@ -207,7 +206,13 @@ func (s *Server) handleReset(w http.ResponseWriter, r *http.Request, f passwordF
 	d.Invite, d.Email = tok.Purpose == models.TokenInvite, u.Email
 	hash, err := newPasswordHash(r.PostFormValue("password"), r.PostFormValue("password_confirm"), d.Policy)
 	if err == nil {
-		err = s.store.InTx(func(tx *models.Store) error { return tx.SetUserPassword(u.ID, hash) })
+		err = s.store.InTx(func(tx *models.Store) error {
+			// The link may have been used or withdrawn in the meantime.
+			if _, err := tx.LookupPasswordToken(d.Token); err != nil {
+				return err
+			}
+			return tx.SetUserPassword(u.ID, hash)
+		})
 	}
 	if err != nil {
 		d.Error = s.errText(r, err)
@@ -229,8 +234,14 @@ func (s *Server) resetActive() bool {
 	return err == nil && st.PasswordResetActive()
 }
 
+// cpmResetActive is resetActive for the CPM login itself.
+func (s *Server) cpmResetActive() bool {
+	st, err := s.store.GetSettings()
+	return err == nil && st.CPMPasswordResetActive()
+}
+
 func (s *Server) forgotForm(w http.ResponseWriter, r *http.Request) {
-	if !s.resetActive() {
+	if !s.cpmResetActive() {
 		http.NotFound(w, r)
 		return
 	}
@@ -238,7 +249,7 @@ func (s *Server) forgotForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
-	if !s.resetActive() {
+	if !s.cpmResetActive() {
 		http.NotFound(w, r)
 		return
 	}
@@ -437,16 +448,17 @@ func (s *Server) accessPassword(w http.ResponseWriter, r *http.Request) {
 	f := s.accessFlow()
 	d := passwordPageData{Mode: pwModeChange, Email: u.Email, LoginURL: "/", Policy: s.passwordPolicy()}
 	attempt, _ := s.loginAttempt(r, "password-access", access.AccountKey(u.Email))
-	if s.access.Blocked(attempt) {
+	if !s.access.Begin(attempt) {
 		d.Error = s.T(r, "login.err.blocked")
 		f.render(w, r, http.StatusTooManyRequests, d)
 		return
 	}
 	var err error
 	if !auth.CheckPassword(u.PasswordHash, r.PostFormValue("current_password")) {
-		s.access.Fail(attempt)
 		time.Sleep(loginFailDelay)
 		err = i18n.Errorf("profile.err.current_password")
+	} else {
+		s.access.Release(attempt)
 	}
 	var hash string
 	if err == nil {

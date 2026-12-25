@@ -9,7 +9,7 @@
   {{if not (and .User .User.Theme)}}<script>(function(){document.documentElement.setAttribute("data-bs-theme",matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")})()</script>{{end}}
   <link href="{{asset "tabler/tabler.min.css"}}" rel="stylesheet">
   <link href="{{asset "tabler/tabler-themes.min.css"}}" rel="stylesheet">
-  <link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css" rel="stylesheet">
+  <link href="{{asset "tabler-icons/tabler-icons.min.css"}}" rel="stylesheet">
   <link href="{{asset "codemirror/codemirror.css"}}" rel="stylesheet">
   <link href="{{asset "coloris/coloris.min.css"}}" rel="stylesheet">
   <link href="{{asset "app.css"}}" rel="stylesheet">

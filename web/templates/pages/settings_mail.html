@@ -91,7 +91,7 @@
     </div>
     <div class="mb-3">
       <label class="form-label" for="password_min_length">{{t "global.password_min_length"}}</label>
-      <input type="number" class="form-control" id="password_min_length" name="password_min_length" min="12" max="128" step="1"
+      <input type="number" class="form-control" id="password_min_length" name="password_min_length" min="12" max="72" step="1"
              value="{{if .Settings.PasswordMinLength}}{{.Settings.PasswordMinLength}}{{end}}" placeholder="12">
       <small class="form-hint">{{t "global.password_min_length_hint"}}</small>
     </div>

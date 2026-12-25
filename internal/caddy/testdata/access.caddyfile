@@ -69,6 +69,7 @@ office.example.com {
 		reverse_proxy /.cpm-access/* 127.0.0.1:8080 {
 			header_up X-CPM-Rule 2
 			header_up X-CPM-Host proxy:2
+			header_up X-Forwarded-For {client_ip}
 		}
 		forward_auth 127.0.0.1:8080 {
 			uri /.cpm-access/verify?rule=2&host=proxy:2
@@ -96,6 +97,7 @@ team.example.com {
 		reverse_proxy /.cpm-access/* 127.0.0.1:8080 {
 			header_up X-CPM-Rule 3
 			header_up X-CPM-Host proxy:3
+			header_up X-Forwarded-For {client_ip}
 		}
 		@cpm_login_3 not client_ip 192.168.1.0/24
 		forward_auth @cpm_login_3 127.0.0.1:8080 {
@@ -143,6 +145,7 @@ off.example.com {
 		reverse_proxy /.cpm-access/* 127.0.0.1:8080 {
 			header_up X-CPM-Rule 5
 			header_up X-CPM-Host redirect:1
+			header_up X-Forwarded-For {client_ip}
 		}
 		forward_auth 127.0.0.1:8080 {
 			uri /.cpm-access/verify?rule=5&host=redirect:1
@@ -167,6 +170,7 @@ go.example.com {
 		reverse_proxy /.cpm-access/* 127.0.0.1:8080 {
 			header_up X-CPM-Rule 2
 			header_up X-CPM-Host file:1
+			header_up X-Forwarded-For {client_ip}
 		}
 		forward_auth 127.0.0.1:8080 {
 			uri /.cpm-access/verify?rule=2&host=file:1
