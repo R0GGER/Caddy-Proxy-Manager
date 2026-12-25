@@ -268,10 +268,37 @@ func render(in Input) (*rendered, error) {
 	for _, c := range in.Certificates {
 		certs[c.ID] = c
 	}
-	// siteTLS returns the tls directive of a host with a custom certificate.
-	siteTLS := func(links models.HostLinks, scheme string) ([]string, error) {
-		if _, ok := certs[links.CertificateID]; !ok || scheme == "http" {
+	// siteDNS returns the tls directive of a host with its own DNS provider,
+	// which takes precedence over the global acme_dns.
+	siteDNS := func(links models.HostLinks, domains []string) ([]string, error) {
+		var used, args string
+		for _, def := range Plugins {
+			p := in.Plugins[def.Key]
+			if def.DNS == nil || !p.Enabled || p.ApplyAll || !links.UsesPlugin(def.Key, false) {
+				continue
+			}
+			if used != "" {
+				return nil, i18n.Errorf("generator.two_dns_host", strings.Join(domains, ", "), used, def.Name)
+			}
+			used = def.Name
+			var err error
+			if args, err = def.DNS(def, p, in.Settings); err != nil {
+				return nil, i18n.Errorf("generator.plugin_error", def.Name, err)
+			}
+		}
+		if used == "" || in.Settings.DryRun {
 			return nil, nil
+		}
+		return []string{"tls {\n\tdns " + strings.ReplaceAll(args, "\n", "\n\t") + "\n}"}, nil
+	}
+	// siteTLS returns the tls directive of a host with a custom certificate or
+	// its own DNS provider.
+	siteTLS := func(links models.HostLinks, scheme string, domains []string) ([]string, error) {
+		if scheme == "http" {
+			return nil, nil
+		}
+		if _, ok := certs[links.CertificateID]; !ok {
+			return siteDNS(links, domains)
 		}
 		if !in.Settings.FileMode() {
 			return nil, i18n.Errorf("generator.cert_needs_file_mode")
@@ -324,7 +351,7 @@ func render(in Input) (*rendered, error) {
 		if err != nil {
 			return err
 		}
-		body, err := siteTLS(links, scheme)
+		body, err := siteTLS(links, scheme, domains)
 		if err != nil {
 			return err
 		}
@@ -363,7 +390,7 @@ func render(in Input) (*rendered, error) {
 		if err != nil {
 			return nil, err
 		}
-		tls, err := siteTLS(h.HostLinks, scheme)
+		tls, err := siteTLS(h.HostLinks, scheme, h.DomainList())
 		if err != nil {
 			return nil, err
 		}
@@ -400,7 +427,7 @@ func render(in Input) (*rendered, error) {
 		if err != nil {
 			return nil, err
 		}
-		tls, err := siteTLS(h.HostLinks, scheme)
+		tls, err := siteTLS(h.HostLinks, scheme, h.DomainList())
 		if err != nil {
 			return nil, err
 		}
@@ -432,7 +459,7 @@ func render(in Input) (*rendered, error) {
 		if err != nil {
 			return nil, err
 		}
-		tls, err := siteTLS(h.HostLinks, scheme)
+		tls, err := siteTLS(h.HostLinks, scheme, h.DomainList())
 		if err != nil {
 			return nil, err
 		}
@@ -487,15 +514,17 @@ func globalOptions(in Input) ([]string, error) {
 			continue
 		}
 		if def.DNS != nil {
-			if dnsPlugin != "" {
-				return nil, i18n.Errorf("generator.two_dns", dnsPlugin, def.Name)
+			if p.ApplyAll {
+				if dnsPlugin != "" {
+					return nil, i18n.Errorf("generator.two_dns", dnsPlugin, def.Name)
+				}
+				dnsPlugin = def.Name
 			}
-			dnsPlugin = def.Name
 			args, err := def.DNS(def, p, s)
 			if err != nil {
 				return nil, i18n.Errorf("generator.plugin_error", def.Name, err)
 			}
-			if !s.DryRun {
+			if p.ApplyAll && !s.DryRun {
 				lines = append(lines, "acme_dns "+args)
 			}
 		}

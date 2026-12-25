@@ -24,6 +24,9 @@ type pluginField struct {
 	File        string
 	Files       []fileEntry
 	FileMissing bool
+	// DeletedFile is the picked file of an enabled plugin that is gone from
+	// the plugin folder.
+	DeletedFile string
 }
 
 type pluginCard struct {
@@ -34,6 +37,9 @@ type pluginCard struct {
 	NativeCommand string
 	DevURL        string
 	Fields        []pluginField
+	// DNSTaken is the name of another DNS plugin that applies to all hosts, so
+	// this one can only be used per host.
+	DNSTaken string
 }
 
 type pluginGroup struct {
@@ -57,6 +63,9 @@ type pluginsData struct {
 	XcaddyBuild   string
 	NativeBuild   string
 	NativeRestore string
+	// Flash is shown inside the open plugin: the page scrolls there after
+	// saving, so a message at the top would go unnoticed.
+	Flash *Flash
 }
 
 func (s *Server) pluginsPage(w http.ResponseWriter, r *http.Request) {
@@ -80,21 +89,36 @@ func (s *Server) pluginsPage(w http.ResponseWriter, r *http.Request) {
 		Unreachable: !fileRootReachable(st), FileRoot: st.FileRoot(), MaxUpload: formatSize(maxUploadBytes)}
 	var mods []string
 	cards := map[string][]pluginCard{}
+	var dnsForAll string
 	for _, def := range caddy.Plugins {
-		p := plugins[def.Key]
+		if p := plugins[def.Key]; def.IsDNS() && p.Enabled && p.ApplyAll {
+			dnsForAll = def.Name
+		}
+	}
+	for _, def := range caddy.Plugins {
+		p, saved := plugins[def.Key]
+		var dnsTaken string
+		if def.IsDNS() && def.Name != dnsForAll {
+			dnsTaken = dnsForAll
+		}
+		if def.IsDNS() && !p.Enabled {
+			// Suggest all hosts, unless another DNS plugin already has that.
+			p.ApplyAll = (p.ApplyAll || !saved) && dnsTaken == ""
+		}
 		if p.Enabled && def.PerHost {
-			d.PerHost = append(d.PerHost, pluginCard{Def: def, Enabled: true, ApplyAll: p.ApplyAll})
+			d.PerHost = append(d.PerHost, pluginCard{Def: def, Enabled: true, ApplyAll: p.ApplyAll, DNSTaken: dnsTaken})
 		} else if p.Enabled {
 			d.Global = append(d.Global, def)
 		}
 		var files []fileEntry
 		if def.UsesFiles() {
 			files = pluginFileList(st, def.Key)
-			if p.Enabled {
-				d.Files = append(d.Files, pluginFilesCard{Def: def, Dir: st.PluginDir(def.Key), Files: files})
+			// Files of a disabled plugin stay visible, so a key never seems lost.
+			if p.Enabled || len(files) > 0 {
+				d.Files = append(d.Files, pluginFilesCard{Def: def, Enabled: p.Enabled, Dir: st.PluginDir(def.Key), Files: files})
 			}
 		}
-		card := pluginCard{Def: def, Enabled: p.Enabled, ApplyAll: p.ApplyAll, Command: def.XcaddyCommand(), DevURL: def.DeveloperURL()}
+		card := pluginCard{Def: def, Enabled: p.Enabled, ApplyAll: p.ApplyAll, DNSTaken: dnsTaken, Command: def.XcaddyCommand(), DevURL: def.DeveloperURL()}
 		card.NativeCommand = caddy.NativeBuildScript(card.Command)
 		for _, f := range def.Fields {
 			pf := pluginField{PluginField: f, HasSet: p.Settings[f.Key] != "", On: caddy.FieldOn(p, f.Key),
@@ -111,6 +135,14 @@ func (s *Server) pluginsPage(w http.ResponseWriter, r *http.Request) {
 				if f.Path == caddy.PathFile && pf.Source == caddy.SourceFolder {
 					pf.File, pf.Value = pf.Value, ""
 					pf.FileMissing = pf.File != "" && !slices.ContainsFunc(files, func(e fileEntry) bool { return e.Name == pf.File })
+					// A deleted file is not offered again. Without access to the
+					// folder CPM cannot tell, so then the choice is kept.
+					if pf.FileMissing && !d.Unreachable {
+						if p.Enabled {
+							pf.DeletedFile = pf.File
+						}
+						pf.File, pf.FileMissing = "", false
+					}
 				}
 				pf.FolderPath = caddy.FolderPath(f, st.PluginDir(def.Key), pf.File)
 				if pf.FolderPath == "" {
@@ -132,7 +164,12 @@ func (s *Server) pluginsPage(w http.ResponseWriter, r *http.Request) {
 	d.XcaddyBuild = "xcaddy build \\\n" + strings.Join(mods, " \\\n")
 	d.NativeBuild = caddy.NativeBuildScript(d.XcaddyBuild)
 	d.NativeRestore = caddy.NativeRestoreScript
-	s.page(w, r, http.StatusOK, "plugins", s.T(r, "nav.plugins"), "option-plugins", d)
+	pd := s.pageData(w, r, s.T(r, "nav.plugins"), "option-plugins", nil)
+	if _, ok := caddy.PluginByKey(d.Open); ok && d.Manage {
+		d.Flash, pd.Flash = pd.Flash, nil
+	}
+	pd.D = d
+	s.r.execute(w, http.StatusOK, s.lang(r), "plugins", "layout", pd)
 }
 
 func (s *Server) pluginSave(w http.ResponseWriter, r *http.Request) {
@@ -163,6 +200,9 @@ func (s *Server) pluginSave(w http.ResponseWriter, r *http.Request) {
 	}
 	old := plugins[def.Key]
 	p := models.Plugin{Key: def.Key, Enabled: r.PostFormValue("enabled") == "on", ApplyAll: old.ApplyAll, Settings: map[string]string{}}
+	if def.IsDNS() {
+		p.ApplyAll = r.PostFormValue("apply_all") == "on"
+	}
 	globals := map[string]string{}
 	for _, f := range def.Fields {
 		if f.Toggle {
@@ -236,14 +276,19 @@ func (s *Server) pluginSave(w http.ResponseWriter, r *http.Request) {
 	}
 	state := map[bool]string{true: "enabled", false: "disabled"}[p.Enabled]
 	warning, err := save(p)
-	if err != nil && downloadErr != nil && p.Enabled != old.Enabled {
-		// Keep the credentials the user just typed even though the plugin cannot be enabled without a database.
-		p.Enabled = old.Enabled
-		warning, _ = save(p)
+	kept := false
+	if err != nil && p.Enabled && !old.Enabled {
+		// Keep what the user just typed and uploaded even though the plugin
+		// cannot be enabled, so only the cause has to be fixed.
+		p.Enabled = false
+		_, keepErr := save(p)
+		kept = keepErr == nil
 	}
 	switch {
 	case downloadErr != nil:
 		setFlash(w, "danger", s.T(r, "flash.plugin_failed", def.Name, s.errText(r, downloadErr)))
+	case kept:
+		writeFlash(w, Flash{Type: "danger", Message: s.T(r, "flash.plugin_not_enabled", def.Name, s.errText(r, err)), Retry: true})
 	case err != nil:
 		setFlash(w, "danger", s.T(r, "flash.plugin_failed", def.Name, s.errText(r, err)))
 	case downloaded != "":

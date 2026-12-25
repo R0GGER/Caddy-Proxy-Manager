@@ -16,9 +16,10 @@ import (
 )
 
 type pluginFilesCard struct {
-	Def   caddy.PluginDef
-	Dir   string
-	Files []fileEntry
+	Def     caddy.PluginDef
+	Enabled bool
+	Dir     string
+	Files   []fileEntry
 }
 
 // pluginFileList lists the regular files in a plugin folder, sorted by name.

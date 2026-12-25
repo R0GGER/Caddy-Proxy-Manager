@@ -11,7 +11,9 @@ import (
 )
 
 // Version is the bundle format written by Build; Parse rejects newer ones.
-const Version = 1
+// Since version 2 apply_all also counts for DNS plugins; before that they
+// always applied to all hosts.
+const Version = 2
 
 // Bundle is the exported configuration. The bundle holds secrets: password
 // hashes, private keys and API tokens.

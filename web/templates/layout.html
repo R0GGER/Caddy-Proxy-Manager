@@ -255,7 +255,7 @@
 {{define "host-tabs-nav"}}
 <li class="nav-item" role="presentation"><a href="#tab-headers" class="nav-link" data-bs-toggle="tab" role="tab">{{t "nav.headers"}}</a></li>
 <li class="nav-item" role="presentation"><a href="#tab-snippets" class="nav-link" data-bs-toggle="tab" role="tab">{{t "nav.snippets"}}</a></li>
-{{if .Plugins}}<li class="nav-item" role="presentation"><a href="#tab-plugins" class="nav-link" data-bs-toggle="tab" role="tab">{{t "nav.plugins"}}</a></li>{{end}}
+{{if or .Plugins .DNSPlugins}}<li class="nav-item" role="presentation"><a href="#tab-plugins" class="nav-link" data-bs-toggle="tab" role="tab">{{t "nav.plugins"}}</a></li>{{end}}
 <li class="nav-item" role="presentation"><a href="#tab-access" class="nav-link" data-bs-toggle="tab" role="tab">{{t "hosttabs.access"}}</a></li>
 <li class="nav-item" role="presentation"><a href="#tab-badge" class="nav-link" data-bs-toggle="tab" role="tab">{{t "sets.badge"}}</a></li>
 {{end}}
@@ -288,7 +288,7 @@
   <div class="text-secondary">{{th "hosttabs.no_snippets"}}</div>
   {{end}}
 </div>
-{{if .Plugins}}
+{{if or .Plugins .DNSPlugins}}
 <div class="tab-pane" id="tab-plugins" role="tabpanel">
   <p class="text-secondary small">{{th "hosttabs.plugins_intro"}}</p>
   {{range .Plugins}}
@@ -298,6 +298,16 @@
     <span class="form-check-label">{{.Name}}{{if .ApplyAll}} <span class="tag tag-meta ms-1" title="{{t "hosttabs.apply_all_hint"}}">{{t "sets.all_hosts"}}</span>{{end}}</span>
     <span class="form-check-description">{{tk "plugin." .Key ".description"}}</span>
   </label>
+  {{end}}
+  {{if .DNSPlugins}}
+  <div class="mb-3">
+    <label class="form-label" for="dns_provider">{{t "hosttabs.dns_provider"}}</label>
+    <select class="form-select" id="dns_provider" name="plugins">
+      <option value="">{{if .DNSDefault}}{{t "hosttabs.dns_default" .DNSDefault}}{{else}}{{t "hosttabs.dns_none"}}{{end}}</option>
+      {{range .DNSPlugins}}<option value="{{.Key}}"{{if $links.UsesPlugin .Key false}} selected{{end}}>{{.Name}}</option>{{end}}
+    </select>
+    <small class="form-hint">{{t "hosttabs.dns_hint"}}</small>
+  </div>
   {{end}}
 </div>
 {{end}}

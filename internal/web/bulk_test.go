@@ -204,3 +204,47 @@ func TestParseCertSelection(t *testing.T) {
 		t.Fatalf("stored: %v", sel.Stored)
 	}
 }
+
+func TestDNSPluginScope(t *testing.T) {
+	c, store, fc := bulkTestServer(t, "")
+	if body := c.get("/options/plugins?tab=manage", http.StatusOK); !strings.Contains(body, "name=\"apply_all\" checked") || strings.Contains(body, "name=\"apply_all\" disabled") {
+		t.Fatal("a new DNS plugin should suggest all hosts")
+	}
+	c.post("/options/plugins/cloudflare", url.Values{"enabled": {"on"}, "apply_all": {"on"}, "api_token": {"cf"}}, http.StatusSeeOther)
+	if body := c.get("/options/plugins?tab=manage", http.StatusOK); strings.Count(body, "name=\"apply_all\" checked") != 1 {
+		t.Fatal("only Cloudflare should be on for all hosts")
+	} else if strings.Count(body, "name=\"apply_all\" disabled") != len(caddy.DNSKeys())-1 ||
+		!strings.Contains(body, "Cloudflare DNS already applies to all hosts, so TransIP DNS can only be used per host") ||
+		!strings.Contains(body, "<b>On: default for all hosts.</b> Caddy requests all certificates through Cloudflare DNS") {
+		t.Fatal("the other DNS plugins should be locked to per host, with an explanation")
+	}
+	// A second plugin for all hosts is refused, per host it is accepted.
+	c.post("/options/plugins/hetzner", url.Values{"enabled": {"on"}, "apply_all": {"on"}, "api_token": {"h"}}, http.StatusSeeOther)
+	if ps, _ := store.ListPlugins(); ps["hetzner"].Enabled {
+		t.Fatal("two DNS plugins for all hosts accepted")
+	}
+	c.post("/options/plugins/hetzner", url.Values{"enabled": {"on"}, "api_token": {"h"}}, http.StatusSeeOther)
+	c.post("/options/plugins/duckdns", url.Values{"enabled": {"on"}, "api_token": {"d"}}, http.StatusSeeOther)
+
+	form := url.Values{"domains": {"a.example.com"}, "scheme": {"auto"}, "upstream_scheme": {"http"},
+		"destination": {"10.0.0.1:80"}, "enabled": {"on"}, "plugins": {"hetzner"}}
+	c.post("/hosts/proxy/new", form, http.StatusNoContent)
+	if !strings.Contains(fc.loaded, "acme_dns cloudflare cf") || !strings.Contains(fc.loaded, "dns hetzner h") {
+		t.Fatalf("loaded config:\n%s", fc.loaded)
+	}
+	if body := c.get("/hosts/proxy/1/form", http.StatusOK); !strings.Contains(body, "Default: Cloudflare DNS") ||
+		!strings.Contains(body, "<option value=\"hetzner\" selected>") || strings.Contains(body, "<option value=\"cloudflare\"") {
+		t.Fatalf("DNS provider field:\n%s", body)
+	}
+
+	// Bulk: adding a provider replaces the current one.
+	c.post("/hosts/proxy/bulk/links", url.Values{"ids": {"1"}, "mode": {"add"}, "plugins": {"duckdns"}}, http.StatusNoContent)
+	if h, _ := store.GetProxyHost(1); len(h.Plugins) != 1 || h.Plugins[0] != "duckdns" {
+		t.Fatalf("plugins after bulk change: %v", h.Plugins)
+	}
+	form.Set("plugins", "")
+	c.post("/hosts/proxy/1", form, http.StatusNoContent)
+	if h, _ := store.GetProxyHost(1); len(h.Plugins) != 0 {
+		t.Fatalf("default not restored: %v", h.Plugins)
+	}
+}

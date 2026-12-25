@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"cpm/internal/caddy"
 	"cpm/internal/i18n"
 	"cpm/internal/models"
 )
@@ -112,7 +113,7 @@ func (s *Server) bulkLinksData(kind string, ids []int64) (bulkLinksData, error) 
 		d.Snippets = append(d.Snippets, bulkItem{Value: strconv.FormatInt(st.ID, 10), Name: st.Name, Description: st.Description,
 			ApplyAll: st.ApplyAll, Used: count(func(l models.HostLinks) bool { return l.UsesSnippet(st) })})
 	}
-	for _, p := range fd.Plugins {
+	for _, p := range slices.Concat(fd.Plugins, fd.DNSPlugins) {
 		d.Plugins = append(d.Plugins, bulkItem{Value: p.Key, Name: p.Name,
 			ApplyAll: p.ApplyAll, Used: count(func(l models.HostLinks) bool { return l.UsesPlugin(p.Key, p.ApplyAll) })})
 	}
@@ -179,7 +180,7 @@ func (s *Server) hostBulk(kind string) http.HandlerFunc {
 // parseLinkChange reads the bulk links form. Only items that can be linked
 // to this host type are kept; the apply-to-all ones come from the database.
 func (s *Server) parseLinkChange(r *http.Request, kind string) (models.LinkChange, error) {
-	c := models.LinkChange{Add: r.PostFormValue("mode") != "remove"}
+	c := models.LinkChange{Add: r.PostFormValue("mode") != "remove", ExclusivePlugins: caddy.DNSKeys()}
 	fd, err := s.hostFormData(kind, false)
 	if err != nil {
 		return c, err
@@ -201,7 +202,7 @@ func (s *Server) parseLinkChange(r *http.Request, kind string) (models.LinkChang
 			c.AllSnippetIDs = append(c.AllSnippetIDs, st.ID)
 		}
 	}
-	for _, p := range fd.Plugins {
+	for _, p := range slices.Concat(fd.Plugins, fd.DNSPlugins) {
 		if slices.Contains(r.PostForm["plugins"], p.Key) {
 			c.Plugins = append(c.Plugins, p.Key)
 		}

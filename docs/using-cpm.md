@@ -293,7 +293,7 @@ Good to know:
 
 - Only one level of subdomains is covered: `typo.example.com` gets a valid certificate, `a.b.example.com` and other domains do not. They still see the 404 page, but after a certificate warning. Caddy never requests certificates for unknown domains.
 - CPM versions before 28 November 2026 made Caddy sign a certificate with its local CA for **every** unknown name that reached the HTTPS catch-all, including IP addresses and names that scanners try (`admin`, `actuator`, ...). That left hundreds of certificates in Caddy's storage. The current version no longer does this. The leftovers show up on **Certificates** under **Not in use**: CPM removes the expired ones by itself every 6 hours, and **Delete all** removes them right away. See [Unused certificates and cleanup](#unused-certificates-and-cleanup).
-- With a DNS plugin on, Caddy requests **all** certificates through Cloudflare. Every domain on this Caddy must be in a zone the token can edit. Add more zones to the token if needed.
+- With **Apply to all hosts** on in the plugin, Caddy requests **all** certificates through Cloudflare, except for hosts with [their own DNS provider](plugins.md#dns-plugins). Every domain on this Caddy must be in a zone the token can edit. Add more zones to the token if needed.
 - Testing? Turn on **Dry-run** on **Settings > Certificates** first, so you do not hit Let's Encrypt limits.
 - Proxy status **Proxied** (orange cloud) also works, but then Cloudflare shows its own certificate to visitors. In that case set **SSL/TLS** in Cloudflare to **Full (strict)**.
 

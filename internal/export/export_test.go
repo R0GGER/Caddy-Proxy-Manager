@@ -297,6 +297,26 @@ func TestImportIgnoresCanLogin(t *testing.T) {
 	}
 }
 
+// Before version 2 a DNS plugin always applied to all hosts.
+func TestImportDNSPluginScope(t *testing.T) {
+	for version, want := range map[string]bool{"1": true, "2": false} {
+		b, err := export.Parse(strings.NewReader(`{"version":` + version + `,"plugins":[{"key":"transip","enabled":true},{"key":"crowdsec","enabled":true}]}`))
+		must(t, err)
+		dst := newStore(t)
+		me := models.User{Email: "me@example.com", PasswordHash: "h", IsAdmin: true}
+		must(t, dst.SaveUser(&me))
+		must(t, dst.InTx(func(tx *models.Store) error {
+			_, err := export.Apply(tx, b, caddy.ImportMerge, me.ID)
+			return err
+		}))
+		ps, err := dst.ListPlugins()
+		must(t, err)
+		if ps["transip"].ApplyAll != want || ps["crowdsec"].ApplyAll {
+			t.Errorf("version %s: %+v", version, ps)
+		}
+	}
+}
+
 func TestReplaceNeedsAdmin(t *testing.T) {
 	b := export.Bundle{Version: export.Version, Users: []export.User{{Email: "x@example.com", PasswordHash: "h"}}}
 	dst := newStore(t)

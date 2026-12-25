@@ -52,10 +52,25 @@ type PluginDef struct {
 	PerHost      bool
 	Homepage     string // optioneel; standaard afgeleid van Module
 	// DNS returns the provider arguments (`cloudflare <token>`) for DNS plugins.
-	// Only one DNS plugin can be enabled; it is used for acme_dns.
+	// The one that applies to all hosts is used for acme_dns, the others only
+	// for the tls directive of the hosts that choose them.
 	DNS    func(d PluginDef, p models.Plugin, gs models.Settings) (string, error)
 	Global func(d PluginDef, p models.Plugin, in Input) ([]string, error)
 	Site   func(d PluginDef, p models.Plugin, siteKey string, domains []string) []string
+}
+
+// IsDNS reports whether the plugin is a DNS provider for certificates.
+func (d PluginDef) IsDNS() bool { return d.DNS != nil }
+
+// DNSKeys lists the keys of the DNS plugins; a host uses at most one of them.
+func DNSKeys() []string {
+	var keys []string
+	for _, d := range Plugins {
+		if d.IsDNS() {
+			keys = append(keys, d.Key)
+		}
+	}
+	return keys
 }
 
 // Modules lists every Go module the plugin needs in the Caddy build.
@@ -299,6 +314,7 @@ var Plugins = []PluginDef{
 		Name:     "Cloudflare DNS",
 		Category: CategoryDNS,
 		Module:   "github.com/caddy-dns/cloudflare",
+		PerHost:  true,
 		Fields: []PluginField{
 			{Key: "api_token", Type: "password", Setting: models.KeyCloudflareAPIToken},
 		},
@@ -318,6 +334,7 @@ var Plugins = []PluginDef{
 		Name:     "DuckDNS",
 		Category: CategoryDNS,
 		Module:   "github.com/caddy-dns/duckdns",
+		PerHost:  true,
 		Fields: []PluginField{
 			{Key: "api_token", Type: "password"},
 		},
@@ -334,6 +351,7 @@ var Plugins = []PluginDef{
 		Name:     "DigitalOcean DNS",
 		Category: CategoryDNS,
 		Module:   "github.com/caddy-dns/digitalocean",
+		PerHost:  true,
 		Fields: []PluginField{
 			{Key: "api_token", Type: "password"},
 		},
@@ -350,6 +368,7 @@ var Plugins = []PluginDef{
 		Name:     "Hetzner DNS",
 		Category: CategoryDNS,
 		Module:   "github.com/caddy-dns/hetzner/v2",
+		PerHost:  true,
 		Fields: []PluginField{
 			{Key: "api_token", Type: "password"},
 		},
@@ -366,6 +385,7 @@ var Plugins = []PluginDef{
 		Name:     "OVH DNS",
 		Category: CategoryDNS,
 		Module:   "github.com/caddy-dns/ovh",
+		PerHost:  true,
 		Fields: []PluginField{
 			{Key: "endpoint", Type: "select", Options: []string{"ovh-eu", "ovh-ca", "ovh-us", "kimsufi-eu", "kimsufi-ca", "soyoustart-eu", "soyoustart-ca"}, Default: "ovh-eu"},
 			{Key: "application_key", Type: "text"},
@@ -387,6 +407,7 @@ var Plugins = []PluginDef{
 		Name:     "GoDaddy DNS",
 		Category: CategoryDNS,
 		Module:   "github.com/caddy-dns/godaddy",
+		PerHost:  true,
 		Fields: []PluginField{
 			{Key: "api_key", Type: "text"},
 			{Key: "api_secret", Type: "password"},
@@ -404,6 +425,7 @@ var Plugins = []PluginDef{
 		Name:     "Google Cloud DNS",
 		Category: CategoryDNS,
 		Module:   "github.com/caddy-dns/googleclouddns",
+		PerHost:  true,
 		Fields: []PluginField{
 			{Key: "gcp_project", Type: "text"},
 			{Key: "gcp_application_default", Type: "text", Placeholder: "/etc/caddy/gcp-service-account.json", Path: PathFile},
@@ -420,6 +442,7 @@ var Plugins = []PluginDef{
 		Name:     "Namecheap DNS",
 		Category: CategoryDNS,
 		Module:   "github.com/caddy-dns/namecheap",
+		PerHost:  true,
 		Fields: []PluginField{
 			{Key: "user", Type: "text"},
 			{Key: "api_key", Type: "password"},
@@ -438,6 +461,7 @@ var Plugins = []PluginDef{
 		Name:     "Amazon Route 53",
 		Category: CategoryDNS,
 		Module:   "github.com/caddy-dns/route53",
+		PerHost:  true,
 		Fields: []PluginField{
 			{Key: "access_key_id", Type: "text"},
 			{Key: "secret_access_key", Type: "password"},
@@ -456,6 +480,7 @@ var Plugins = []PluginDef{
 		Name:     "TransIP DNS",
 		Category: CategoryDNS,
 		Module:   "github.com/caddy-dns/transip",
+		PerHost:  true,
 		Fields: []PluginField{
 			{Key: "login", Type: "text"},
 			{Key: "private_key", Type: "text", Placeholder: "/etc/caddy/transip.key", Path: PathFile},

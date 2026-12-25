@@ -207,7 +207,7 @@ func TestGeneratePlugins(t *testing.T) {
 	in := baseInput()
 	in.Settings.CloudflareAPIToken = "cf-token"
 	in.Plugins = map[string]models.Plugin{
-		"cloudflare": {Key: "cloudflare", Enabled: true},
+		"cloudflare": {Key: "cloudflare", Enabled: true, ApplyAll: true},
 		"crowdsec":   {Key: "crowdsec", Enabled: true, Settings: map[string]string{"api_key": "secret key"}},
 		"rate_limit": {Key: "rate_limit", Enabled: true, Settings: map[string]string{"events": "20", "window": "10s"}},
 	}
@@ -294,7 +294,7 @@ func TestGenerateApplyAllExclusion(t *testing.T) {
 func TestGenerateDryRun(t *testing.T) {
 	in := baseInput()
 	in.Settings.CloudflareAPIToken = "cf-token"
-	in.Plugins = map[string]models.Plugin{"cloudflare": {Key: "cloudflare", Enabled: true}}
+	in.Plugins = map[string]models.Plugin{"cloudflare": {Key: "cloudflare", Enabled: true, ApplyAll: true}}
 	got, err := Generate(in)
 	if err != nil {
 		t.Fatal(err)
@@ -324,7 +324,7 @@ func TestGenerateDryRun(t *testing.T) {
 func TestGenerateExtraPlugins(t *testing.T) {
 	in := baseInput()
 	in.Plugins = map[string]models.Plugin{
-		"duckdns":       {Key: "duckdns", Enabled: true, Settings: map[string]string{"api_token": "dt"}},
+		"duckdns":       {Key: "duckdns", Enabled: true, ApplyAll: true, Settings: map[string]string{"api_token": "dt"}},
 		"dynamic_dns":   {Key: "dynamic_dns", Enabled: true, Settings: map[string]string{"provider": "duckdns", "domains": "me.duckdns.org; example.com @ www"}},
 		"cloudflare_ip": {Key: "cloudflare_ip", Enabled: true},
 		"geoip":         {Key: "geoip", Enabled: true, Settings: map[string]string{"db_path": "/geo/country.mmdb", "allow_countries": "nl, be"}},
@@ -375,7 +375,7 @@ func TestGenerateExtraPlugins(t *testing.T) {
 	}
 	delete(in.Plugins, "spamhaus")
 
-	in.Plugins["hetzner"] = models.Plugin{Key: "hetzner", Enabled: true, Settings: map[string]string{"api_token": "h"}}
+	in.Plugins["hetzner"] = models.Plugin{Key: "hetzner", Enabled: true, ApplyAll: true, Settings: map[string]string{"api_token": "h"}}
 	if _, err := Generate(in); err == nil || !strings.Contains(err.Error(), "two DNS plugins") {
 		t.Errorf("expected two DNS plugins error, got %v", err)
 	}
@@ -384,7 +384,7 @@ func TestGenerateExtraPlugins(t *testing.T) {
 func TestGenerateNewPlugins(t *testing.T) {
 	in := baseInput()
 	in.Plugins = map[string]models.Plugin{
-		"ovh": {Key: "ovh", Enabled: true, Settings: map[string]string{
+		"ovh": {Key: "ovh", Enabled: true, ApplyAll: true, Settings: map[string]string{
 			"application_key": "ak", "application_secret": "as", "consumer_key": "ck"}},
 		"dynamic_dns": {Key: "dynamic_dns", Enabled: true, Settings: map[string]string{"provider": "ovh", "domains": "example.com"}},
 		"coraza":      {Key: "coraza", Enabled: true, Settings: map[string]string{"rule_engine": "DetectionOnly"}},
@@ -428,7 +428,7 @@ func TestGenerateNewPlugins(t *testing.T) {
 	if _, err := Generate(in); err == nil {
 		t.Error("expected an error for Route 53 with only an access key ID")
 	}
-	in.Plugins["route53"] = models.Plugin{Key: "route53", Enabled: true}
+	in.Plugins["route53"] = models.Plugin{Key: "route53", Enabled: true, ApplyAll: true}
 	if got, err := Generate(in); err != nil || !strings.Contains(got, "acme_dns route53\n") {
 		t.Errorf("Route 53 with instance role (err %v):\n%s", err, got)
 	}
@@ -521,7 +521,7 @@ func TestGenerateAnalyticsPlugins(t *testing.T) {
 
 func TestGenerateErrors(t *testing.T) {
 	in := baseInput()
-	in.Plugins = map[string]models.Plugin{"cloudflare": {Key: "cloudflare", Enabled: true}}
+	in.Plugins = map[string]models.Plugin{"cloudflare": {Key: "cloudflare", Enabled: true, ApplyAll: true}}
 	if _, err := Generate(in); err == nil || !strings.Contains(err.Error(), "Cloudflare") {
 		t.Errorf("expected missing token error, got %v", err)
 	}
@@ -852,5 +852,67 @@ func TestNormalizeSetBody(t *testing.T) {
 		if body, _, desc := NormalizeSetBody(keep); body != keep || desc != "" {
 			t.Errorf("%q changed to %q", keep, body)
 		}
+	}
+}
+
+func TestGenerateDNSPerHost(t *testing.T) {
+	in := baseInput()
+	in.Settings.CloudflareAPIToken = "cf-token"
+	in.Plugins = map[string]models.Plugin{
+		"cloudflare": {Key: "cloudflare", Enabled: true, ApplyAll: true},
+		"transip":    {Key: "transip", Enabled: true, Settings: map[string]string{"login": "me", "private_key": "/etc/caddy/transip.key"}},
+		"ovh": {Key: "ovh", Enabled: true, Settings: map[string]string{
+			"application_key": "ak", "application_secret": "as", "consumer_key": "ck"}},
+	}
+	own := models.HostLinks{Plugins: []string{"transip"}}
+	host := func(id int64, domain, scheme string, links models.HostLinks) models.ProxyHost {
+		return models.ProxyHost{ID: id, Domains: domain, Scheme: scheme, UpstreamScheme: "http", Destination: "app:80", Enabled: true, HostLinks: links}
+	}
+	in.ProxyHosts = []models.ProxyHost{
+		host(1, "a.example.com", "auto", models.HostLinks{}),
+		host(2, "*.example.nl", "auto", own),
+		host(3, "plain.example.nl", "http", own),
+		host(4, "c.example.org", "auto", models.HostLinks{Plugins: []string{"ovh"}}),
+	}
+	off := host(5, "off.example.nl", "auto", own)
+	off.Enabled = false
+	in.ProxyHosts = append(in.ProxyHosts, off)
+	got, err := Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const transip = "\ttls {\n\t\tdns transip me /etc/caddy/transip.key\n\t}\n"
+	for _, want := range []string{
+		"\tacme_dns cloudflare cf-token\n",
+		"*.example.nl {\n" + transip,
+		"off.example.nl {\n" + transip,
+		"\ttls {\n\t\tdns ovh {\n\t\t\tendpoint ovh-eu\n\t\t\tapplication_key ak\n\t\t\tapplication_secret as\n\t\t\tconsumer_key ck\n\t\t}\n\t}\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Count(got, "acme_dns") != 1 || strings.Count(got, "\ttls {") != 3 {
+		t.Errorf("DNS provider on the wrong hosts:\n%s", got)
+	}
+
+	in.Settings.DryRun = true
+	if got, err := Generate(in); err != nil || strings.Contains(got, "\ttls {") {
+		t.Errorf("dry-run (err %v):\n%s", err, got)
+	}
+	in.Settings.DryRun = false
+
+	in.ProxyHosts[0].Plugins = []string{"transip", "ovh"}
+	if _, err := Generate(in); err == nil || !strings.Contains(err.Error(), "two DNS providers") {
+		t.Errorf("expected two DNS providers error, got %v", err)
+	}
+	in.ProxyHosts[0].Plugins = nil
+
+	// A custom certificate replaces the DNS provider.
+	in.Settings.ConfigMode, in.Settings.CaddyConfigDir = models.ConfigModeFile, "/etc/caddy"
+	in.Certificates = []models.Certificate{{ID: 7}}
+	in.ProxyHosts[1].CertificateID = 7
+	if got, err := Generate(in); err != nil || strings.Contains(got, "*.example.nl {\n"+transip) {
+		t.Errorf("custom certificate (err %v):\n%s", err, got)
 	}
 }

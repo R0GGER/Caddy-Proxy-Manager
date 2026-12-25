@@ -190,6 +190,10 @@ type hostFormData struct {
 	Certificates  []models.Certificate
 	AccessRules   []models.AccessRule
 	Error         string
+	// DNSPlugins are the DNS providers a host can choose; DNSDefault is the
+	// name of the one that applies to all hosts.
+	DNSPlugins []pluginOption
+	DNSDefault string
 }
 
 // Links returns the links of the host being edited.
@@ -232,7 +236,8 @@ func (s *Server) hostListData() (hostListData, error) {
 		return d, err
 	}
 	for _, def := range caddy.Plugins {
-		if p := plugins[def.Key]; def.PerHost && p.Enabled && p.ApplyAll {
+		// The default DNS provider is not listed: a host can have its own.
+		if p := plugins[def.Key]; def.PerHost && !def.IsDNS() && p.Enabled && p.ApplyAll {
 			d.Always = append(d.Always, hostTag{Kind: "plugin", Name: def.Key, Always: true})
 		}
 	}
@@ -363,8 +368,15 @@ func (s *Server) hostFormData(kind string, isNew bool) (hostFormData, error) {
 		return d, err
 	}
 	for _, def := range caddy.Plugins {
-		if def.PerHost && plugins[def.Key].Enabled {
-			d.Plugins = append(d.Plugins, pluginOption{Key: def.Key, Name: def.Name, ApplyAll: plugins[def.Key].ApplyAll})
+		p := plugins[def.Key]
+		switch {
+		case !def.PerHost || !p.Enabled:
+		case !def.IsDNS():
+			d.Plugins = append(d.Plugins, pluginOption{Key: def.Key, Name: def.Name, ApplyAll: p.ApplyAll})
+		case p.ApplyAll:
+			d.DNSDefault = def.Name
+		default:
+			d.DNSPlugins = append(d.DNSPlugins, pluginOption{Key: def.Key, Name: def.Name})
 		}
 	}
 	return d, nil

@@ -16,6 +16,10 @@ type LinkChange struct {
 	AllSnippetIDs    []int64
 	AllPlugins       []string
 	AllAccessRuleIDs []int64
+
+	// ExclusivePlugins are plugins of which a host uses at most one: adding one
+	// replaces the others.
+	ExclusivePlugins []string
 }
 
 // Empty reports whether the change touches nothing.
@@ -27,6 +31,10 @@ func (c LinkChange) Empty() bool {
 func (l *HostLinks) Apply(c LinkChange) {
 	l.HeaderSetIDs, l.ExcludedHeaderSetIDs = changeLinks(l.HeaderSetIDs, l.ExcludedHeaderSetIDs, c.HeaderSetIDs, c.AllHeaderSetIDs, c.Add)
 	l.SnippetIDs, l.ExcludedSnippetIDs = changeLinks(l.SnippetIDs, l.ExcludedSnippetIDs, c.SnippetIDs, c.AllSnippetIDs, c.Add)
+	exclusive := func(k string) bool { return slices.Contains(c.ExclusivePlugins, k) }
+	if c.Add && slices.ContainsFunc(c.Plugins, exclusive) {
+		l.Plugins = slices.DeleteFunc(slices.Clone(l.Plugins), exclusive)
+	}
 	l.Plugins, l.ExcludedPlugins = changeLinks(l.Plugins, l.ExcludedPlugins, c.Plugins, c.AllPlugins, c.Add)
 	l.AccessRuleIDs, l.ExcludedAccessRuleIDs = changeLinks(l.AccessRuleIDs, l.ExcludedAccessRuleIDs, c.AccessRuleIDs, c.AllAccessRuleIDs, c.Add)
 }

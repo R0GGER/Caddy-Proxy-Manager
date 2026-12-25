@@ -1,3 +1,6 @@
+{{define "dns-scope-hint"}}{{if .DNSTaken}}<span class="form-check-description text-warning"><i class="ti ti-lock icon me-1"></i>{{t "plugins.dns_scope_taken" .DNSTaken .Def.Name}}</span>{{else}}<span class="form-check-description">{{th "plugins.dns_scope_on" .Def.Name}}</span>{{end}}
+<span class="form-check-description mt-1">{{th "plugins.dns_scope_off" .Def.Name}}</span>{{end}}
+
 {{define "content"}}
 {{with .D}}
 <div class="card">
@@ -27,9 +30,9 @@
         <div class="card-body">
           <p class="text-secondary">{{tk "plugin." .Def.Key ".description"}}</p>
           <label class="form-check form-switch">
-            <input class="form-check-input" type="checkbox" name="apply_all_{{.Def.Key}}" {{if .ApplyAll}}checked{{end}}>
+            <input class="form-check-input" type="checkbox" name="apply_all_{{.Def.Key}}"{{if .ApplyAll}} checked{{end}}{{if .DNSTaken}} disabled{{end}}>
             <span class="form-check-label">{{t "sets.apply_all"}}</span>
-            <span class="form-check-description">{{t "sets.apply_all_hint"}}</span>
+            {{if .Def.IsDNS}}{{template "dns-scope-hint" .}}{{else}}<span class="form-check-description">{{t "sets.apply_all_hint"}}</span>{{end}}
           </label>
         </div>
       </div>
@@ -86,7 +89,7 @@
           <span class="plugin-icon"><i class="ti ti-plug icon"></i></span>
           <span class="plugin-name">{{.Def.Name}}</span>
           <span><span class="badge {{if .Enabled}}bg-green-lt{{else}}bg-secondary-lt{{end}}">{{if .Enabled}}{{t "plugins.on"}}{{else}}{{t "plugins.off"}}{{end}}</span></span>
-          <span>{{if and .Def.PerHost .ApplyAll}}<span class="tag tag-snippet">{{t "sets.all_hosts"}}</span>{{end}}</span>
+          <span>{{if and .Def.PerHost .ApplyAll (or .Enabled (not .Def.IsDNS))}}<span class="tag tag-snippet">{{t "sets.all_hosts"}}</span>{{end}}</span>
           <span class="plugin-desc d-none d-md-block">{{tk "plugin." $plugin ".description"}}</span>
         </span>
       </button>
@@ -94,6 +97,8 @@
     <div id="plugin-{{$plugin}}" class="accordion-collapse collapse{{if $isOpen}} show{{end}}" data-bs-parent="#plugin-list">
       <form method="post" action="/options/plugins/{{$plugin}}" class="accordion-body"{{if .Def.UsesFiles}} enctype="multipart/form-data" data-upload{{end}}>
         <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+        {{$on := .Enabled}}
+        {{if $isOpen}}{{template "flash" $.D}}{{with $.D.Flash}}{{if .Retry}}{{$on = true}}{{end}}{{end}}{{end}}
         <p class="text-secondary">{{tk "plugin." $plugin ".description"}}</p>
 
         {{if $.D.ShowBuild}}
@@ -131,7 +136,7 @@
 
         <div class="mb-3"><span class="text-secondary">{{t "plugins.module"}}</span> <code>{{.Def.Module}}</code></div>
         <div class="mb-3"><strong>{{t "plugins.setup"}}</strong> {{tk "plugin." $plugin ".setup"}}</div>
-        {{if .Def.PerHost}}
+        {{if .Def.IsDNS}}{{else if .Def.PerHost}}
         <div class="mb-3"><span class="tag tag-plugin">{{t "plugins.per_host_tag"}}</span> {{t "plugins.per_host_hint"}}</div>
         {{else}}
         <div class="mb-3"><span class="tag tag-plugin">{{t "plugins.all_hosts_tag"}}</span> {{t "plugins.all_hosts_hint"}}</div>
@@ -139,10 +144,19 @@
 
         <div class="mb-3">
           <label class="form-check form-switch mb-0">
-            <input class="form-check-input" type="checkbox" name="enabled" {{if .Enabled}}checked{{end}}>
-            <span class="form-check-label">{{if .Enabled}}{{t "plugins.on"}}{{else}}{{t "plugins.off"}}{{end}}</span>
+            <input class="form-check-input" type="checkbox" name="enabled"{{if $on}} checked{{end}}>
+            <span class="form-check-label"><span data-show-when="enabled=on"{{if not $on}} hidden{{end}}>{{t "plugins.on"}}</span><span data-show-when="!enabled=on"{{if $on}} hidden{{end}}>{{t "plugins.off"}}</span></span>
           </label>
         </div>
+        {{if .Def.IsDNS}}
+        <div class="mb-3">
+          <label class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" name="apply_all"{{if .ApplyAll}} checked{{end}}{{if .DNSTaken}} disabled{{end}}>
+            <span class="form-check-label">{{t "sets.apply_all"}}</span>
+            {{template "dns-scope-hint" .}}
+          </label>
+        </div>
+        {{end}}
 
         {{range .Fields}}
         <div class="mb-3">
@@ -155,6 +169,7 @@
           </select>
           <div data-show-when="{{.Key}}_source=folder" {{if ne .Source "folder"}}hidden{{end}}>
             {{if eq .Path "file"}}
+            {{if .DeletedFile}}<div class="text-danger mb-2"><i class="ti ti-alert-triangle icon me-1"></i>{{t "plugins.path_file_missing" .DeletedFile}}</div>{{end}}
             {{if or .Files .FileMissing}}
             <select class="form-select mb-2" id="{{$plugin}}-{{.Key}}" name="{{.Key}}_file">
               <option value="">{{t "plugins.path_file_none"}}</option>
@@ -198,7 +213,7 @@
         {{end}}
 
         <div class="d-flex justify-content-between align-items-center">
-          <a href="{{.DevURL}}" target="_blank" rel="noopener">{{t "plugins.developer" .DevURL}}</a>
+          <span>{{t "plugins.developer" ""}}<a href="{{.DevURL}}" target="_blank" rel="noopener">{{.DevURL}}</a></span>
           <div class="btn-list">
             {{if eq $plugin "geoip"}}
             <button type="submit" name="geoip_download" value="on" class="btn"><i class="ti ti-cloud-download icon"></i><span class="ms-1">{{t "plugins.geoip_download"}}</span></button>
@@ -281,7 +296,7 @@
 {{$key := .Def.Key}}
 <div class="card mb-3" id="plugin-files-{{$key}}">
   <div class="card-header">
-    <h3 class="card-title"><a href="/options/plugins?tab=manage&amp;open={{$key}}#plugin-{{$key}}" class="text-reset">{{.Def.Name}}</a></h3>
+    <h3 class="card-title"><a href="/options/plugins?tab=manage&amp;open={{$key}}#plugin-{{$key}}" class="text-reset">{{.Def.Name}}</a>{{if not .Enabled}} <span class="badge bg-secondary-lt ms-2">{{t "plugins.off"}}</span>{{end}}</h3>
     <div class="card-actions"><code>{{.Dir}}</code></div>
   </div>
   <div class="card-body">

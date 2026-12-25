@@ -103,6 +103,13 @@ func TestPluginFiles(t *testing.T) {
 	if resp := c.upload("/options/plugins/files/geoip/upload", "", false, map[string][]byte{"GeoLite2-City.mmdb": []byte("city")}); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("upload: %d", resp.StatusCode)
 	}
+	// A disabled plugin is listed once it has files.
+	if resp := c.upload("/options/plugins/files/transip/upload", "", false, map[string][]byte{"transip.key": []byte("key")}); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("upload for a disabled plugin: %d", resp.StatusCode)
+	}
+	if page := c.get("/options/plugins?tab=upload", http.StatusOK); !strings.Contains(page, `id="plugin-files-transip"`) || !strings.Contains(page, "/options/plugins/files/transip/download?name=transip.key") {
+		t.Fatal("files of a disabled plugin not listed")
+	}
 	if resp := c.upload("/options/plugins/files/rate_limit/upload", "", false, map[string][]byte{"x": []byte("x")}); resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("plugin without files accepted an upload: %d", resp.StatusCode)
 	}
@@ -126,5 +133,84 @@ func TestPluginFiles(t *testing.T) {
 	c.post("/options/plugins/files/geoip/delete", url.Values{"name": {"GeoLite2-Country.mmdb"}}, http.StatusSeeOther)
 	if _, err := os.Stat(filepath.Join(geoDir, "GeoLite2-Country.mmdb")); err == nil {
 		t.Fatal("file not deleted")
+	}
+}
+
+// Switching on, uploading the key and saving is one step; when enabling fails
+// the settings and the file are kept.
+func TestPluginEnableWithUpload(t *testing.T) {
+	c, store, _ := bulkTestServer(t, "")
+	fileRoot := t.TempDir()
+	store.SetSetting(models.KeyFileServerRoot, fileRoot)
+	save := func(fields map[string]string, file string) models.Plugin {
+		t.Helper()
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		for k, v := range fields {
+			mw.WriteField(k, v)
+		}
+		if file != "" {
+			fw, _ := mw.CreateFormFile("private_key_upload", file)
+			fw.Write([]byte("key"))
+		}
+		mw.Close()
+		req, _ := http.NewRequest(http.MethodPost, c.base+"/options/plugins/transip", &body)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		req.Header.Set("X-Requested-With", "fetch")
+		req.Header.Set("X-CSRF-Token", c.csrf)
+		resp, err := c.http.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusNoContent {
+			t.Fatalf("save: %d", resp.StatusCode)
+		}
+		ps, _ := store.ListPlugins()
+		return ps["transip"]
+	}
+
+	// Without a login name TransIP cannot be enabled.
+	p := save(map[string]string{"enabled": "on", "private_key_source": "folder"}, "private-key.txt")
+	if p.Enabled || p.Settings["private_key"] != "private-key.txt" {
+		t.Fatalf("after a failed activation: %+v", p)
+	}
+	if page := c.get("/options/plugins?tab=manage&open=transip", http.StatusOK); !strings.Contains(page, "not enabled") ||
+		!strings.Contains(page, `<option value="private-key.txt" selected>`) {
+		t.Fatal("message or selected file missing after a failed activation")
+	} else if _, form, _ := strings.Cut(page, `id="plugin-transip"`); strings.Count(page, "not enabled") != 1 ||
+		!strings.Contains(form, "not enabled") || strings.Count(page, `name="enabled" checked`) != 1 {
+		t.Fatal("the message should be in the plugin form, with the switch still on")
+	}
+	if page := c.get("/options/plugins?tab=manage&open=transip", http.StatusOK); strings.Contains(page, `name="enabled" checked`) {
+		t.Fatal("the switch should show the saved state again after a refresh")
+	}
+
+	p = save(map[string]string{"enabled": "on", "login": "me", "private_key_source": "folder"}, "new-key.txt")
+	if !p.Enabled || p.Settings["login"] != "me" || p.Settings["private_key"] != "new-key.txt" {
+		t.Fatalf("not enabled in one save: %+v", p)
+	}
+
+	// A deleted file is no longer offered; an enabled plugin that uses it warns.
+	manage := func() string { return c.get("/options/plugins?tab=manage&open=transip", http.StatusOK) }
+	const option, warning = `<option value="new-key.txt"`, `new-key.txt no longer exists`
+	if page := manage(); !strings.Contains(page, option) || strings.Contains(page, warning) {
+		t.Fatal("existing file not offered or reported as missing")
+	}
+	c.post("/options/plugins/files/transip/delete", url.Values{"name": {"new-key.txt"}}, http.StatusSeeOther)
+	if page := manage(); strings.Contains(page, option) || !strings.Contains(page, warning) {
+		t.Fatal("deleted file still offered, or no warning for an enabled plugin")
+	}
+	p.Enabled = false
+	if err := store.SavePlugin(p); err != nil {
+		t.Fatal(err)
+	}
+	if page := manage(); strings.Contains(page, option) || strings.Contains(page, warning) {
+		t.Fatal("deleted file still shown for a disabled plugin")
+	}
+	// An unreachable folder says nothing about the file, so the choice is kept.
+	store.SetSetting(models.KeyFileServerRoot, filepath.Join(fileRoot, "gone"))
+	if page := manage(); !strings.Contains(page, option) {
+		t.Fatal("choice lost while the folder is unreachable")
 	}
 }

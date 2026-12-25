@@ -24,6 +24,8 @@ import (
 type Flash struct {
 	Type    string // success, warning, danger, info
 	Message string
+	// Retry keeps the switch of a plugin on after enabling it was refused.
+	Retry bool `json:",omitempty"`
 }
 
 type PageData struct {
@@ -289,7 +291,11 @@ func (s *Server) fragment(w http.ResponseWriter, r *http.Request, status int, na
 const flashCookie = "cpm_flash"
 
 func setFlash(w http.ResponseWriter, typ, msg string) {
-	b, _ := json.Marshal(Flash{Type: typ, Message: msg})
+	writeFlash(w, Flash{Type: typ, Message: msg})
+}
+
+func writeFlash(w http.ResponseWriter, f Flash) {
+	b, _ := json.Marshal(f)
 	http.SetCookie(w, &http.Cookie{
 		Name: flashCookie, Value: base64.RawURLEncoding.EncodeToString(b),
 		Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode,

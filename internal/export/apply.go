@@ -248,7 +248,8 @@ func (a *applier) plugins() error {
 	}
 	seen := map[string]bool{}
 	for _, p := range a.b.Plugins {
-		if _, ok := caddy.PluginByKey(p.Key); !ok {
+		def, ok := caddy.PluginByKey(p.Key)
+		if !ok {
 			a.warn("backup.warn_plugin", p.Key)
 			continue
 		}
@@ -256,7 +257,8 @@ func (a *applier) plugins() error {
 		if settings == nil {
 			settings = map[string]string{}
 		}
-		if err := a.tx.SavePlugin(models.Plugin{Key: p.Key, Enabled: p.Enabled, ApplyAll: p.ApplyAll, Settings: settings}); err != nil {
+		applyAll := p.ApplyAll || (a.b.Version < 2 && def.IsDNS())
+		if err := a.tx.SavePlugin(models.Plugin{Key: p.Key, Enabled: p.Enabled, ApplyAll: applyAll, Settings: settings}); err != nil {
 			return err
 		}
 		seen[p.Key] = true
@@ -265,7 +267,7 @@ func (a *applier) plugins() error {
 	if a.replace {
 		for key := range existing {
 			if !seen[key] {
-				if err := a.tx.SavePlugin(models.Plugin{Key: key, Settings: map[string]string{}}); err != nil {
+				if err := a.tx.SavePlugin(models.Plugin{Key: key, ApplyAll: slices.Contains(caddy.DNSKeys(), key), Settings: map[string]string{}}); err != nil {
 					return err
 				}
 			}

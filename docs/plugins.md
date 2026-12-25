@@ -25,18 +25,18 @@ The plugins are grouped by category on the **Activate & configure** tab.
 
 | Plugin | What it does | Applies to |
 |---|---|---|
-| **Cloudflare DNS** | Certificates via Cloudflare DNS, needed for wildcards. Enter the token in the plugin or on **Settings > Certificates** | All hosts |
-| **DuckDNS** | Certificates via DuckDNS | All hosts |
-| **DigitalOcean DNS** | Certificates via DigitalOcean DNS | All hosts |
-| **Hetzner DNS** | Certificates via Hetzner DNS | All hosts |
-| **OVH DNS** | Certificates via OVH DNS | All hosts |
-| **GoDaddy DNS** | Certificates via GoDaddy DNS | All hosts |
-| **Google Cloud DNS** | Certificates via Google Cloud DNS | All hosts |
-| **Namecheap DNS** | Certificates via Namecheap DNS | All hosts |
-| **Amazon Route 53** | Certificates via Route 53 | All hosts |
-| **TransIP DNS** | Certificates via TransIP DNS | All hosts |
+| **Cloudflare DNS** | Certificates via Cloudflare DNS, needed for wildcards. Enter the token in the plugin or on **Settings > Certificates** | All hosts or per host |
+| **DuckDNS** | Certificates via DuckDNS | All hosts or per host |
+| **DigitalOcean DNS** | Certificates via DigitalOcean DNS | All hosts or per host |
+| **Hetzner DNS** | Certificates via Hetzner DNS | All hosts or per host |
+| **OVH DNS** | Certificates via OVH DNS | All hosts or per host |
+| **GoDaddy DNS** | Certificates via GoDaddy DNS | All hosts or per host |
+| **Google Cloud DNS** | Certificates via Google Cloud DNS | All hosts or per host |
+| **Namecheap DNS** | Certificates via Namecheap DNS | All hosts or per host |
+| **Amazon Route 53** | Certificates via Route 53 | All hosts or per host |
+| **TransIP DNS** | Certificates via TransIP DNS | All hosts or per host |
 
-Only **one DNS plugin** can be enabled at a time.
+You can enable several DNS plugins, but only **one** of them can apply to all hosts. See [DNS plugins](#dns-plugins).
 
 ### Security
 
@@ -65,12 +65,13 @@ Only **one DNS plugin** can be enabled at a time.
 3. **Per host** plugins also need to be switched on for hosts:
    - for every host at once with **Apply to all hosts** on the **Hosts** tab of **Options > Plugins**, or
    - for one host in the **Plugins** tab of that host.
+4. **DNS plugins** have their own **Apply to all hosts** switch in the plugin settings. See [DNS plugins](#dns-plugins).
 
 ## Plugin files
 
 Some plugins need files: the GeoIP database, a TransIP or Google Cloud key, Coraza rule files, the WebDAV folder or the fail2ban ban file. Every enabled plugin that uses files gets its own folder in `.cpm-plugins` below the File Server root, for example `/file_server/.cpm-plugins/geoip`. It is part of the `file_server` volume, so the files survive a container update. Caddy never serves this folder to visitors, and no file host can use it.
 
-1. Upload the files on the **Upload** tab of **Options > Plugins**. That tab lists enabled plugins only. To enable a plugin that needs a file (such as TransIP), upload the file in the plugin's own settings; it is selected when you save.
+1. Upload the files on the **Upload** tab of **Options > Plugins**. That tab lists enabled plugins, and disabled plugins that already have files. To enable a plugin that needs a file (such as TransIP), do everything in the plugin's own settings: switch it on, choose the file and save once. If enabling fails, CPM shows why and keeps your settings and file. If you delete a file that an enabled plugin uses, its settings show a warning until you choose another file.
 2. On the **Activate & configure** tab, every path field offers a choice:
    - **Plugin folder**: pick an uploaded file. While the folder is still empty, the field only shows an upload button. For WebDAV, Coraza and Fail2ban CPM uses a fixed location in the folder: the folder itself, all `*.conf` files, and `banned-ips`.
    - **Custom path**: enter any path as Caddy sees it, for example a folder on a NAS for WebDAV. CPM does not create or check that path; in Docker it has to be mounted into the container.
@@ -143,7 +144,7 @@ Keeps your DNS records on your current public IP. The credentials come from the 
 
 ### DNS providers
 
-Each one lets Caddy request certificates through the DNS provider (see [DNS plugins](#dns-plugins) below). Only one can be enabled.
+Each one lets Caddy request certificates through the DNS provider (see [DNS plugins](#dns-plugins) below), for all hosts or only for the hosts you choose.
 
 | Plugin | Fields | Where to get them |
 |---|---|---|
@@ -254,7 +255,16 @@ The backend decides with `Cache-Control` headers what may be cached; the TTL is 
 
 A DNS plugin lets Caddy prove it owns a domain through your DNS provider. That is the only way to get wildcard certificates such as `*.example.com`.
 
-> With a DNS plugin on, Caddy requests **all** certificates through that DNS provider. Every domain on this Caddy must be in a zone the token can edit.
+Each DNS plugin has an **Apply to all hosts** switch:
+
+- **On**: Caddy requests **all** certificates through this provider, except for hosts with their own provider. Only one DNS plugin can have this on. You can still enable other DNS plugins, but only per host: their switch is locked until you turn it off for the first one.
+- **Off**: only hosts that choose this provider under **DNS provider for certificates** in their **Plugins** tab use it. Any number of DNS plugins can be used this way.
+
+For example, with most domains at Cloudflare and a few at TransIP: enable **Cloudflare DNS** with the switch on, enable **TransIP DNS** with the switch off, and choose TransIP on the hosts with a TransIP domain.
+
+> Every domain must be in a zone its provider can edit. A host has one DNS provider, so do not combine domains from different providers in one host.
+
+The choice of a host is not used when it has a custom certificate, serves HTTP only, or while dry-run is on. The catch-all domain always uses the provider for all hosts.
 
 For the Cloudflare steps, see [Catch-all 404 page with Cloudflare](using-cpm.md#catch-all-404-page-with-cloudflare). For wildcard hosts you only need steps 2 to 4.
 
