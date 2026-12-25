@@ -5,15 +5,14 @@ type User struct {
 	Email        string
 	Name         string
 	PasswordHash string
-	IsAdmin      bool
-	CreatedAt    int64
+	// IsAdmin gives access to CPM itself; other users can only log in to hosts
+	// protected by an access rule that allows them.
+	IsAdmin   bool
+	CreatedAt int64
 	// Language is the UI language code; empty follows the browser.
 	Language string
 	// Theme is "light", "dark", or empty to follow the system preference.
 	Theme string
-	// CanLogin allows logging in to CPM itself; without it the account only
-	// opens hosts protected by an access rule. Administrators always can.
-	CanLogin bool
 	// HostSort is the sort mode per host list as JSON, e.g. {"proxy":"domain"};
 	// SaveUser leaves it alone, SetUserHostSort writes it.
 	HostSort string
@@ -30,11 +29,12 @@ func (u User) DisplayName() string {
 	return u.Email
 }
 
-const userCols = `id, email, name, password_hash, is_admin, created_at, language, theme, can_login, host_sort`
+// The column can_login is no longer used.
+const userCols = `id, email, name, password_hash, is_admin, created_at, language, theme, host_sort`
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.PasswordHash, &u.IsAdmin, &u.CreatedAt, &u.Language, &u.Theme, &u.CanLogin, &u.HostSort)
+	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.PasswordHash, &u.IsAdmin, &u.CreatedAt, &u.Language, &u.Theme, &u.HostSort)
 	return u, err
 }
 
@@ -87,21 +87,18 @@ func (s *Store) GetUserByEmail(email string) (User, error) {
 }
 
 func (s *Store) SaveUser(u *User) error {
-	if u.IsAdmin {
-		u.CanLogin = true
-	}
 	if u.ID == 0 {
 		u.CreatedAt = now()
-		res, err := s.q.Exec(`INSERT INTO users (email, name, password_hash, is_admin, created_at, language, theme, can_login) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			u.Email, u.Name, u.PasswordHash, boolInt(u.IsAdmin), u.CreatedAt, u.Language, u.Theme, boolInt(u.CanLogin))
+		res, err := s.q.Exec(`INSERT INTO users (email, name, password_hash, is_admin, created_at, language, theme) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			u.Email, u.Name, u.PasswordHash, boolInt(u.IsAdmin), u.CreatedAt, u.Language, u.Theme)
 		if err != nil {
 			return err
 		}
 		u.ID, err = res.LastInsertId()
 		return err
 	}
-	_, err := s.q.Exec(`UPDATE users SET email = ?, name = ?, password_hash = ?, is_admin = ?, language = ?, theme = ?, can_login = ? WHERE id = ?`,
-		u.Email, u.Name, u.PasswordHash, boolInt(u.IsAdmin), u.Language, u.Theme, boolInt(u.CanLogin), u.ID)
+	_, err := s.q.Exec(`UPDATE users SET email = ?, name = ?, password_hash = ?, is_admin = ?, language = ?, theme = ? WHERE id = ?`,
+		u.Email, u.Name, u.PasswordHash, boolInt(u.IsAdmin), u.Language, u.Theme, u.ID)
 	return err
 }
 

@@ -42,7 +42,7 @@ func seed(t *testing.T, s *models.Store) {
 	must(t, s.SetSetting(models.KeyACMEEmail, "ops@example.com"))
 
 	admin := models.User{Email: "admin@example.com", Name: "Admin", PasswordHash: "hash-admin", IsAdmin: true}
-	bob := models.User{Email: "bob@example.com", PasswordHash: "hash-bob", CanLogin: false}
+	bob := models.User{Email: "bob@example.com", PasswordHash: "hash-bob"}
 	must(t, s.SaveUser(&admin))
 	must(t, s.SaveUser(&bob))
 	team := models.Group{Name: "Team", MemberIDs: []int64{bob.ID}}
@@ -278,6 +278,22 @@ func TestUnknownReferencesWarn(t *testing.T) {
 	}))
 	if len(stats.Warnings) != 3 || stats.ProxyHosts != 1 {
 		t.Errorf("stats: %+v", stats)
+	}
+}
+
+// Exports of older versions hold can_login, which no longer has a meaning.
+func TestImportIgnoresCanLogin(t *testing.T) {
+	b, err := export.Parse(strings.NewReader(`{"version":1,"users":[{"email":"bob@example.com","password_hash":"h","can_login":true}]}`))
+	must(t, err)
+	dst := newStore(t)
+	me := models.User{Email: "me@example.com", PasswordHash: "h", IsAdmin: true}
+	must(t, dst.SaveUser(&me))
+	must(t, dst.InTx(func(tx *models.Store) error {
+		_, err := export.Apply(tx, b, caddy.ImportMerge, me.ID)
+		return err
+	}))
+	if u, err := dst.GetUserByEmail("bob@example.com"); err != nil || u.IsAdmin {
+		t.Errorf("imported user: %+v %v", u, err)
 	}
 }
 

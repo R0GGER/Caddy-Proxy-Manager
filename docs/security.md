@@ -21,14 +21,14 @@ To reach CPM from outside without a VPN, put it behind an SSO such as TinyAuth, 
 2. Protect it with the forward auth of your SSO, for example with a snippet on that proxy host.
 3. Keep port `8080` itself closed to the internet. Only the proxy host on `443` is public.
 
-The CPM login stays in place, so visitors need both the SSO login and a CPM account.
+The CPM login stays in place, so visitors need both the SSO login and an administrator account of CPM.
 
 ## Checklist
 
 - [ ] Ports `8080`, `2019` and `9514` are not reachable from the internet. CPM is only reachable from outside through a VPN or SSO.
 - [ ] `CPM_LOG_ALLOW` is set to the IP of Caddy when port `9514` is reachable from other machines (for example `CPM_LOG_ALLOW=192.168.1.10`).
-- [ ] Every user has a strong password. Only give the administrator role to people who need to manage users or the Caddy connection.
-- [ ] Accounts that only need to open protected sites have **May log in to CPM** switched off.
+- [ ] Every user has a strong password. Only give the administrator role to people who need to manage CPM: administrators can change everything.
+- [ ] Accounts that only need to open protected sites are not administrators.
 - [ ] The `/data` volume is backed up and only readable by you. It contains the database, the login secret and API tokens of plugins.
 - [ ] **Dry-run** is off in production, so visitors get real certificates.
 - [ ] Use the upstream scheme **https:// (self-signed)** only for services you trust on your own network.
@@ -38,11 +38,12 @@ The CPM login stays in place, so visitors need both the SSO login and a CPM acco
 - Passwords are stored hashed (bcrypt). Logins stay valid for 7 days. A new password, also one set by an administrator or with `cpm reset-password`, ends every login made with the old one.
 - Every login page is protected against guessing. After 10 failed logins within 15 minutes, an IP address is blocked on that login page for a while. After 20 failed logins for one account within 15 minutes (a user, or the shared password of an access rule), that account is blocked from every address, also with the right password. A block ends once enough failures are older than the window. Failed logins are written to the log of CPM, including the IP address.
 - Change these numbers on **Settings > Login protection**. Addresses and ranges under **Never block** (for example your LAN, or `private_ranges`) are never blocked and do not count, so you can still log in while an account is blocked. CPM only believes the forwarded visitor address (`X-Forwarded-For`) when the request comes from a proxy on a private or loopback address, such as Caddy, for this list and for counting failed logins per IP. A device on your LAN that reaches port `8080` directly can still pose as another address, so keep the per-account limit in place.
-- API tokens of plugins are also visible in the generated Caddyfile and in **Audit Logs**, so treat every CPM user as trusted.
-- Every CPM user can manage hosts, files, header sets, snippets and plugins. Administrators also manage users, groups, access rules and the settings that control Caddy, the data folder and the login protection: **General Settings**, **Storage**, **Login protection**, **Mail**, **Caddyfile** and **Export / Import**.
+- API tokens of plugins are also visible in the generated Caddyfile and in **Audit Logs**, so every administrator can read them.
+- Only administrators can log in to CPM, and they manage everything. Other users can only log in to hosts with an [access rule](#access-rules) that allows them, directly or through a group. On the CPM login they see that they have no access, but only after entering the right password, so the page does not reveal which accounts exist.
+- **Updating from a version with the switch "May log in to CPM"**: that switch is gone. Users who are not administrators lose access to CPM right away, also when they are logged in. Make someone who has to keep managing hosts an administrator under **Permissions > Users**. Logins on protected sites keep working.
 - Other fields, such as plugin settings and redirect targets, are written as plain values: they cannot add directives to the Caddyfile. CPM refuses a plugin setting with a line break.
 - Site icons are downloaded by CPM. An icon URL on your own network works, but a site on the internet cannot redirect CPM to an internal address, and link-local addresses such as `169.254.169.254` are always refused.
-- **Extra config** of a host and snippets are raw Caddy config, so a user can still make Caddy serve any folder it can read, such as `/data`. Only give CPM accounts to people you would trust with the administrator role; use accounts with **May log in to CPM** switched off for people who only open protected sites.
+- **Extra config** of a host and snippets are raw Caddy config, so an administrator can make Caddy serve any folder it can read, such as `/data`. Only give the administrator role to people you trust with that.
 - If you put CPM itself behind a reverse proxy with HTTPS, make sure it sends `X-Forwarded-Proto: https`, so CPM marks its cookies as secure.
 
 ## Access rules
@@ -55,7 +56,7 @@ The CPM login stays in place, so visitors need both the SSO login and a CPM acco
 - Caddy removes `X-CPM-User`, `X-CPM-Email` and `X-CPM-Groups` from visitor requests before the check, so the upstream can trust them.
 - IP checks use the client IP as Caddy sees it. Behind Cloudflare or another proxy, set `trusted_proxies` in the global options, or every visitor gets the IP of the proxy.
 - The checks run before `handle` blocks from snippets or advanced config, so those cannot skip them. Directives that Caddy runs earlier, such as `redir` in advanced config, do run first.
-- Users with **May log in to CPM** switched off can log in to protected sites only, not to CPM.
+- Users who are not administrators can log in to protected sites only, not to CPM. A host without an access rule is open to everyone.
 
 ---
 

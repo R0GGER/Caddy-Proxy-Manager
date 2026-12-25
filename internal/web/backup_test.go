@@ -115,41 +115,66 @@ func TestBackupExportImport(t *testing.T) {
 		t.Fatalf("bad import: %d", resp.StatusCode)
 	}
 
-	// A user that is not an administrator has no access.
+	// Changing an administrator into a user ends the running session: the
+	// same cookie no longer opens or changes anything in CPM.
 	hash, _ := auth.HashPassword("userpassword1")
-	store.SaveUser(&models.User{Email: "user@example.com", PasswordHash: hash, CanLogin: true})
+	u := models.User{Email: "user@example.com", PasswordHash: hash, IsAdmin: true}
+	if err := store.SaveUser(&u); err != nil {
+		t.Fatal(err)
+	}
 	userJar, _ := cookiejar.New(nil)
 	uc := &client{t: t, base: srv.URL, http: &http.Client{Jar: userJar, CheckRedirect: noFollow}}
-	uc.get("/login", http.StatusOK)
-	uc.post("/login", url.Values{"email": {"user@example.com"}, "password": {"userpassword1"}}, http.StatusSeeOther)
-	uc.get("/global", http.StatusSeeOther)
-	if body := uc.get("/global/certificates", http.StatusOK); strings.Contains(body, `href="/global/backup"`) || strings.Contains(body, `href="/global/storage"`) {
-		t.Fatal("administrator settings shown to non-admin")
+	login := func(status int) {
+		t.Helper()
+		uc.get("/login", http.StatusOK)
+		uc.post("/login", url.Values{"email": {"user@example.com"}, "password": {"userpassword1"}}, status)
 	}
-
-	// The Caddy connection, storage, login protection and raw config are for
-	// administrators only; certificates and interface stay open to users.
-	for _, p := range []string{"/global/storage", "/global/login", "/global/caddyfile"} {
-		uc.get(p, http.StatusForbidden)
+	setAdmin := func(admin bool) {
+		t.Helper()
+		u.IsAdmin = admin
+		if err := store.SaveUser(&u); err != nil {
+			t.Fatal(err)
+		}
 	}
-	for _, section := range []string{"", "general", "storage", "login"} {
-		uc.post("/global", url.Values{"section": {section}, "file_server_root": {"/"}, "login_exempt": {"0.0.0.0/0"}}, http.StatusForbidden)
+	login(http.StatusSeeOther)
+	uc.get("/hosts/proxy", http.StatusOK)
+	base, _ := url.Parse(srv.URL)
+	session := userJar.Cookies(base)
+	setAdmin(false)
+	for _, p := range []string{"/", "/hosts/proxy", "/hosts/redirect", "/hosts/file", "/users", "/global", "/global/certificates", "/global/interface",
+		"/global/storage", "/global/login", "/global/caddyfile", "/global/backup", "/global/backup/export"} {
+		// A refused request clears the cookie, so send the old one again.
+		userJar.SetCookies(base, session)
+		uc.get(p, http.StatusUnauthorized)
 	}
-	uc.post("/global/extra", url.Values{"global_extra": {"admin 0.0.0.0:2019"}}, http.StatusForbidden)
-	uc.post("/global/import", url.Values{"caddyfile": {"x.example.com {\n\troot * /data\n}"}}, http.StatusForbidden)
-	uc.post("/global/storage/test", url.Values{}, http.StatusForbidden)
-	uc.post("/global", url.Values{"section": {"interface"}, "favicons": {"on"}, "help": {"on"}}, http.StatusSeeOther)
-	if st, _ := store.GetSettings(); st.FileServerRoot == "/" || strings.Contains(st.LoginExempt, "0.0.0.0/0") {
-		t.Fatalf("non-admin changed admin settings: %+v", st)
+	for p, form := range map[string]url.Values{
+		"/global":              {"section": {"storage"}, "file_server_root": {"/"}},
+		"/global/extra":        {"global_extra": {"admin 0.0.0.0:2019"}},
+		"/global/import":       {"caddyfile": {"x.example.com {\n\troot * /data\n}"}},
+		"/global/storage/test": {},
+		"/hosts/proxy/new":     {"domains": {"x.example.com"}, "scheme": {"auto"}, "upstream_scheme": {"http"}, "destination": {"10.0.0.9:80"}},
+	} {
+		userJar.SetCookies(base, session)
+		if resp := uc.post(p, form, http.StatusSeeOther); resp.Header.Get("Location") != "/login" {
+			t.Fatalf("POST %s: redirect to %q", p, resp.Header.Get("Location"))
+		}
 	}
-	uc.get("/global/backup", http.StatusForbidden)
-	uc.get("/global/backup/export", http.StatusForbidden)
-	if resp := uc.uploadBundle("/global/backup/import", "merge", raw, uc.csrf); resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("non-admin import: %d", resp.StatusCode)
+	userJar.SetCookies(base, session)
+	if resp := uc.uploadBundle("/global/backup/import", "merge", raw, uc.csrf); resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/login" {
+		t.Fatalf("non-admin import: %d %s", resp.StatusCode, resp.Header.Get("Location"))
 	}
+	if st, _ := store.GetSettings(); st.FileServerRoot == "/" {
+		t.Fatal("non-admin changed the settings")
+	}
+	if hosts, _ := store.ListProxyHosts(); len(hosts) != 1 {
+		t.Fatalf("non-admin changed the hosts: %+v", hosts)
+	}
+	login(http.StatusForbidden)
 
 	// A new password ends the sessions issued before it.
-	u, _ := store.GetUserByEmail("user@example.com")
+	setAdmin(true)
+	login(http.StatusSeeOther)
+	uc.get("/hosts/proxy", http.StatusOK)
 	newHash, _ := auth.HashPassword("userpassword2")
 	store.SetUserPassword(u.ID, newHash)
 	uc.get("/hosts/proxy", http.StatusUnauthorized)

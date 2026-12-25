@@ -159,26 +159,36 @@ func TestAccessRules(t *testing.T) {
 		t.Fatal("Access Rules sidebar item missing or not highlighted")
 	}
 
-	// A site-only user cannot log in to CPM itself.
-	c.post("/users/new", url.Values{"name": {"Bob"}, "email": {"bob@example.com"}, "password": {"bobpassword1"}, "password_confirm": {"bobpassword1"}}, http.StatusOK)
+	// A user who is not an administrator cannot log in to CPM itself, also not
+	// with the can_login field of older versions.
+	c.post("/users/new", url.Values{"name": {"Bob"}, "email": {"bob@example.com"}, "password": {"bobpassword1"}, "password_confirm": {"bobpassword1"}, "can_login": {"on"}}, http.StatusOK)
 	bob, err := store.GetUserByEmail("bob@example.com")
-	if err != nil || bob.CanLogin {
+	if err != nil || bob.IsAdmin {
 		t.Fatalf("bob: %+v %v", bob, err)
 	}
 	bobJar, _ := cookiejar.New(nil)
 	bc := &client{t: t, base: srv.URL, http: &http.Client{Jar: bobJar, CheckRedirect: noFollow}}
 	bc.get("/login", http.StatusOK)
-	bc.post("/login", url.Values{"email": {"bob@example.com"}, "password": {"bobpassword1"}}, http.StatusUnauthorized)
+	const noAccess = "You do not have access"
+	if status, body := bc.postBody("/login", url.Values{"email": {"bob@example.com"}, "password": {"bobpassword1"}}); status != http.StatusForbidden || !strings.Contains(body, noAccess) {
+		t.Fatalf("login of a user: %d\n%s", status, body)
+	}
+	bc.get("/hosts/proxy", http.StatusUnauthorized)
+	// With a wrong password the answer does not tell that the account exists.
+	bc.get("/login", http.StatusOK)
+	if status, body := bc.postBody("/login", url.Values{"email": {"bob@example.com"}, "password": {"wrong-password"}}); status != http.StatusUnauthorized || strings.Contains(body, noAccess) {
+		t.Fatalf("wrong password of a user: %d\n%s", status, body)
+	}
 
-	// The only administrator cannot switch off admin or login.
+	// The only administrator cannot switch off admin.
 	admin, _ := store.GetUserByEmail("admin@example.com")
 	adminForm := "/users/" + strconv.FormatInt(admin.ID, 10) + "/form"
 	locked := regexp.MustCompile(`name="is_admin"[^>]*disabled`)
 	if !locked.MatchString(c.get(adminForm, http.StatusOK)) {
-		t.Fatal("last admin switches not locked")
+		t.Fatal("last admin switch not locked")
 	}
 	if locked.MatchString(c.get("/users/"+strconv.FormatInt(bob.ID, 10)+"/form", http.StatusOK)) {
-		t.Fatal("non-admin switches locked")
+		t.Fatal("non-admin switch locked")
 	}
 
 	c.get("/groups", http.StatusOK)

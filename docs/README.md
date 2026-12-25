@@ -40,8 +40,8 @@ Browser  -->  CPM (web UI + SQLite)  -->  Caddy Admin API (port 2019)  -->  Cadd
 | **Certificates** | The TLS certificates Caddy uses, with their status and expiry date |
 | **Audit Logs** | All config versions, with differences and rollback |
 | **Logs** | Live system and access logs |
-| **Permissions** | Administrators only. **Users**, **Groups** and **Access rules**, in a menu on the left |
-| **Settings** | A menu on the left with **General Settings** (Caddy connection and logging), **Interface**, **Storage**, **Certificates**, **Login protection**, **Mail** (admins only), **Caddyfile** (import and preview) and **Export / Import** (admins only) |
+| **Permissions** | **Users**, **Groups** and **Access rules**, in a menu on the left |
+| **Settings** | A menu on the left with **General Settings** (Caddy connection and logging), **Interface**, **Storage**, **Certificates**, **Login protection**, **Mail**, **Caddyfile** (import and preview) and **Export / Import** |
 | **Help** | **Documentation** (these pages) and **Source Code**. Hide it under **Settings > Interface** |
 
 ## Words used in these docs

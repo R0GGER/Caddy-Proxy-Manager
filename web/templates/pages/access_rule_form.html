@@ -44,7 +44,7 @@
         {{range .Users}}
         <label class="form-check">
           <input class="form-check-input" type="checkbox" name="users" value="{{.ID}}" {{if $.D.HasUser .ID}}checked{{end}}>
-          <span class="form-check-label">{{.DisplayName}}{{if not (or .CanLogin .IsAdmin)}} <i class="ti ti-lock icon text-secondary" title="{{t "users.site_only"}}"></i>{{end}}</span>
+          <span class="form-check-label">{{.DisplayName}}{{if not .IsAdmin}} <i class="ti ti-lock icon text-secondary" title="{{t "users.site_only"}}"></i>{{end}}</span>
           <span class="form-check-description">{{.Email}}</span>
         </label>
         {{end}}

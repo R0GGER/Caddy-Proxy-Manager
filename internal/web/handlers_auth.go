@@ -73,11 +73,19 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, err := s.store.GetUserByEmail(email)
-	if err != nil || !auth.CheckPassword(u.PasswordHash, r.PostFormValue("password")) || !(u.CanLogin || u.IsAdmin) {
+	if err != nil || !auth.CheckPassword(u.PasswordHash, r.PostFormValue("password")) {
 		s.access.Fail(attempt)
 		log.Printf("login: failed login for %q from %s", email, ip)
 		time.Sleep(loginFailDelay)
 		fail(http.StatusUnauthorized, "login.err.invalid")
+		return
+	}
+	// Only told after the right password, so it does not reveal accounts. It
+	// is no failed login, but does not reset the counters either: a user could
+	// otherwise keep guessing the password of an administrator.
+	if !u.IsAdmin {
+		log.Printf("login: %s is not an administrator, refused from %s", u.Email, ip)
+		fail(http.StatusForbidden, "login.err.no_access")
 		return
 	}
 	s.access.Succeed(attempt)

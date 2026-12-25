@@ -101,18 +101,18 @@ services:
 
 ## Settings
 
-**Settings** opens with a menu on the left. Each item is its own page with its own **Save** button, and saving one page leaves the others as they are. Users who are not administrators only see **Certificates** and **Interface**: the other pages control Caddy, the data folder or the login protection, see [Security](security.md#good-to-know).
+**Settings** opens with a menu on the left. Each item is its own page with its own **Save** button, and saving one page leaves the others as they are. Only administrators can log in to CPM, so only they can open these pages, see [Security](security.md#good-to-know).
 
 | Menu item | Options |
 |---|---|
-| **General Settings** | Administrators only. **Caddy Admin URL** (with a **Test** button), **Admin listen (in Caddy)**, **Logs to Caddy Proxy Manager** (for example `cpm:9514`) with the **Minimum log level**, **Access address (CPM for Caddy)** (for example `cpm:8080`, needed for [access rules](using-cpm.md#access-rules) with a login) |
+| **General Settings** | **Caddy Admin URL** (with a **Test** button), **Admin listen (in Caddy)**, **Logs to Caddy Proxy Manager** (for example `cpm:9514`) with the **Minimum log level**, **Access address (CPM for Caddy)** (for example `cpm:8080`, needed for [access rules](using-cpm.md#access-rules) with a login) |
 | **Certificates** | **ACME email address**, **Dry-run (no real certificates)**, **Cloudflare API token** |
 | **Interface** | **Primary color** (a color per menu item, or one fixed color for every page: blue, azure, indigo, purple, pink, red, orange, yellow, lime, green, teal, cyan or inverted), **Logo background**, **Show Help menu**, **Show favicons**, **Check up/down status of hosts**, **Check interval (seconds)**, **Status display** (a bar at the edge of the row, or dots at source and destination) |
-| **Login protection** | Administrators only. **Failed logins per IP** (default 10), **Failed logins per account** (default 20), **Window (minutes)** (default 15), **Never block** (IP addresses and ranges that are never blocked). See [Security](security.md#good-to-know). Optional: **Cloudflare Turnstile** with **Site key** and **Secret key**, see [Cloudflare Turnstile](#cloudflare-turnstile) |
-| **Storage** | Administrators only. **File + load** (recommended) or **Memory**, the folders, **File server root**, and under **Files on disk** the files CPM wrote. See [Configuration storage](#configuration-storage) |
-| **Mail** | Administrators only. The SMTP server for invitations and password reset links, and the rules for passwords. See [Mail and passwords](#mail-and-passwords) |
-| **Export / Import** | Administrators only. See [Export and import](#settings--export--import) |
-| **Caddyfile** | Administrators only. See [Settings > Caddyfile](#settings--caddyfile) |
+| **Login protection** | **Failed logins per IP** (default 10), **Failed logins per account** (default 20), **Window (minutes)** (default 15), **Never block** (IP addresses and ranges that are never blocked). See [Security](security.md#good-to-know). Optional: **Cloudflare Turnstile** with **Site key** and **Secret key**, see [Cloudflare Turnstile](#cloudflare-turnstile) |
+| **Storage** | **File + load** (recommended) or **Memory**, the folders, **File server root**, and under **Files on disk** the files CPM wrote. See [Configuration storage](#configuration-storage) |
+| **Mail** | The SMTP server for invitations and password reset links, and the rules for passwords. See [Mail and passwords](#mail-and-passwords) |
+| **Export / Import** | See [Export and import](#settings--export--import) |
+| **Caddyfile** | See [Settings > Caddyfile](#settings--caddyfile) |
 
 **Settings > Certificates** only holds the ACME settings. Certificates themselves are listed and uploaded on the **Certificates** page in the main menu; see [Certificates](using-cpm.md#certificates).
 
@@ -177,7 +177,7 @@ The login pages then work without Turnstile and the settings page shows that it 
 
 | Field | Meaning |
 |---|---|
-| **Users may change their password** | Shows **Change password** in the user menu. Administrators can always change their own password |
+| **Users may change their password** | Users can change their password on the protected sites they log in to. Administrators can always change their own password, with **Change password** in the user menu of CPM |
 | **"Forgot password?" on the login pages** | See below. Needs the SMTP server, the sender address and the CPM address for links |
 | **Minimum length** | At least 12 characters (default 12, at most 128) |
 | **Require complex passwords** | An upper case letter, a lower case letter, a digit and a special character |
@@ -191,7 +191,7 @@ When you add a user under **Permissions > Users**, choose under **Password**:
 - **Set a password**: you type the password, and the invitation contains it.
 - **Invitation link**: the user gets a link, valid for 7 days, to choose a password. Until then the account cannot log in.
 
-Tick **Send the invitation by mail** to mail it right away. After saving, the dialog shows the invitation text with **Copy** (to the clipboard) and **WhatsApp** (opens WhatsApp with the text filled in), so you can also hand it over yourself. The text names the CPM login for users who may log in to CPM; users who only log in to protected sites are told so.
+Tick **Send the invitation by mail** to mail it right away. After saving, the dialog shows the invitation text with **Copy** (to the clipboard) and **WhatsApp** (opens WhatsApp with the text filled in), so you can also hand it over yourself. The text tells the user that the account is for the websites shared with them. It does not name those websites, so add the addresses yourself.
 
 The **Invite** button (paper plane) in the list of users creates a new invitation link for an existing user, for example when the first one expired. Earlier links stop working; the current password keeps working until the user picks a new one.
 

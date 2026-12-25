@@ -55,9 +55,9 @@ type passwordFlow struct {
 	loginURL string
 	// limitPage names the failed-login counters of the forgot form.
 	limitPage string
-	// sitesOnly hides the login link after a reset for users who may not
-	// log in to CPM.
-	sitesOnly bool
+	// hideLogin hides the login link after a reset: links are only for users
+	// who are not administrators, and those cannot log in to CPM.
+	hideLogin bool
 }
 
 func (s *Server) cpmFlow() passwordFlow {
@@ -69,7 +69,7 @@ func (s *Server) cpmFlow() passwordFlow {
 		resetURL:  func(r *http.Request, st models.Settings) string { return linkBase(r, st) + "/password/reset?token=" },
 		loginURL:  "/login",
 		limitPage: "forgot",
-		sitesOnly: true,
+		hideLogin: true,
 	}
 }
 
@@ -216,7 +216,7 @@ func (s *Server) handleReset(w http.ResponseWriter, r *http.Request, f passwordF
 	}
 	log.Printf("password: %s set a new password through a %s link from %s", u.Email, tok.Purpose, access.ClientIP(r))
 	d.Mode, d.Token = pwModeDone, ""
-	if f.sitesOnly && !(u.CanLogin || u.IsAdmin) {
+	if f.hideLogin {
 		d.LoginURL = ""
 	}
 	f.render(w, r, http.StatusOK, d)

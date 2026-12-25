@@ -147,7 +147,6 @@ type User struct {
 	Name         string `json:"name,omitempty"`
 	PasswordHash string `json:"password_hash"`
 	IsAdmin      bool   `json:"is_admin,omitempty"`
-	CanLogin     bool   `json:"can_login"`
 	Language     string `json:"language,omitempty"`
 	Theme        string `json:"theme,omitempty"`
 	HostSort     string `json:"host_sort,omitempty"`

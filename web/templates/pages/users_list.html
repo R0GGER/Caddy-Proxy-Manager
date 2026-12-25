@@ -24,7 +24,7 @@
             </div>
           </td>
           <td>{{.Email}}</td>
-          <td>{{if .IsAdmin}}<span class="tag tag-header">{{t "role.admin"}}</span>{{else if .CanLogin}}<span class="tag tag-meta">{{t "role.user"}}</span>{{else}}<span class="tag tag-meta" title="{{t "users.site_only_hint"}}"><i class="ti ti-lock icon me-1"></i>{{t "users.site_only"}}</span>{{end}}</td>
+          <td>{{if .IsAdmin}}<span class="tag tag-header">{{t "role.admin"}}</span>{{else}}<span class="tag tag-meta" title="{{t "users.site_only_hint"}}"><i class="ti ti-lock icon me-1"></i>{{t "users.site_only"}}</span>{{end}}</td>
           <td>{{range .GroupIDs}}{{with index $names .}}<span class="tag tag-meta">{{.}}</span>{{end}}{{else}}<span class="text-secondary">-</span>{{end}}</td>
           <td class="text-secondary text-nowrap">{{$code := .Language}}{{range languages}}{{if eq .Code $code}}{{.Name}}{{end}}{{end}}{{if eq $code ""}}{{t "lang.auto"}}{{end}}</td>
           <td class="text-secondary text-nowrap" data-sort-value="{{.CreatedAt}}">{{fmtTime .CreatedAt}}</td>

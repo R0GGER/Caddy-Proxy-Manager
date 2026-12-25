@@ -347,7 +347,7 @@ func (a *applier) users() error {
 			cur.Name, cur.Language, cur.Theme = u.Name, u.Language, u.Theme
 		} else {
 			cur.Email, cur.Name, cur.PasswordHash = strings.TrimSpace(u.Email), u.Name, u.PasswordHash
-			cur.IsAdmin, cur.CanLogin, cur.Language, cur.Theme = u.IsAdmin, u.CanLogin, u.Language, u.Theme
+			cur.IsAdmin, cur.Language, cur.Theme = u.IsAdmin, u.Language, u.Theme
 		}
 		if err := a.tx.SaveUser(&cur); err != nil {
 			return err

@@ -74,7 +74,7 @@ func Build(s *models.Store, caddyfile string) (Bundle, error) {
 		emails[u.ID] = u.Email
 		b.Users = append(b.Users, User{
 			Email: u.Email, Name: u.Name, PasswordHash: u.PasswordHash, IsAdmin: u.IsAdmin,
-			CanLogin: u.CanLogin, Language: u.Language, Theme: u.Theme, HostSort: u.HostSort,
+			Language: u.Language, Theme: u.Theme, HostSort: u.HostSort,
 		})
 	}
 

@@ -268,6 +268,7 @@ func wantsJSONOrFragment(r *http.Request) bool {
 }
 
 // RequireUser redirects to /setup when no users exist and to /login without a valid session.
+// Only administrators have access to CPM; other users only log in to protected hosts.
 func (m *Manager) RequireUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n, err := m.store.CountUsers()
@@ -283,7 +284,7 @@ func (m *Manager) RequireUser(next http.Handler) http.Handler {
 		var user models.User
 		if ok {
 			user, err = m.store.GetUser(sess.userID)
-			ok = err == nil && (user.CanLogin || user.IsAdmin) &&
+			ok = err == nil && user.IsAdmin &&
 				hmac.Equal([]byte(sess.fingerprint), []byte(m.passwordFingerprint(user.PasswordHash)))
 		}
 		if !ok {

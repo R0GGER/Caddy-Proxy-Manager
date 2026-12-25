@@ -137,12 +137,12 @@ func TestInvitationsAndPasswordReset(t *testing.T) {
 	}
 
 	// Invitation by link and mail.
-	status, body := c.postBody("/users/new", url.Values{"name": {"Bob"}, "email": {"bob@example.com"}, "can_login": {"on"}, "password_mode": {"invite"}, "send_mail": {"on"}})
+	status, body := c.postBody("/users/new", url.Values{"name": {"Bob"}, "email": {"bob@example.com"}, "password_mode": {"invite"}, "send_mail": {"on"}})
 	if status != http.StatusOK || !strings.Contains(body, "https://cpm.example.com/password/reset?token=") || !strings.Contains(body, "wa.me") {
 		t.Fatalf("invitation screen: %d\n%s", status, body)
 	}
 	m := waitMail()
-	if m.to != "bob@example.com" || !strings.Contains(m.body, "Hello Bob,") || !strings.Contains(m.body, "https://cpm.example.com/login") {
+	if m.to != "bob@example.com" || !strings.Contains(m.body, "Hello Bob,") || !strings.Contains(m.body, "shared with you") || strings.Contains(m.body, "https://cpm.example.com/login") {
 		t.Fatalf("invitation mail: %+v", m)
 	}
 	token := resetLinkRe.FindStringSubmatch(m.body)[1]
@@ -159,24 +159,25 @@ func TestInvitationsAndPasswordReset(t *testing.T) {
 	if status, _ := bc.postBody("/password/reset", url.Values{"token": {token}, "password": {"Short-1!"}, "password_confirm": {"Short-1!"}}); status != http.StatusUnprocessableEntity {
 		t.Fatalf("short password accepted: %d", status)
 	}
-	bc.post("/password/reset", url.Values{"token": {token}, "password": {"Bobs-Password-1"}, "password_confirm": {"Bobs-Password-1"}}, http.StatusOK)
+	// Users cannot log in to CPM, so the page does not link to its login.
+	if status, body := bc.postBody("/password/reset", url.Values{"token": {token}, "password": {"Bobs-Password-1"}, "password_confirm": {"Bobs-Password-1"}}); status != http.StatusOK || strings.Contains(body, `href="/login"`) {
+		t.Fatalf("reset: %d\n%s", status, body)
+	}
 	bc.get("/password/reset?token="+token, http.StatusNotFound)
 	bc.get("/login", http.StatusOK)
-	bc.post("/login", url.Values{"email": {"bob@example.com"}, "password": {"Bobs-Password-1"}}, http.StatusSeeOther)
+	bc.post("/login", url.Values{"email": {"bob@example.com"}, "password": {"Bobs-Password-1"}}, http.StatusForbidden)
 
-	// A user changes the own password, unless the settings forbid it.
-	if body := bc.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `href="/profile/password"`) {
-		t.Fatal("change password missing in the user menu")
-	}
-	bc.get("/profile/password", http.StatusOK)
-	if status, _ := bc.postBody("/profile/password", url.Values{"current_password": {"wrong"}, "password": {"Bobs-Password-2"}, "password_confirm": {"Bobs-Password-2"}}); status != http.StatusUnprocessableEntity {
-		t.Fatalf("wrong current password: %d", status)
-	}
-	bc.post("/profile/password", url.Values{"current_password": {"Bobs-Password-1"}, "password": {"Bobs-Password-2"}, "password_confirm": {"Bobs-Password-2"}}, http.StatusSeeOther)
+	// Administrators change their own password, also when users may not.
 	form.Del("password_change_allowed")
 	c.post("/global/mail", form, http.StatusSeeOther)
-	bc.get("/profile/password", http.StatusForbidden)
-	bc.post("/profile/password", url.Values{"current_password": {"Bobs-Password-2"}, "password": {"Bobs-Password-3"}, "password_confirm": {"Bobs-Password-3"}}, http.StatusForbidden)
+	if body := c.get("/hosts/proxy", http.StatusOK); !strings.Contains(body, `href="/profile/password"`) {
+		t.Fatal("change password missing in the user menu")
+	}
+	c.get("/profile/password", http.StatusOK)
+	if status, _ := c.postBody("/profile/password", url.Values{"current_password": {"wrong"}, "password": {"Admin-Password-2"}, "password_confirm": {"Admin-Password-2"}}); status != http.StatusUnprocessableEntity {
+		t.Fatalf("wrong current password: %d", status)
+	}
+	c.post("/profile/password", url.Values{"current_password": {"changeme1234"}, "password": {"Admin-Password-2"}, "password_confirm": {"Admin-Password-2"}}, http.StatusSeeOther)
 	c.get("/profile/password", http.StatusOK)
 
 	// Forgot password: a mail for users, none for administrators, the same answer for both.
@@ -247,7 +248,7 @@ func TestInvitationsAndPasswordReset(t *testing.T) {
 	// Mail settings are for administrators only.
 	bob.IsAdmin = false
 	store.SaveUser(&bob)
-	bc.get("/global/mail", http.StatusForbidden)
+	bc.get("/global/mail", http.StatusUnauthorized)
 
 	// The pages of protected hosts need a login rule.
 	resp, err := http.Get(srv.URL + access.Prefix + "/forgot")

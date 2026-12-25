@@ -224,7 +224,7 @@ How it works:
 
 **Blacklist**: create a rule with **No login**, put the addresses under **Deny IPs** and switch on **Apply to all hosts**. It blocks those addresses on every host, also on hosts that use another rule with a login.
 
-**Users for sites only**: switch off **May log in to CPM** for a user. That user can log in to sites protected by an access rule, but not to CPM itself. **Groups** under **Permissions > Groups** bundle users, so a rule can allow a whole group at once.
+**Users**: a user who is not an administrator can only log in to proxy hosts, redirect hosts and file servers with an access rule that allows that user, and never to CPM itself. **Groups** under **Permissions > Groups** bundle users, so a rule can allow a whole group at once.
 
 ## Error Pages
 
@@ -327,14 +327,13 @@ Checks run every 30 seconds by default. On **Settings > Interface** you can chan
 
 ## Users
 
-**Permissions** in the main menu is only shown to administrators. It opens with a menu on the left with **Users**, **Groups** and **Access rules**. Under **Permissions > Users**:
+**Permissions** in the main menu opens with a menu on the left with **Users**, **Groups** and **Access rules**. Under **Permissions > Users**:
 
-- Add users with name, email, password and language. Tick the administrator role to let them manage users and the settings that control Caddy.
-- All users can manage hosts, files, header sets, snippets, plugins and certificates. Only administrators can manage users, groups and access rules, and the settings pages **General Settings**, **Storage**, **Login protection**, **Mail**, **Caddyfile** and **Export / Import**.
-- Switch off **May log in to CPM** for accounts that only log in to sites protected by an [access rule](#access-rules). Choose their **Groups** in the same form.
+- Add users with name, email, password and language. Tick the administrator role to let them log in to CPM and manage everything.
+- Users without the administrator role cannot log in to CPM. They show up as **Sites only** in the list and can only log in to sites with an [access rule](#access-rules) that allows them. Choose their **Groups** in the same form.
 - You cannot delete yourself or remove the last administrator.
 
-Everyone can choose their own **Language** (9 languages) and **Theme** (light, dark or automatic) in the top bar.
+Every administrator can choose their own **Language** (9 languages) and **Theme** (light, dark or automatic) in the top bar.
 
 ---
 

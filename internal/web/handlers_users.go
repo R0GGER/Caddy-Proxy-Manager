@@ -16,8 +16,8 @@ type userFormData struct {
 	Groups []models.Group
 	IsNew  bool
 	Error  string
-	// LastAdmin locks the admin and login switches: the user is the only
-	// administrator, so CPM would become unmanageable without them.
+	// LastAdmin locks the admin switch: the user is the only administrator,
+	// so CPM would become unmanageable without it.
 	LastAdmin bool
 	Policy    auth.Policy
 	// MailConfigured enables "send the invitation by mail".
@@ -149,7 +149,6 @@ func (s *Server) userSave(w http.ResponseWriter, r *http.Request) {
 	u.Name = strings.TrimSpace(r.PostFormValue("name"))
 	u.Email = strings.TrimSpace(r.PostFormValue("email"))
 	u.IsAdmin = r.PostFormValue("is_admin") == "on"
-	u.CanLogin = r.PostFormValue("can_login") == "on" || u.IsAdmin
 	u.Language = formLanguage(r)
 	u.GroupIDs = formIDs(r, "groups")
 
@@ -234,11 +233,8 @@ func (s *Server) invitation(r *http.Request, st models.Settings, u models.User, 
 	} else {
 		parts = append(parts, i18n.T(lang, "invite.password", password))
 	}
-	if u.CanLogin || u.IsAdmin {
-		parts = append(parts, i18n.T(lang, "invite.login", base+"/login"))
-	} else {
-		parts = append(parts, i18n.T(lang, "invite.sites"))
-	}
+	// Administrators are never invited, so the user only logs in to sites.
+	parts = append(parts, i18n.T(lang, "invite.sites"))
 	d := inviteData{
 		User:           u,
 		MailConfigured: st.MailConfigured(),

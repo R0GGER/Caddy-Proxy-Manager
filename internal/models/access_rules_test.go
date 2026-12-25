@@ -110,27 +110,13 @@ func TestHostAccessSession(t *testing.T) {
 
 func TestAccessRulesStore(t *testing.T) {
 	s := newStore(t)
-	u := models.User{Email: "a@example.com", Name: "A", PasswordHash: "x", CanLogin: true}
+	u := models.User{Email: "a@example.com", Name: "A", PasswordHash: "x"}
 	if err := s.SaveUser(&u); err != nil {
 		t.Fatal(err)
 	}
-	site := models.User{Email: "site@example.com", PasswordHash: "x", CanLogin: true}
+	site := models.User{Email: "site@example.com", PasswordHash: "x"}
 	if err := s.SaveUser(&site); err != nil {
 		t.Fatal(err)
-	}
-	site.CanLogin = false
-	if err := s.SaveUser(&site); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := s.GetUser(site.ID); got.CanLogin {
-		t.Error("can_login not saved")
-	}
-	admin := models.User{Email: "admin@example.com", PasswordHash: "x", IsAdmin: true}
-	if err := s.SaveUser(&admin); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := s.GetUser(admin.ID); !got.CanLogin {
-		t.Error("admins can always log in")
 	}
 
 	g := models.Group{Name: "Team", MemberIDs: []int64{u.ID, site.ID}}
