@@ -194,7 +194,8 @@ Reusable pieces of Caddy config, found under **Options**.
 - **Headers**: sets of HTTP headers, for example security headers.
 - **Snippets**: any Caddy config, for example `basic_auth` or `encode`.
 - **Apply to all hosts**: adds it to every host automatically. You can still switch it off for a single host.
-- **Default templates**: ready-made sets you activate with one click, such as `sec_headers`, `compression`, `block_ai_bots` and `cloudflare_headers`.
+- **Default templates**: ready-made sets you activate with one click, such as `sec_headers`, `compression`, `block_ai_bots`, `block_exploits` and `cloudflare_headers`.
+- `block_exploits` returns 403 for common attacks in the URL and headers (path traversal, SQL injection, XSS, Log4Shell, command injection, probes for `.env`, `.git` and backup files, scanner User-Agents). It does not inspect request bodies, so it is a first filter, not a WAF: use the Coraza WAF or CrowdSec plugin for real protection. It also blocks downloads of `.sql`, `.sqlite` and `.bak` files, so leave it off for file servers that share those.
 - Header sets and snippets can show a **Badge** (text, a coloured dot or an icon) next to every host that uses them, so you see at a glance which hosts are protected. See [Badges](#badges) for the types; a host can also have a badge of its own.
 
 ## Access rules

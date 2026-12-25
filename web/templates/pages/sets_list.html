@@ -48,22 +48,18 @@
     <div class="card h-100">
       <div class="card-header">
         <h3 class="card-title"><code>({{.Name}})</code></h3>
-        <div class="card-actions">
-          {{if .Active}}<span class="tag tag-snippet">{{t "sets.tpl.active"}}</span>{{end}}
-        </div>
       </div>
-      <div class="card-body">
-        <p class="text-secondary">{{t .Description}}</p>
-        <pre class="mb-0 small" style="max-height: 10rem; overflow: auto">{{.Body}}</pre>
+      <div class="card-body d-flex flex-column">
+        <p class="text-secondary flex-grow-1">{{t .Description}}</p>
+        <pre class="mb-0 small" style="height: 10rem; overflow: auto">{{.Body}}</pre>
       </div>
-      {{if not .Active}}
-      <div class="card-footer d-flex">
+      <div class="card-footer d-flex align-items-center" style="min-height: 3.5rem">
+        {{if .Active}}<span class="tag tag-snippet">{{t "sets.tpl.active"}}</span>{{else}}
         <form method="post" action="{{$.D.Kind.Path}}/templates/{{.Name}}/activate">
           <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
           <button type="submit" class="btn btn-sm btn-outline-primary"><i class="ti ti-plus icon"></i><span class="ms-1">{{t "sets.tpl.activate"}}</span></button>
-        </form>
+        </form>{{end}}
       </div>
-      {{end}}
     </div>
   </div>
   {{end}}

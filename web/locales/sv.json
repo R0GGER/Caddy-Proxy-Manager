@@ -277,6 +277,7 @@
     "sets.tpl.sec_headers":  "Säkerhetsheaders: HSTS (endast HTTPS, även för underdomäner), nosniff, inramning endast från samma webbplats, uppgradering av osäkra förfrågningar, en strikt referrer-policy och ingen FLoC. Tar bort headers Server, X-Powered-By och Via.",
     "sets.tpl.sec_headers_nocache":  "Samma säkerhetsheaders som sec_headers, plus headers som förbjuder webbläsare och proxyer att cacha något (Cache-Control no-store, Pragma, Expires). Avsett för adminpaneler och appar med känsliga data.",
     "sets.tpl.block_ai_bots":  "Svarar 403 Forbidden till kända AI-crawlers (GPTBot, ClaudeBot, CCBot, PerplexityBot, Bytespider med flera) utifrån deras User-Agent. Vanliga sökmotorer är fortfarande tillåtna.",
+    "sets.tpl.block_exploits":  "Blockerar vanliga attacker och skannrar: path traversal, SQL-injektion, XSS, Log4Shell, kommandoinjektion, försök att nå .env/.git och backupfiler samt kända skanner-User-Agents. Kontrollerar bara URL och headers, ingen fullständig WAF; använd Coraza eller CrowdSec för mer skydd.",
     "sets.tpl.compression":  "Komprimerar svar med zstd eller gzip, beroende på vad webbläsaren stöder. Sidorna blir mindre och laddas snabbare.",
     "errorpages.unknown_hosts":  "Okända hosts",
     "errorpages.unknown_question":  "Vad ska Caddy visa när en förfrågan kommer in för en domän som saknar host?",

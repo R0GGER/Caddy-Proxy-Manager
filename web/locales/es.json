@@ -277,6 +277,7 @@
     "sets.tpl.sec_headers":  "Cabeceras de seguridad: HSTS (solo HTTPS, incluidos los subdominios), nosniff, framing solo desde el mismo sitio, actualización de solicitudes inseguras, una política de referrer estricta y sin FLoC. Elimina las cabeceras Server, X-Powered-By y Via.",
     "sets.tpl.sec_headers_nocache":  "Las mismas cabeceras de seguridad que sec_headers, más cabeceras que prohíben a navegadores y proxies almacenar nada en caché (Cache-Control no-store, Pragma, Expires). Pensado para paneles de administración y aplicaciones con datos sensibles.",
     "sets.tpl.block_ai_bots":  "Devuelve 403 Forbidden a rastreadores de IA conocidos (GPTBot, ClaudeBot, CCBot, PerplexityBot, Bytespider y otros), según su User-Agent. Los buscadores normales siguen permitidos.",
+    "sets.tpl.block_exploits":  "Bloquea ataques y escáneres habituales: path traversal, inyección SQL, XSS, Log4Shell, inyección de comandos, sondeos de .env/.git y archivos de copia de seguridad, y User-Agents de escáneres conocidos. Solo revisa la URL y las cabeceras, no es un WAF completo; usa Coraza o CrowdSec para más protección.",
     "sets.tpl.compression":  "Comprime las respuestas con zstd o gzip, según lo que admita el navegador. Las páginas pesan menos y cargan más rápido.",
     "errorpages.unknown_hosts":  "Hosts desconocidos",
     "errorpages.unknown_question":  "¿Qué debe mostrar Caddy cuando llega una solicitud para un dominio sin host?",
