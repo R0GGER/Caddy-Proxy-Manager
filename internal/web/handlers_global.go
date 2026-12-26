@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"cpm/internal/caddy"
+	"cpm/internal/export"
 	"cpm/internal/i18n"
 	"cpm/internal/models"
 )
@@ -53,6 +54,10 @@ type globalData struct {
 	ImportMode   string
 	ImportError  string
 	ExtraError   string
+	// AdminChanges are the administrator accounts an import would change;
+	// AdminConfirm is the value that confirms exactly this list.
+	AdminChanges []export.AdminChange
+	AdminConfirm string
 	// Path is the URL of the settings page, to return to after a re-apply.
 	Path string
 	// Files is the generated file set in file mode.

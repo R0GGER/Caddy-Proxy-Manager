@@ -222,6 +222,47 @@ func TestImportKeepsPairsTogether(t *testing.T) {
 	}
 }
 
+func TestAdminChanges(t *testing.T) {
+	s := newStore(t)
+	me := models.User{Email: "me@example.com", PasswordHash: "h-me", IsAdmin: true}
+	must(t, s.SaveUser(&me))
+	for _, u := range []models.User{
+		{Email: "admin@example.com", PasswordHash: "h-admin", IsAdmin: true},
+		{Email: "user@example.com", PasswordHash: "h-user"},
+	} {
+		must(t, s.SaveUser(&u))
+	}
+	for name, tc := range map[string]struct {
+		user    export.User
+		omitted bool
+		want    string
+	}{
+		"new administrator":           {user: export.User{Email: "new@example.com", IsAdmin: true}, want: export.AdminNew},
+		"new administrator, omitted":  {user: export.User{Email: "new@example.com", IsAdmin: true}, omitted: true, want: export.AdminNew},
+		"new user":                    {user: export.User{Email: "new@example.com", PasswordHash: "x"}},
+		"promoted":                    {user: export.User{Email: "user@example.com", PasswordHash: "h-user", IsAdmin: true}, want: export.AdminPromoted},
+		"promoted, other case":        {user: export.User{Email: "User@Example.com", IsAdmin: true}, omitted: true, want: export.AdminPromoted},
+		"other password":              {user: export.User{Email: "admin@example.com", PasswordHash: "x", IsAdmin: true}, want: export.AdminPassword},
+		"other password, other case":  {user: export.User{Email: "ADMIN@example.com", PasswordHash: "x", IsAdmin: true}, want: export.AdminPassword},
+		"other password, omitted":     {user: export.User{Email: "admin@example.com", PasswordHash: "x", IsAdmin: true}, omitted: true, want: export.AdminPassword},
+		"password left out":           {user: export.User{Email: "admin@example.com", IsAdmin: true}, omitted: true},
+		"unchanged administrator":     {user: export.User{Email: "admin@example.com", PasswordHash: "h-admin", IsAdmin: true}},
+		"administrator becomes user":  {user: export.User{Email: "admin@example.com", PasswordHash: "x"}},
+		"user with another password":  {user: export.User{Email: "user@example.com", PasswordHash: "x"}},
+		"own account, other password": {user: export.User{Email: "Me@example.com", PasswordHash: "x", IsAdmin: true}},
+	} {
+		got, err := export.AdminChanges(s, export.Bundle{SecretsOmitted: tc.omitted, Users: []export.User{tc.user}}, me.ID)
+		must(t, err)
+		if tc.want == "" {
+			if len(got) != 0 {
+				t.Errorf("%s: %+v", name, got)
+			}
+		} else if len(got) != 1 || got[0].Kind != tc.want || got[0].Email != tc.user.Email {
+			t.Errorf("%s: %+v, want %s", name, got, tc.want)
+		}
+	}
+}
+
 // A full bundle restores empty values too, also from older versions.
 func TestFullBundleClearsSecrets(t *testing.T) {
 	for _, version := range []string{"1", "2", "3"} {

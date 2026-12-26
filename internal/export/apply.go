@@ -359,6 +359,53 @@ func (a *applier) certificates() error {
 	return nil
 }
 
+// What an import does to an administrator account, for AdminChange.Kind.
+const (
+	AdminNew      = "new"      // a new account
+	AdminPromoted = "promoted" // an existing user becomes administrator
+	AdminPassword = "password" // an existing administrator gets another password
+)
+
+// AdminChange is an account that an import gives access to CPM, or whose
+// access it changes.
+type AdminChange struct {
+	Email, Name string
+	Kind        string
+}
+
+// AdminChanges lists what Apply would do to administrator accounts, in either
+// mode; nothing is written. It matches users like applier.users.
+func AdminChanges(s *models.Store, b Bundle, currentUserID int64) ([]AdminChange, error) {
+	existing, err := s.ListUsers()
+	if err != nil {
+		return nil, err
+	}
+	byEmail := map[string]models.User{}
+	for _, u := range existing {
+		byEmail[strings.ToLower(u.Email)] = u
+	}
+	var out []AdminChange
+	for _, u := range b.Users {
+		cur := byEmail[strings.ToLower(u.Email)]
+		if !u.IsAdmin || (cur.ID != 0 && cur.ID == currentUserID) {
+			continue
+		}
+		c := AdminChange{Email: strings.TrimSpace(u.Email), Name: u.Name}
+		switch {
+		case cur.ID == 0:
+			c.Kind = AdminNew
+		case !cur.IsAdmin:
+			c.Kind = AdminPromoted
+		case u.PasswordHash != cur.PasswordHash && !(b.SecretsOmitted && u.PasswordHash == ""):
+			c.Kind = AdminPassword
+		default:
+			continue
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
 func (a *applier) users() error {
 	existing, err := a.tx.ListUsers()
 	if err != nil {

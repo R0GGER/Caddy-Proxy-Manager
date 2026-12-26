@@ -216,6 +216,8 @@ Administrators can move the whole CPM configuration to another installation, or 
 - Free text is always exported as it is: header sets, snippets, extra configuration of hosts, global options and HTML pages. CPM cannot recognize passwords or tokens in there, so check it before you share a file.
 - **Import configuration** loads such a file (up to 20 MB). **Merge** updates or adds the items from the file and keeps the rest. **Replace** also deletes everything that is not in the file.
 - The connection to Caddy (Caddy Admin URL and storage) is never changed by an import, and your own account always stays, with its password and administrator role.
+- **Only import files you trust.** A file can change the whole configuration and add administrators.
+- When a file adds an administrator, makes an existing user administrator or replaces the password of another administrator, CPM first shows these accounts and imports nothing. To continue, choose the file again, tick **Give these accounts administrator access** and import. On a new server this happens for every administrator in the file except yourself.
 - An import is refused when no administrator would be left. Items that refer to something unknown, such as a plugin this CPM does not have, are skipped and listed after the import.
 
 **Importing a file without secrets**

@@ -1,6 +1,8 @@
 package web
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -66,6 +68,22 @@ func (s *Server) backupImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Nobody gets access to CPM before the administrator has seen the accounts.
+	admins, err := export.AdminChanges(s.store, b, currentUserID(r))
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if len(admins) > 0 {
+		if confirm := adminConfirm(admins); r.PostFormValue("confirm_admins") != confirm {
+			d := s.globalData(st)
+			d.ImportMode = string(mode)
+			d.AdminChanges, d.AdminConfirm = admins, confirm
+			s.renderSettings(w, r, http.StatusUnprocessableEntity, pageBackup, d)
+			return
+		}
+	}
+
 	var stats export.Stats
 	warning, err := s.applier.Mutate(currentUserID(r), s.T(r, "note.backup_imported", mode), func(tx *models.Store) error {
 		var e error
@@ -100,6 +118,14 @@ func (s *Server) backupImport(w http.ResponseWriter, r *http.Request) {
 	}
 	setFlash(w, typ, msg)
 	http.Redirect(w, r, pageBackup.path, http.StatusSeeOther)
+}
+
+// adminConfirm is a hash of the list, so a confirmation only counts for the
+// accounts that were shown.
+func adminConfirm(list []export.AdminChange) string {
+	raw, _ := json.Marshal(list)
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
 }
 
 // backupList joins the first messages and counts the rest.

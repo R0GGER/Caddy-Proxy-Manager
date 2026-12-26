@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -22,13 +23,17 @@ import (
 	"cpm/internal/models"
 )
 
-// uploadBundle posts a bundle file to the import form.
-func (c *client) uploadBundle(path, mode string, file []byte, csrf string) *http.Response {
+// uploadBundle posts a bundle file to the import form; extra holds the names
+// and values of more fields.
+func (c *client) uploadBundle(path, mode string, file []byte, csrf string, extra ...string) *http.Response {
 	c.t.Helper()
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	mw.WriteField("csrf_token", csrf)
 	mw.WriteField("mode", mode)
+	for i := 0; i+1 < len(extra); i += 2 {
+		mw.WriteField(extra[i], extra[i+1])
+	}
 	fw, _ := mw.CreateFormFile("bundle", "export.json")
 	fw.Write(file)
 	mw.Close()
@@ -142,6 +147,41 @@ func TestBackupExportImport(t *testing.T) {
 	if body := c.get("/global/backup", http.StatusOK); !strings.Contains(body, "Still to fill in: plugin CrowdSec bouncer is switched off") ||
 		!strings.Contains(body, "new users without a password: 1") {
 		t.Fatalf("missing secrets not reported:\n%s", body)
+	}
+
+	// A bundle that gives someone access to CPM waits for a confirmation of
+	// exactly the accounts that were shown.
+	upload := func(file, confirm string, status int) string {
+		t.Helper()
+		resp := c.uploadBundle("/global/backup/import", "merge", []byte(file), csrf[1], "confirm_admins", confirm)
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != status {
+			t.Fatalf("import with administrators: %d, want %d\n%s", resp.StatusCode, status, raw)
+		}
+		return string(raw)
+	}
+	confirmRe := regexp.MustCompile(`name="confirm_admins" value="([0-9a-f]{64})"`)
+	one := `{"version":3,"users":[{"email":"eve@example.com","password_hash":"x","is_admin":true},{"email":"new@example.com","is_admin":true}]}`
+	two := `{"version":3,"users":[{"email":"mallory@example.com","password_hash":"x","is_admin":true}]}`
+	body := upload(one, "", http.StatusUnprocessableEntity)
+	confirm := confirmRe.FindStringSubmatch(body)
+	if confirm == nil || !strings.Contains(body, "eve@example.com</strong>: new administrator") ||
+		!strings.Contains(body, "new@example.com</strong>: existing user becomes administrator") {
+		t.Fatalf("administrators not shown:\n%s", body)
+	}
+	if body := upload(two, confirm[1], http.StatusUnprocessableEntity); !strings.Contains(body, "mallory@example.com") {
+		t.Fatalf("other administrators not shown:\n%s", body)
+	}
+	if n, _ := store.CountAdmins(); n != 1 {
+		t.Fatalf("administrators without confirmation: %d", n)
+	}
+	upload(one, confirm[1], http.StatusSeeOther)
+	if n, _ := store.CountAdmins(); n != 3 {
+		t.Fatalf("administrators after confirmation: %d", n)
+	}
+	if _, err := store.GetUserByEmail("mallory@example.com"); err == nil {
+		t.Fatal("unconfirmed administrator imported")
 	}
 
 	// A broken file is reported on the page.
