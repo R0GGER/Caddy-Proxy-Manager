@@ -51,10 +51,12 @@ const maxBadgeText = 20
 
 // badgeIcons are the Tabler icons offered as quick picks in the badge form;
 // any other Tabler icon can be typed by name. Filled icons stand out better
-// at badge size.
+// at badge size. Avoid key-filled and other icons mapped to U+FE20-FE2F:
+// browsers treat those codepoints as combining marks and draw the icon
+// over the preceding character.
 var badgeIcons = []string{
 	"star-filled", "heart-filled", "lock-filled", "shield-check-filled",
-	"key-filled", "user-filled", "bell-filled", "home-filled",
+	"key", "user-filled", "bell-filled", "home-filled",
 	"server-filled", "database-filled", "cloud-filled", "world-filled",
 	"device-tv-filled", "movie-filled", "player-play-filled", "photo-filled",
 	"camera-filled", "book-filled", "download-filled", "box-filled",
