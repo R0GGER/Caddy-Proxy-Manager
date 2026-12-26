@@ -59,7 +59,6 @@
     "common.test":  "Probar",
     "status.enabled":  "Activado",
     "status.disabled":  "Desactivado",
-    "error.admin_only":  "Solo los administradores pueden acceder a esta página.",
     "error.csrf":  "Token CSRF no válido o caducado. Recarga la página e inténtalo de nuevo.",
     "error.internal":  "Error interno: {0}",
     "error.not_found":  "no encontrado",

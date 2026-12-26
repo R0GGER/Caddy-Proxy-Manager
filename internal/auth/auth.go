@@ -290,9 +290,10 @@ func wantsJSONOrFragment(r *http.Request) bool {
 	return r.Header.Get("X-Requested-With") == "fetch"
 }
 
-// RequireUser redirects to /setup when no users exist and to /login without a valid session.
-// Only administrators have access to CPM; other users only log in to protected hosts.
-func (m *Manager) RequireUser(next http.Handler) http.Handler {
+// RequireAdmin redirects to /setup when no users exist and to /login without a
+// valid session of an administrator. Only administrators have access to CPM;
+// other users only log in to protected hosts.
+func (m *Manager) RequireAdmin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n, err := m.store.CountUsers()
 		if err != nil {
@@ -322,14 +323,4 @@ func (m *Manager) RequireUser(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey, &user)))
 	})
-}
-
-func (m *Manager) RequireAdmin(next http.Handler) http.Handler {
-	return m.RequireUser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if u := UserFrom(r.Context()); u == nil || !u.IsAdmin {
-			http.Error(w, i18n.T(Language(r), "error.admin_only"), http.StatusForbidden)
-			return
-		}
-		next.ServeHTTP(w, r)
-	}))
 }

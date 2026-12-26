@@ -49,132 +49,164 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 		return nil, err
 	}
 
-	mux := http.NewServeMux()
-	mux.Handle("GET /static/", http.StripPrefix("/static/", cacheControl(http.FileServerFS(staticFS))))
+	root := http.NewServeMux()
+	root.Handle(access.Prefix+"/", s.accessRoutes(staticFS))
+	root.Handle("/", am.CSRF(securityHeaders(s.routes(staticFS).mux)))
+	return limitBody(am.LoggedIn, root), nil
+}
 
-	mux.HandleFunc("GET /setup", s.setupForm)
-	mux.HandleFunc("POST /setup", s.setup)
-	mux.HandleFunc("GET /login", s.loginForm)
-	mux.HandleFunc("POST /login", s.login)
-	mux.HandleFunc("POST /logout", s.logout)
+// route is a registered pattern; public routes work without a session.
+type route struct {
+	pattern string
+	public  bool
+}
 
-	user := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, am.RequireUser(h)) }
-	admin := func(pattern string, h http.HandlerFunc) { mux.Handle(pattern, am.RequireAdmin(h)) }
+// router registers every route as either public or admin and remembers which,
+// because http.ServeMux cannot list its patterns. Register routes only through
+// these methods, so that the route tests see them.
+type router struct {
+	mux    *http.ServeMux
+	guard  func(http.Handler) http.Handler
+	routes []route
+}
 
-	user("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+// public registers a route that is open to everyone.
+func (rt *router) public(pattern string, h http.HandlerFunc) {
+	rt.routes = append(rt.routes, route{pattern, true})
+	rt.mux.Handle(pattern, h)
+}
+
+// admin registers a route that only administrators can open.
+func (rt *router) admin(pattern string, h http.HandlerFunc) {
+	rt.routes = append(rt.routes, route{pattern, false})
+	rt.mux.Handle(pattern, rt.guard(h))
+}
+
+// routes registers the pages of CPM itself; accessRoutes has the login pages
+// for protected hosts.
+func (s *Server) routes(staticFS fs.FS) *router {
+	rt := &router{mux: http.NewServeMux(), guard: s.auth.RequireAdmin}
+	public, admin := rt.public, rt.admin
+
+	public("GET /static/", http.StripPrefix("/static/", cacheControl(http.FileServerFS(staticFS))).ServeHTTP)
+
+	public("GET /setup", s.setupForm)
+	public("POST /setup", s.setup)
+	public("GET /login", s.loginForm)
+	public("POST /login", s.login)
+	public("POST /logout", s.logout)
+
+	admin("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/hosts/proxy", http.StatusSeeOther)
 	})
-	user("POST /apply", s.reapply)
-	user("POST /profile/language", s.profileLanguage)
-	user("POST /profile/theme", s.profileTheme)
-	user("GET /profile/password", s.profilePasswordForm)
-	user("POST /profile/password", s.profilePassword)
+	admin("POST /apply", s.reapply)
+	admin("POST /profile/language", s.profileLanguage)
+	admin("POST /profile/theme", s.profileTheme)
+	admin("GET /profile/password", s.profilePasswordForm)
+	admin("POST /profile/password", s.profilePassword)
 
-	mux.HandleFunc("GET /password/forgot", s.forgotForm)
-	mux.HandleFunc("POST /password/forgot", s.forgot)
-	mux.HandleFunc("GET /password/reset", s.resetForm)
-	mux.HandleFunc("POST /password/reset", s.reset)
+	public("GET /password/forgot", s.forgotForm)
+	public("POST /password/forgot", s.forgot)
+	public("GET /password/reset", s.resetForm)
+	public("POST /password/reset", s.reset)
 
-	user("GET /hosts", func(w http.ResponseWriter, r *http.Request) {
+	admin("GET /hosts", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/hosts/proxy", http.StatusSeeOther)
 	})
-	user("GET /favicon/{domain}", s.favicon)
-	user("GET /hosts/health/stream", s.hostHealthStream)
-	user("POST /hosts/health/toggle", s.hostHealthToggle)
+	admin("GET /favicon/{domain}", s.favicon)
+	admin("GET /hosts/health/stream", s.hostHealthStream)
+	admin("POST /hosts/health/toggle", s.hostHealthToggle)
 
 	for _, kind := range []string{models.HostProxy, models.HostRedirect, models.HostFile} {
-		user("POST /hosts/"+kind+"/bulk", s.hostBulk(kind))
-		user("GET /hosts/"+kind+"/bulk/links", s.hostBulkLinksForm(kind))
-		user("POST /hosts/"+kind+"/bulk/links", s.hostBulkLinks(kind))
-		user("POST /hosts/"+kind+"/sort", s.hostSortSave(kind))
-		user("POST /hosts/"+kind+"/order", s.hostOrderSave(kind))
-		user("GET /hosts/separators/"+kind+"/{id}/form", s.separatorForm(kind))
-		user("POST /hosts/separators/"+kind+"/{id}", s.separatorSave(kind))
-		user("POST /hosts/separators/"+kind+"/{id}/delete", s.separatorDelete(kind))
+		admin("POST /hosts/"+kind+"/bulk", s.hostBulk(kind))
+		admin("GET /hosts/"+kind+"/bulk/links", s.hostBulkLinksForm(kind))
+		admin("POST /hosts/"+kind+"/bulk/links", s.hostBulkLinks(kind))
+		admin("POST /hosts/"+kind+"/sort", s.hostSortSave(kind))
+		admin("POST /hosts/"+kind+"/order", s.hostOrderSave(kind))
+		admin("GET /hosts/separators/"+kind+"/{id}/form", s.separatorForm(kind))
+		admin("POST /hosts/separators/"+kind+"/{id}", s.separatorSave(kind))
+		admin("POST /hosts/separators/"+kind+"/{id}/delete", s.separatorDelete(kind))
 	}
 
-	user("GET /hosts/proxy", s.proxyList)
-	user("GET /hosts/proxy/{id}/form", s.proxyForm)
-	user("POST /hosts/proxy/{id}", s.proxySave)
-	user("POST /hosts/proxy/{id}/toggle", s.proxyToggle)
-	user("POST /hosts/proxy/{id}/delete", s.proxyDelete)
+	admin("GET /hosts/proxy", s.proxyList)
+	admin("GET /hosts/proxy/{id}/form", s.proxyForm)
+	admin("POST /hosts/proxy/{id}", s.proxySave)
+	admin("POST /hosts/proxy/{id}/toggle", s.proxyToggle)
+	admin("POST /hosts/proxy/{id}/delete", s.proxyDelete)
 
-	user("GET /hosts/redirect", s.redirectList)
-	user("GET /hosts/redirect/{id}/form", s.redirectForm)
-	user("POST /hosts/redirect/{id}", s.redirectSave)
-	user("POST /hosts/redirect/{id}/toggle", s.redirectToggle)
-	user("POST /hosts/redirect/{id}/delete", s.redirectDelete)
+	admin("GET /hosts/redirect", s.redirectList)
+	admin("GET /hosts/redirect/{id}/form", s.redirectForm)
+	admin("POST /hosts/redirect/{id}", s.redirectSave)
+	admin("POST /hosts/redirect/{id}/toggle", s.redirectToggle)
+	admin("POST /hosts/redirect/{id}/delete", s.redirectDelete)
 
-	user("GET /hosts/file", s.fileList)
-	user("GET /hosts/file/{id}/form", s.fileForm)
-	user("POST /hosts/file/{id}", s.fileSave)
-	user("POST /hosts/file/{id}/toggle", s.fileToggle)
-	user("POST /hosts/file/{id}/delete", s.fileDelete)
-	user("GET /hosts/file/{id}/files", s.fileBrowser)
-	user("GET /hosts/file/{id}/files/download", s.fileDownload)
-	user("POST /hosts/file/{id}/files/upload", s.fileUpload)
-	user("POST /hosts/file/{id}/files/mkdir", s.fileMkdir)
-	user("POST /hosts/file/{id}/files/delete", s.fileRemove)
-	user("GET /hosts/file/{id}/files/move", s.fileMoveForm)
-	user("POST /hosts/file/{id}/files/bulk", s.fileBulk)
+	admin("GET /hosts/file", s.fileList)
+	admin("GET /hosts/file/{id}/form", s.fileForm)
+	admin("POST /hosts/file/{id}", s.fileSave)
+	admin("POST /hosts/file/{id}/toggle", s.fileToggle)
+	admin("POST /hosts/file/{id}/delete", s.fileDelete)
+	admin("GET /hosts/file/{id}/files", s.fileBrowser)
+	admin("GET /hosts/file/{id}/files/download", s.fileDownload)
+	admin("POST /hosts/file/{id}/files/upload", s.fileUpload)
+	admin("POST /hosts/file/{id}/files/mkdir", s.fileMkdir)
+	admin("POST /hosts/file/{id}/files/delete", s.fileRemove)
+	admin("GET /hosts/file/{id}/files/move", s.fileMoveForm)
+	admin("POST /hosts/file/{id}/files/bulk", s.fileBulk)
 
-	user("GET /certificates", s.certificatesPage)
-	user("GET /certificates/{id}/form", s.certificateForm)
-	user("POST /certificates/{id}", s.certificateSave)
-	user("POST /certificates/{id}/delete", s.certificateDelete)
-	user("POST /certificates/storage/renew", s.certificateRenew)
-	user("POST /certificates/storage/delete", s.certificateStorageDelete)
-	user("POST /certificates/storage/cleanup", s.certificateCleanup)
-	user("POST /certificates/bulk", s.certificateBulk)
+	admin("GET /certificates", s.certificatesPage)
+	admin("GET /certificates/{id}/form", s.certificateForm)
+	admin("POST /certificates/{id}", s.certificateSave)
+	admin("POST /certificates/{id}/delete", s.certificateDelete)
+	admin("POST /certificates/storage/renew", s.certificateRenew)
+	admin("POST /certificates/storage/delete", s.certificateStorageDelete)
+	admin("POST /certificates/storage/cleanup", s.certificateCleanup)
+	admin("POST /certificates/bulk", s.certificateBulk)
 
 	for _, k := range []setKind{headerKind, snippetKind} {
-		user("GET "+k.Path, s.setList(k))
-		user("GET "+k.Path+"/{id}", s.setEdit(k))
-		user("POST "+k.Path+"/{id}", s.setSave(k))
-		user("POST "+k.Path+"/{id}/delete", s.setDelete(k))
-		user("POST "+k.Path+"/templates/{name}/activate", s.setActivate(k))
+		admin("GET "+k.Path, s.setList(k))
+		admin("GET "+k.Path+"/{id}", s.setEdit(k))
+		admin("POST "+k.Path+"/{id}", s.setSave(k))
+		admin("POST "+k.Path+"/{id}/delete", s.setDelete(k))
+		admin("POST "+k.Path+"/templates/{name}/activate", s.setActivate(k))
 	}
 
-	// The Caddy connection, storage, login protection and raw global config
-	// give control over Caddy and the data folder, so only administrators
-	// change them; users keep the certificate and interface settings.
-	user("GET /global", s.settingsHome)
-	user("POST /global", s.globalSave)
-	user("GET /global/certificates", s.settingsPage(pageCertificates))
-	user("GET /global/interface", s.settingsPage(pageInterface))
+	admin("GET /global", s.settingsPage(pageGlobal))
+	admin("POST /global", s.globalSave)
+	admin("GET /global/certificates", s.settingsPage(pageCertificates))
+	admin("GET /global/interface", s.settingsPage(pageInterface))
 	admin("GET /global/login", s.settingsPage(pageLogin))
 	admin("GET /global/storage", s.settingsPage(pageStorage))
 	admin("GET /global/caddyfile", s.settingsPage(pageCaddyfile))
-	user("GET /global/history", s.settingsPage(pageHistory))
+	admin("GET /global/history", s.settingsPage(pageHistory))
 	admin("POST /global/extra", s.globalExtraSave)
 	admin("POST /global/import", s.globalImport)
 	admin("POST /global/test", s.globalTest)
-	user("GET /status", s.caddyStatus)
+	admin("GET /status", s.caddyStatus)
 	admin("POST /global/storage/test", s.globalStorageTest)
 
-	user("GET /error-pages", s.errorPagesPage)
-	user("POST /error-pages", s.errorPagesSave)
-	user("POST /error-pages/default-site", s.defaultSiteSave)
-	user("GET /error-pages/{code}", s.errorPagePreview)
-	user("GET /global/history/{id}", s.historyView)
-	user("POST /global/history/{id}/rollback", s.historyRollback)
+	admin("GET /error-pages", s.errorPagesPage)
+	admin("POST /error-pages", s.errorPagesSave)
+	admin("POST /error-pages/default-site", s.defaultSiteSave)
+	admin("GET /error-pages/{code}", s.errorPagePreview)
+	admin("GET /global/history/{id}", s.historyView)
+	admin("POST /global/history/{id}/rollback", s.historyRollback)
 
-	user("GET /options/plugins", s.pluginsPage)
-	user("POST /options/plugins", s.pluginOptionsSave)
-	user("POST /options/plugins/{key}", s.pluginSave)
-	user("POST /options/plugins/files/{key}/upload", s.pluginFileUpload)
-	user("GET /options/plugins/files/{key}/download", s.pluginFileDownload)
-	user("POST /options/plugins/files/{key}/delete", s.pluginFileDelete)
-	user("GET /plugins", http.RedirectHandler("/options/plugins", http.StatusMovedPermanently).ServeHTTP)
+	admin("GET /options/plugins", s.pluginsPage)
+	admin("POST /options/plugins", s.pluginOptionsSave)
+	admin("POST /options/plugins/{key}", s.pluginSave)
+	admin("POST /options/plugins/files/{key}/upload", s.pluginFileUpload)
+	admin("GET /options/plugins/files/{key}/download", s.pluginFileDownload)
+	admin("POST /options/plugins/files/{key}/delete", s.pluginFileDelete)
+	admin("GET /plugins", http.RedirectHandler("/options/plugins", http.StatusMovedPermanently).ServeHTTP)
 
-	user("GET /docs", s.docsPage)
-	user("GET /docs/{page}", s.docsPage)
-	user("GET /docs/images/{file}", s.docsImage)
+	admin("GET /docs", s.docsPage)
+	admin("GET /docs/{page}", s.docsPage)
+	admin("GET /docs/images/{file}", s.docsImage)
 
-	user("GET /logs", s.logsPage)
-	user("GET /logs/entries", s.logsEntries)
-	user("GET /logs/stream", s.logsStream)
-	user("GET /logs/download", s.logsDownload)
+	admin("GET /logs", s.logsPage)
+	admin("GET /logs/entries", s.logsEntries)
+	admin("GET /logs/stream", s.logsStream)
+	admin("GET /logs/download", s.logsDownload)
 
 	admin("GET /users", s.usersList)
 	admin("GET /users/{id}/form", s.userForm)
@@ -201,10 +233,7 @@ func New(store *models.Store, am *auth.Manager, applier *caddy.Applier, logStore
 	admin("POST /access-rules/{id}", s.accessRuleSave)
 	admin("POST /access-rules/{id}/delete", s.accessRuleDelete)
 
-	root := http.NewServeMux()
-	root.Handle(access.Prefix+"/", s.accessRoutes(staticFS))
-	root.Handle("/", am.CSRF(securityHeaders(mux)))
-	return limitBody(am.LoggedIn, root), nil
+	return rt
 }
 
 func securityHeaders(next http.Handler) http.Handler {
@@ -258,11 +287,6 @@ func currentUserID(r *http.Request) int64 {
 		return u.ID
 	}
 	return 0
-}
-
-func isAdmin(r *http.Request) bool {
-	u := auth.UserFrom(r.Context())
-	return u != nil && u.IsAdmin
 }
 
 // localPath only allows redirects to paths on this site. Browsers drop tabs

@@ -59,7 +59,6 @@
     "common.test":  "Test",
     "status.enabled":  "Aktivert",
     "status.disabled":  "Deaktivert",
-    "error.admin_only":  "Bare administratorer har tilgang til denne siden.",
     "error.csrf":  "Ugyldig eller utløpt CSRF-token. Last inn siden på nytt og prøv igjen.",
     "error.internal":  "Intern feil: {0}",
     "error.not_found":  "ikke funnet",

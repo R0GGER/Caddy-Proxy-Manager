@@ -59,7 +59,6 @@
     "common.test":  "Verifica",
     "status.enabled":  "Attivo",
     "status.disabled":  "Disattivato",
-    "error.admin_only":  "Solo gli amministratori possono accedere a questa pagina.",
     "error.csrf":  "Token CSRF non valido o scaduto. Ricarica la pagina e riprova.",
     "error.internal":  "Errore interno: {0}",
     "error.not_found":  "non trovato",

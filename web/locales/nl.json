@@ -59,7 +59,6 @@
     "common.test":  "Testen",
     "status.enabled":  "Ingeschakeld",
     "status.disabled":  "Uitgeschakeld",
-    "error.admin_only":  "Alleen beheerders hebben toegang tot deze pagina.",
     "error.csrf":  "Ongeldig of verlopen CSRF-token. Herlaad de pagina en probeer het opnieuw.",
     "error.internal":  "Interne fout: {0}",
     "error.not_found":  "niet gevonden",

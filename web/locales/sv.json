@@ -59,7 +59,6 @@
     "common.test":  "Testa",
     "status.enabled":  "Aktiverad",
     "status.disabled":  "Inaktiverad",
-    "error.admin_only":  "Endast administratörer har åtkomst till den här sidan.",
     "error.csrf":  "Ogiltig eller utgången CSRF-token. Ladda om sidan och försök igen.",
     "error.internal":  "Internt fel: {0}",
     "error.not_found":  "hittades inte",

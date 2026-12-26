@@ -59,7 +59,6 @@
     "common.test":  "Testen",
     "status.enabled":  "Aktiviert",
     "status.disabled":  "Deaktiviert",
-    "error.admin_only":  "Nur Administratoren haben Zugriff auf diese Seite.",
     "error.csrf":  "Ungültiges oder abgelaufenes CSRF-Token. Laden Sie die Seite neu und versuchen Sie es erneut.",
     "error.internal":  "Interner Fehler: {0}",
     "error.not_found":  "nicht gefunden",

@@ -59,7 +59,6 @@
     "common.test":  "Testuj",
     "status.enabled":  "Włączony",
     "status.disabled":  "Wyłączony",
-    "error.admin_only":  "Tylko administratorzy mają dostęp do tej strony.",
     "error.csrf":  "Nieprawidłowy lub wygasły token CSRF. Odśwież stronę i spróbuj ponownie.",
     "error.internal":  "Błąd wewnętrzny: {0}",
     "error.not_found":  "nie znaleziono",

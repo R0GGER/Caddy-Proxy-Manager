@@ -59,7 +59,6 @@
     "common.test":  "Tester",
     "status.enabled":  "Activé",
     "status.disabled":  "Désactivé",
-    "error.admin_only":  "Seuls les administrateurs peuvent accéder à cette page.",
     "error.csrf":  "Jeton CSRF invalide ou expiré. Rechargez la page et réessayez.",
     "error.internal":  "Erreur interne : {0}",
     "error.not_found":  "introuvable",

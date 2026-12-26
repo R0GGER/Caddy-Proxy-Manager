@@ -59,7 +59,6 @@
     "common.test":  "Test",
     "status.enabled":  "Enabled",
     "status.disabled":  "Disabled",
-    "error.admin_only":  "Only administrators can access this page.",
     "error.csrf":  "Invalid or expired CSRF token. Reload the page and try again.",
     "error.internal":  "Internal error: {0}",
     "error.not_found":  "not found",
