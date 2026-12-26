@@ -157,6 +157,30 @@ func TestWriteFiles(t *testing.T) {
 	}
 }
 
+// A Caddyfile with the Dutch marker of older versions is CPM's own: it is
+// replaced without a backup and gets the current marker.
+func TestWriteFilesLegacyMarker(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, MainFile)
+	old := "# Beheerd door Caddy Proxy Manager - wijzigingen worden overschreven\n{\n\tadmin 0.0.0.0:2019\n}\n"
+	if err := os.WriteFile(path, []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	files, err := GenerateFiles(hostsInput(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteFiles(dir, files); err != nil {
+		t.Fatal(err)
+	}
+	if backups, _ := filepath.Glob(path + ".cpm-backup-*"); len(backups) != 0 {
+		t.Errorf("Caddyfile with the legacy marker was backed up: %v", backups)
+	}
+	if b, err := os.ReadFile(path); err != nil || !strings.HasPrefix(string(b), ManagedMarker+"\n") {
+		t.Errorf("current marker not written: %v %q", err, b)
+	}
+}
+
 func TestSnapshot(t *testing.T) {
 	dir := t.TempDir()
 	put := func(rel, content string) {

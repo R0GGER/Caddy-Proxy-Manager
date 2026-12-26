@@ -84,7 +84,11 @@ const (
 )
 
 // ManagedMarker is the first line of a main Caddyfile written by CPM.
-const ManagedMarker = "# Beheerd door Caddy Proxy Manager - wijzigingen worden overschreven"
+const ManagedMarker = "# Managed by Caddy Proxy Manager - changes will be overwritten"
+
+// legacyManagedMarker was written by older versions. It is only recognized,
+// never written; the history can still contain it.
+const legacyManagedMarker = "# Beheerd door Caddy Proxy Manager - wijzigingen worden overschreven"
 
 type File = models.ConfigFile
 

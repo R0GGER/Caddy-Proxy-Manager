@@ -1,4 +1,4 @@
-# Beheerd door Caddy Proxy Manager - wijzigingen worden overschreven
+# Managed by Caddy Proxy Manager - changes will be overwritten
 {
 	admin 0.0.0.0:2019
 	email me@example.com

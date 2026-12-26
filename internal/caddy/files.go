@@ -201,6 +201,12 @@ func writeAtomic(path string, data []byte) error {
 	return nil
 }
 
+// isManaged reports whether a main Caddyfile was written by CPM.
+func isManaged(content string) bool {
+	return strings.HasPrefix(content, ManagedMarker) ||
+		strings.HasPrefix(content, legacyManagedMarker)
+}
+
 func backupForeign(dir string) error {
 	path := filepath.Join(dir, MainFile)
 	data, err := os.ReadFile(path)
@@ -210,7 +216,7 @@ func backupForeign(dir string) error {
 	if err != nil {
 		return i18n.Errorf("files.read", path, err)
 	}
-	if strings.HasPrefix(string(data), ManagedMarker) {
+	if isManaged(string(data)) {
 		return nil
 	}
 	backup := fmt.Sprintf("%s.cpm-backup-%s", path, time.Now().Format("20060102-150405"))
