@@ -40,9 +40,6 @@ func runResetPassword(args []string) error {
 		return fmt.Errorf("config: %w", err)
 	}
 	dbPath := filepath.Join(cfg.DataDir, "cpm.db")
-	if err := migrateLegacyDB(filepath.Join(cfg.DataDir, "scpm.db"), dbPath); err != nil {
-		return fmt.Errorf("database: %w", err)
-	}
 	if _, err := os.Stat(dbPath); err != nil {
 		return fmt.Errorf("no database found at %s", dbPath)
 	}

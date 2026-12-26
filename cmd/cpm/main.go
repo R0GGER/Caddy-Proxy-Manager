@@ -37,9 +37,6 @@ func run() int {
 	}
 
 	dbPath := filepath.Join(cfg.DataDir, "cpm.db")
-	if err := migrateLegacyDB(filepath.Join(cfg.DataDir, "scpm.db"), dbPath); err != nil {
-		log.Fatalf("database: %v", err)
-	}
 	sqlDB, err := db.Open(dbPath)
 	if err != nil {
 		log.Fatalf("database: %v", err)
@@ -198,27 +195,4 @@ func describeAllow(allow []*net.IPNet) (list string, open bool) {
 		}
 	}
 	return strings.Join(names, ", "), open
-}
-
-// migrateLegacyDB renames the database of the former SCPM name, together with
-// its SQLite -wal and -shm files, when no CPM database exists yet.
-func migrateLegacyDB(oldPath, newPath string) error {
-	if _, err := os.Stat(newPath); err == nil {
-		return nil
-	}
-	if _, err := os.Stat(oldPath); err != nil {
-		return nil
-	}
-	for _, suffix := range []string{"-wal", "-shm"} {
-		if _, err := os.Stat(oldPath + suffix); err == nil {
-			if err := os.Rename(oldPath+suffix, newPath+suffix); err != nil {
-				return err
-			}
-		}
-	}
-	if err := os.Rename(oldPath, newPath); err != nil {
-		return err
-	}
-	log.Printf("Database %s renamed to %s", filepath.Base(oldPath), filepath.Base(newPath))
-	return nil
 }

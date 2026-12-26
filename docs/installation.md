@@ -140,6 +140,8 @@ docker compose pull && docker compose up -d     # when you use image: ghcr.io/r0
 docker compose up -d --build                    # when you build from source (default docker-compose.yml)
 ```
 
+**Updating from SCPM (the old name of CPM)**: CPM no longer reads `SCPM_*` variables or `scpm.db`. Before you start the new version, stop the container, rename the variables to `CPM_*` with the same values, and rename `scpm.db` to `cpm.db` in the data folder, together with `scpm.db-wal` and `scpm.db-shm` if they exist. Otherwise CPM starts with an empty database.
+
 **Updating from a version that accepted logs from anyone**: without `CPM_LOG_ALLOW`, CPM now only accepts logs from loopback and private networks. Does Caddy send its logs from a public or Tailscale address (`100.64.0.0/10`)? Then set `CPM_LOG_ALLOW` to that address, otherwise the **Logs** page stays empty. Your sites keep working either way.
 
 If you also change the port in your compose file to `127.0.0.1:9514:9514`, set **Logs to Caddy Proxy Manager** on **Settings > General Settings** to `127.0.0.1:9514`. This only works when Caddy runs on the host itself.

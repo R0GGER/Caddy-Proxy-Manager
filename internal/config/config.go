@@ -106,12 +106,10 @@ func Load() (*Config, error) {
 	return cfg, nil
 }
 
-// env reads CPM_<key>, falling back to the SCPM_<key> name of older versions.
+// env reads CPM_<key>, or returns def when it is empty.
 func env(key, def string) string {
-	for _, prefix := range []string{"CPM_", "SCPM_"} {
-		if v := strings.TrimSpace(os.Getenv(prefix + key)); v != "" {
-			return v
-		}
+	if v := strings.TrimSpace(os.Getenv("CPM_" + key)); v != "" {
+		return v
 	}
 	return def
 }
