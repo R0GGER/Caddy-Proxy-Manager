@@ -22,3 +22,8 @@ This still needs some research into which templates are feasible and actually us
 ## More useful snippets
 
 More ready-to-use snippets in the built-in catalog, which you can enable with a single click.
+
+## Popovers for headers, snippets and plugins
+
+In the host lists, the **Headers / Snippets / Plugins** column now shows a few badges followed by a counter such as `+4`.
+A popover on that column will list every header set, snippet and plugin of a host, grouped by type, for a clearer overview without opening the host.
