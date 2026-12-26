@@ -12,14 +12,18 @@ import (
 
 // Version is the bundle format written by Build; Parse rejects newer ones.
 // Since version 2 apply_all also counts for DNS plugins; before that they
-// always applied to all hosts.
-const Version = 2
+// always applied to all hosts. Version 3 added secrets_omitted; an older CPM
+// would clear the secrets of its installation with such a bundle.
+const Version = 3
 
-// Bundle is the exported configuration. The bundle holds secrets: password
-// hashes, private keys and API tokens.
+// Bundle is the exported configuration. Unless SecretsOmitted is set, it holds
+// secrets: password hashes, private keys and API tokens.
 type Bundle struct {
 	Version    int   `json:"version"`
 	ExportedAt int64 `json:"exported_at"`
+	// SecretsOmitted marks a bundle without secrets. An empty secret then means
+	// "not in the file", so the import keeps the one of the installation.
+	SecretsOmitted bool `json:"secrets_omitted,omitempty"`
 	// Settings holds the global settings by key; nil leaves the settings of
 	// the installation alone on import.
 	Settings      map[string]string `json:"settings,omitempty"`

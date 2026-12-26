@@ -7,20 +7,27 @@
 {{with .D}}
 <div class="row row-cards">
   <div class="col-xl-6">
-    <div class="card h-100">
+    <form method="post" action="/global/backup/export" class="card h-100">
+      <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
       <div class="card-header">
         <h3 class="card-title"><i class="ti ti-file-export icon me-2"></i>{{t "backup.export"}}</h3>
       </div>
       <div class="card-body">
         <p class="text-secondary">{{t "backup.export_intro"}}</p>
-        <div class="alert alert-warning" role="alert">
-          <div class="d-flex gap-2"><i class="ti ti-alert-triangle icon alert-icon"></i><div>{{t "backup.export_secrets"}}</div></div>
+        <p class="text-secondary">{{t "backup.export_omitted"}}</p>
+        <label class="form-check">
+          <input class="form-check-input" type="checkbox" name="include_secrets">
+          <span class="form-check-label fw-bold">{{t "backup.export_include"}}</span>
+          <span class="form-check-description">{{t "backup.export_secrets"}}</span>
+        </label>
+        <div class="alert alert-warning mb-0" role="alert">
+          <div class="d-flex gap-2"><i class="ti ti-alert-triangle icon alert-icon"></i><div>{{t "backup.export_free_text"}}</div></div>
         </div>
       </div>
       <div class="card-footer text-end">
-        <a href="/global/backup/export" class="btn btn-primary" download><i class="ti ti-download icon"></i><span class="ms-1">{{t "backup.export_submit"}}</span></a>
+        <button type="submit" class="btn btn-primary"><i class="ti ti-download icon"></i><span class="ms-1">{{t "backup.export_submit"}}</span></button>
       </div>
-    </div>
+    </form>
   </div>
 
   <div class="col-xl-6">

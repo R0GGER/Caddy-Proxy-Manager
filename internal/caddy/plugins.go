@@ -150,6 +150,53 @@ func (d PluginDef) Value(p models.Plugin, key string) string {
 	return ""
 }
 
+// PublicSetting reports whether a stored setting is known not to be a secret;
+// a key the plugin does not define counts as one.
+func (d PluginDef) PublicSetting(key string) bool {
+	for _, f := range d.Fields {
+		if key == f.Key || key == f.Key+"_enabled" || key == f.Key+"_source" {
+			return f.Type != "password"
+		}
+	}
+	return false
+}
+
+// needsSecret reports whether a secret of the plugin may be empty. A secret in
+// the global settings always counts: the plugin itself checks that one.
+func (d PluginDef) needsSecret(p models.Plugin) bool {
+	for _, f := range d.Fields {
+		if f.Type == "password" && (f.Setting != "" || d.Value(p, f.Key) == "") {
+			return true
+		}
+	}
+	return false
+}
+
+// MissingSecret returns why an enabled plugin cannot work because it, or the
+// DNS provider it uses, has no secret; nil when it can.
+func MissingSecret(in Input, key string) error {
+	def, ok := PluginByKey(key)
+	p := in.Plugins[key]
+	if !ok || !p.Enabled {
+		return nil
+	}
+	provider := def.Value(p, "provider")
+	if !def.needsSecret(p) && !dnsPlugins[provider].needsSecret(in.Plugins[provider]) {
+		return nil
+	}
+	if def.DNS != nil {
+		if _, err := def.DNS(def, p, in.Settings); err != nil {
+			return err
+		}
+	}
+	if def.Global != nil {
+		if _, err := def.Global(def, p, in); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // FieldOn reports whether the checkbox of a Toggle field is ticked.
 func FieldOn(p models.Plugin, key string) bool {
 	return p.Settings[key+"_enabled"] != "off"

@@ -73,7 +73,7 @@ func (b Bundle) validate() error {
 		}
 	}
 	for _, c := range b.Certificates {
-		if strings.TrimSpace(c.Name) == "" || c.CertPEM == "" || c.KeyPEM == "" {
+		if strings.TrimSpace(c.Name) == "" || c.CertPEM == "" || (c.KeyPEM == "" && !b.SecretsOmitted) {
 			return i18n.Errorf("backup.err_invalid_certificate", strconv.Quote(c.Name))
 		}
 		if err := unique("cert:" + c.Name); err != nil {
@@ -81,7 +81,8 @@ func (b Bundle) validate() error {
 		}
 	}
 	for _, u := range b.Users {
-		if strings.TrimSpace(u.Email) == "" || u.PasswordHash == "" {
+		// An invited user has no password yet.
+		if strings.TrimSpace(u.Email) == "" {
 			return i18n.Errorf("backup.err_invalid_user", strconv.Quote(u.Email))
 		}
 		if err := unique("user:" + strings.ToLower(u.Email)); err != nil {
@@ -144,6 +145,9 @@ type Stats struct {
 	ProxyHosts, RedirectHosts, FileHosts                                    int
 	// Warnings are references to unknown items that were skipped.
 	Warnings []error
+	// MissingSecrets are what the administrator still has to fill in after
+	// importing a bundle without secrets.
+	MissingSecrets []error
 }
 
 // SetNames are the header sets and snippets of the bundle, for
@@ -169,6 +173,8 @@ type applier struct {
 	certIDs, userIDs, groupIDs, ruleIDs, headerIDs, snippetIDs map[string]int64
 	// positions maps the host type to the bundle position of each saved host by ID.
 	positions map[string]map[int64]int64
+	// skippedCerts are the certificates left out for lack of a private key.
+	skippedCerts map[string]bool
 }
 
 // Apply writes the bundle into the store. With merge, items are matched by
@@ -179,13 +185,13 @@ func Apply(tx *models.Store, b Bundle, mode caddy.ImportMode, currentUserID int6
 		return Stats{}, i18n.Errorf("import.unknown_mode", strconv.Quote(string(mode)))
 	}
 	a := &applier{tx: tx, b: b, replace: mode == caddy.ImportReplace, current: currentUserID,
-		positions: map[string]map[int64]int64{}}
+		positions: map[string]map[int64]int64{}, skippedCerts: map[string]bool{}}
 	for _, kind := range hostTypes {
 		a.positions[kind] = map[int64]int64{}
 	}
 	for _, step := range []func() error{
 		a.settings, a.plugins, a.certificates, a.users, a.groups, a.accessRules, a.sets,
-		a.proxyHosts, a.redirectHosts, a.fileHosts, a.order,
+		a.proxyHosts, a.redirectHosts, a.fileHosts, a.order, a.disablePlugins,
 	} {
 		if err := step(); err != nil {
 			return a.stats, err
@@ -229,6 +235,9 @@ func (a *applier) settings() error {
 			a.warn("backup.warn_setting", k)
 		}
 	}
+	if err := a.keepSettings(); err != nil {
+		return err
+	}
 	for _, k := range SettingKeys {
 		v, ok := a.b.Settings[k]
 		if !ok && !a.replace {
@@ -238,7 +247,7 @@ func (a *applier) settings() error {
 			return err
 		}
 	}
-	return nil
+	return a.missingSettings()
 }
 
 func (a *applier) plugins() error {
@@ -256,6 +265,13 @@ func (a *applier) plugins() error {
 		settings := p.Settings
 		if settings == nil {
 			settings = map[string]string{}
+		}
+		if a.b.SecretsOmitted {
+			for k, v := range existing[p.Key].Settings {
+				if !def.PublicSetting(k) {
+					settings[k] = a.keepSecret(settings[k], v)
+				}
+			}
 		}
 		applyAll := p.ApplyAll || (a.b.Version < 2 && def.IsDNS())
 		if err := a.tx.SavePlugin(models.Plugin{Key: p.Key, Enabled: p.Enabled, ApplyAll: applyAll, Settings: settings}); err != nil {
@@ -302,6 +318,17 @@ func (a *applier) certificates() error {
 	keep := map[int64]bool{}
 	for _, c := range a.b.Certificates {
 		cur := byName[c.Name]
+		if c.KeyPEM == "" {
+			// Without its key only a certificate that is already here is of
+			// use; it stays as it is, so certificate and key keep matching.
+			if cur.ID != 0 {
+				keep[cur.ID] = true
+			} else {
+				a.skippedCerts[c.Name] = true
+				a.missing("backup.secret_certificate", strconv.Quote(c.Name))
+			}
+			continue
+		}
 		cur.Name, cur.CertPEM, cur.ChainPEM, cur.KeyPEM = c.Name, c.CertPEM, c.ChainPEM, c.KeyPEM
 		cur.Domains, cur.Issuer, cur.NotBefore, cur.NotAfter = c.Domains, c.Issuer, c.NotBefore, c.NotAfter
 		if err := a.tx.SaveCertificate(&cur); err != nil {
@@ -342,14 +369,18 @@ func (a *applier) users() error {
 		byEmail[strings.ToLower(u.Email)] = u
 	}
 	keep := map[int64]bool{a.current: true}
+	noPassword := 0
 	for _, u := range a.b.Users {
 		cur := byEmail[strings.ToLower(u.Email)]
 		if cur.ID != 0 && cur.ID == a.current {
 			// The logged-in user keeps the password and admin role.
 			cur.Name, cur.Language, cur.Theme = u.Name, u.Language, u.Theme
 		} else {
-			cur.Email, cur.Name, cur.PasswordHash = strings.TrimSpace(u.Email), u.Name, u.PasswordHash
+			cur.Email, cur.Name, cur.PasswordHash = strings.TrimSpace(u.Email), u.Name, a.keepSecret(u.PasswordHash, cur.PasswordHash)
 			cur.IsAdmin, cur.Language, cur.Theme = u.IsAdmin, u.Language, u.Theme
+		}
+		if a.b.SecretsOmitted && cur.ID == 0 && cur.PasswordHash == "" {
+			noPassword++
 		}
 		if err := a.tx.SaveUser(&cur); err != nil {
 			return err
@@ -361,6 +392,9 @@ func (a *applier) users() error {
 		}
 		keep[cur.ID] = true
 		a.stats.Users++
+	}
+	if noPassword > 0 {
+		a.missing("backup.secret_users", noPassword)
 	}
 	if a.replace {
 		for _, u := range existing {
@@ -439,7 +473,10 @@ func (a *applier) accessRules() error {
 	keep := map[int64]bool{}
 	for _, r := range a.b.AccessRules {
 		cur := byName[strings.ToLower(r.Name)]
-		cur.Name, cur.Description, cur.AuthMode, cur.PasswordHash = r.Name, r.Description, r.AuthMode, r.PasswordHash
+		cur.Name, cur.Description, cur.AuthMode, cur.PasswordHash = r.Name, r.Description, r.AuthMode, a.keepSecret(r.PasswordHash, cur.PasswordHash)
+		if a.b.SecretsOmitted && cur.AuthMode == models.AuthPassword && cur.PasswordHash == "" {
+			a.missing("backup.secret_rule", strconv.Quote(r.Name))
+		}
 		cur.Satisfy, cur.AllowIPs, cur.DenyIPs = r.Satisfy, r.AllowIPs, r.DenyIPs
 		cur.ApplyAll = r.ApplyAll
 		cur.UserIDs = a.resolve(r.Users, a.userIDs, true, r.Name)
@@ -544,7 +581,7 @@ func (a *applier) links(l Links, owner string) models.HostLinks {
 	if l.Badge != nil {
 		out.Badge = l.Badge.model()
 	}
-	if l.Certificate != "" {
+	if l.Certificate != "" && !a.skippedCerts[l.Certificate] {
 		if ids := a.resolve([]string{l.Certificate}, a.certIDs, false, owner); len(ids) > 0 {
 			out.CertificateID = ids[0]
 		}

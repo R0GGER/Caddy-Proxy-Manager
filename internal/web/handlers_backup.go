@@ -12,17 +12,23 @@ import (
 	"cpm/internal/models"
 )
 
-// backupWarningsShown is the number of skipped references named in the flash.
+// backupWarningsShown is the number of missing secrets, and of skipped
+// references, named in the flash.
 const backupWarningsShown = 5
 
 func (s *Server) backupExport(w http.ResponseWriter, r *http.Request) {
 	caddyfile, _ := s.applier.Preview()
-	b, err := export.Build(s.store, caddyfile)
+	secrets := r.PostFormValue("include_secrets") == "on"
+	b, err := export.Build(s.store, caddyfile, secrets)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	name := "cpm-export-" + time.Now().Format("20060102-150405") + ".json"
+	name := "cpm-export-"
+	if secrets {
+		name += "secrets-"
+	}
+	name += time.Now().Format("20060102-150405") + ".json"
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	w.Header().Set("Cache-Control", "no-store")
@@ -81,20 +87,29 @@ func (s *Server) backupImport(w http.ResponseWriter, r *http.Request) {
 
 	msg := s.T(r, "flash.backup_imported", mode, stats.ProxyHosts, stats.RedirectHosts, stats.FileHosts,
 		stats.HeaderSets, stats.Snippets, stats.Plugins, stats.AccessRules, stats.Users, stats.Groups, stats.Certificates)
-	switch {
-	case warning != nil:
-		setFlash(w, "warning", msg+" "+s.errText(r, warning))
-	case len(stats.Warnings) > 0:
-		var skipped []string
-		for _, e := range stats.Warnings[:min(len(stats.Warnings), backupWarningsShown)] {
-			skipped = append(skipped, s.errText(r, e))
-		}
-		if more := len(stats.Warnings) - backupWarningsShown; more > 0 {
-			skipped = append(skipped, s.T(r, "backup.warn_more", more))
-		}
-		setFlash(w, "warning", msg+" "+s.T(r, "backup.warn_skipped", strings.Join(skipped, "; ")))
-	default:
-		setFlash(w, "success", msg)
+	typ := "success"
+	add := func(text string) { typ, msg = "warning", msg+" "+text }
+	if warning != nil {
+		add(s.errText(r, warning))
 	}
+	if len(stats.MissingSecrets) > 0 {
+		add(s.T(r, "backup.secrets_missing", s.backupList(r, stats.MissingSecrets)))
+	}
+	if warning == nil && len(stats.Warnings) > 0 {
+		add(s.T(r, "backup.warn_skipped", s.backupList(r, stats.Warnings)))
+	}
+	setFlash(w, typ, msg)
 	http.Redirect(w, r, pageBackup.path, http.StatusSeeOther)
+}
+
+// backupList joins the first messages and counts the rest.
+func (s *Server) backupList(r *http.Request, errs []error) string {
+	var out []string
+	for _, e := range errs[:min(len(errs), backupWarningsShown)] {
+		out = append(out, s.errText(r, e))
+	}
+	if more := len(errs) - backupWarningsShown; more > 0 {
+		out = append(out, s.T(r, "backup.warn_more", more))
+	}
+	return strings.Join(out, "; ")
 }

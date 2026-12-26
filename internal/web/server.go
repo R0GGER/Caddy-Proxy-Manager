@@ -225,7 +225,7 @@ func (s *Server) routes(staticFS fs.FS) *router {
 	admin("POST /global/mail/test", s.mailTest)
 
 	admin("GET /global/backup", s.settingsPage(pageBackup))
-	admin("GET /global/backup/export", s.backupExport)
+	admin("POST /global/backup/export", s.backupExport)
 	admin("POST /global/backup/import", s.backupImport)
 
 	admin("GET /access-rules", s.accessRulesList)

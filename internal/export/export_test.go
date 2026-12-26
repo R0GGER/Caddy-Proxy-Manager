@@ -74,7 +74,7 @@ func seed(t *testing.T, s *models.Store) {
 // roundTrip exports src to JSON and parses it again.
 func roundTrip(t *testing.T, src *models.Store) export.Bundle {
 	t.Helper()
-	b, err := export.Build(src, "# caddyfile")
+	b, err := export.Build(src, "# caddyfile", true)
 	must(t, err)
 	raw, err := json.Marshal(b)
 	must(t, err)
@@ -341,7 +341,8 @@ func TestParseRejects(t *testing.T) {
 		"duplicate set": `{"version":1,"header_sets":[{"name":"a","body":""}],"snippets":[{"name":"a","body":""}]}`,
 		"bad set name":  `{"version":1,"snippets":[{"name":"a b","body":""}]}`,
 		"bad folder":    `{"version":1,"file_hosts":[{"domains":"f.example.com","scheme":"auto","folder":"../etc"}]}`,
-		"no user hash":  `{"version":1,"users":[{"email":"a@example.com"}]}`,
+		"no user email": `{"version":1,"users":[{"password_hash":"h"}]}`,
+		"no cert key":   `{"version":3,"certificates":[{"name":"c","cert_pem":"x"}]}`,
 		"bad auth mode": `{"version":1,"access_rules":[{"name":"r","auth_mode":"magic","satisfy":"all"}]}`,
 		"duplicate host": `{"version":1,"proxy_hosts":[{"domains":"a.example.com,b.example.com","scheme":"auto","upstream_scheme":"http","destination":"x:1"},
 			{"domains":"b.example.com a.example.com","scheme":"auto","upstream_scheme":"http","destination":"x:2"}]}`,

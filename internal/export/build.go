@@ -7,8 +7,9 @@ import (
 )
 
 // Build reads the whole configuration from the store. caddyfile is the
-// generated config, stored for reference.
-func Build(s *models.Store, caddyfile string) (Bundle, error) {
+// generated config, stored for reference. Without includeSecrets the bundle
+// has no secrets and no caddyfile.
+func Build(s *models.Store, caddyfile string, includeSecrets bool) (Bundle, error) {
 	b := Bundle{Version: Version, ExportedAt: time.Now().Unix(), Caddyfile: caddyfile, Settings: map[string]string{}}
 
 	kv, err := s.SettingValues()
@@ -171,6 +172,9 @@ func Build(s *models.Store, caddyfile string) (Bundle, error) {
 	}
 	for _, sep := range seps {
 		b.Separators = append(b.Separators, Separator{HostType: sep.HostType, Position: sep.Position, Label: sep.Label, Color: sep.Color})
+	}
+	if !includeSecrets {
+		b.omitSecrets()
 	}
 	return b, nil
 }

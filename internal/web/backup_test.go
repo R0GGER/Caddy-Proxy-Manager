@@ -78,15 +78,39 @@ func TestBackupExportImport(t *testing.T) {
 		t.Fatal("import form without CSRF token")
 	}
 
-	// Export.
-	resp, err := c.http.Get(srv.URL + "/global/backup/export")
+	// Export. Only a form with the CSRF token starts one.
+	c.get("/global/backup/export", http.StatusMethodNotAllowed)
+	download := func(form url.Values) ([]byte, string) {
+		t.Helper()
+		form.Set("csrf_token", csrf[1])
+		resp, err := c.http.PostForm(srv.URL+"/global/backup/export", form)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		disposition := resp.Header.Get("Content-Disposition")
+		if resp.StatusCode != http.StatusOK || !strings.Contains(disposition, "attachment") {
+			t.Fatalf("export: %d %v", resp.StatusCode, resp.Header)
+		}
+		return raw, disposition
+	}
+	resp, err := c.http.PostForm(srv.URL+"/global/backup/export", url.Values{"include_secrets": {"on"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK || !strings.Contains(resp.Header.Get("Content-Disposition"), "attachment") {
-		t.Fatalf("export: %d %v", resp.StatusCode, resp.Header)
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("export without CSRF: %d", resp.StatusCode)
+	}
+	admin, _ := store.GetUserByEmail("admin@example.com")
+	public, name := download(url.Values{})
+	if strings.Contains(string(public), admin.PasswordHash) || !strings.Contains(string(public), `"secrets_omitted": true`) || strings.Contains(name, "secrets") {
+		t.Fatalf("default export: %s\n%s", name, public)
+	}
+	raw, name := download(url.Values{"include_secrets": {"on"}})
+	if !strings.Contains(string(raw), admin.PasswordHash) || !strings.Contains(name, "cpm-export-secrets-") {
+		t.Fatalf("export with secrets: %s\n%s", name, raw)
 	}
 	var b export.Bundle
 	if err := json.Unmarshal(raw, &b); err != nil || len(b.ProxyHosts) != 1 || !strings.Contains(b.Caddyfile, "app.example.com") {
@@ -108,6 +132,16 @@ func TestBackupExportImport(t *testing.T) {
 	}
 	if strings.Contains(fc.loaded, "later.example.com") || !strings.Contains(fc.loaded, "app.example.com") {
 		t.Fatalf("imported config not loaded:\n%s", fc.loaded)
+	}
+
+	// A bundle without secrets reports what is left to fill in.
+	noKey := []byte(`{"version":3,"secrets_omitted":true,"plugins":[{"key":"crowdsec","enabled":true}],"users":[{"email":"new@example.com"}]}`)
+	if resp := c.uploadBundle("/global/backup/import", "merge", noKey, csrf[1]); resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("import without secrets: %d", resp.StatusCode)
+	}
+	if body := c.get("/global/backup", http.StatusOK); !strings.Contains(body, "Still to fill in: plugin CrowdSec bouncer is switched off") ||
+		!strings.Contains(body, "new users without a password: 1") {
+		t.Fatalf("missing secrets not reported:\n%s", body)
 	}
 
 	// A broken file is reported on the page.
@@ -142,17 +176,18 @@ func TestBackupExportImport(t *testing.T) {
 	session := userJar.Cookies(base)
 	setAdmin(false)
 	for _, p := range []string{"/", "/hosts/proxy", "/hosts/redirect", "/hosts/file", "/users", "/global", "/global/certificates", "/global/interface",
-		"/global/storage", "/global/login", "/global/caddyfile", "/global/backup", "/global/backup/export"} {
+		"/global/storage", "/global/login", "/global/caddyfile", "/global/backup"} {
 		// A refused request clears the cookie, so send the old one again.
 		userJar.SetCookies(base, session)
 		uc.get(p, http.StatusUnauthorized)
 	}
 	for p, form := range map[string]url.Values{
-		"/global":              {"section": {"storage"}, "file_server_root": {"/"}},
-		"/global/extra":        {"global_extra": {"admin 0.0.0.0:2019"}},
-		"/global/import":       {"caddyfile": {"x.example.com {\n\troot * /data\n}"}},
-		"/global/storage/test": {},
-		"/hosts/proxy/new":     {"domains": {"x.example.com"}, "scheme": {"auto"}, "upstream_scheme": {"http"}, "destination": {"10.0.0.9:80"}},
+		"/global":               {"section": {"storage"}, "file_server_root": {"/"}},
+		"/global/extra":         {"global_extra": {"admin 0.0.0.0:2019"}},
+		"/global/import":        {"caddyfile": {"x.example.com {\n\troot * /data\n}"}},
+		"/global/storage/test":  {},
+		"/global/backup/export": {"include_secrets": {"on"}},
+		"/hosts/proxy/new":      {"domains": {"x.example.com"}, "scheme": {"auto"}, "upstream_scheme": {"http"}, "destination": {"10.0.0.9:80"}},
 	} {
 		userJar.SetCookies(base, session)
 		if resp := uc.post(p, form, http.StatusSeeOther); resp.Header.Get("Location") != "/login" {

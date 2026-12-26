@@ -143,7 +143,7 @@ CPM only switches Turnstile on, or changes its keys while it is on, after the te
 - Addresses under **Never block** (for example `private_ranges`) skip the check and do not see it.
 - If CPM cannot reach Cloudflare (`challenges.cloudflare.com`, time-out 5 seconds), the login is refused and the visitor sees that the security check is not available. Logins from **Never block** addresses keep working.
 - The login pages load the Turnstile script from `challenges.cloudflare.com`. If you set your own `Content-Security-Policy` header on these hosts, allow `https://challenges.cloudflare.com` for `script-src` and `frame-src`.
-- An [export](#settings--export--import) holds the keys, like the other secrets.
+- An [export](#settings--export--import) holds the site key. The secret key is only in it with **Include secrets**. If a file without secrets comes from an installation with another widget, the import keeps the existing Turnstile settings.
 
 **Locked out?**
 
@@ -171,7 +171,7 @@ The login pages then work without Turnstile and the settings page shows that it 
 | **Sender address**, **Sender name** | The `From` of every mail |
 | **CPM address for links** | The address users open CPM on, for example `https://cpm.example.com`. Invitation links point to it, and it is required for **Forgot password?** on the CPM login, so a forged `Host` header can never put another domain in a reset mail. Empty takes the address in the browser of the administrator who creates the invitation |
 
-**Send test mail** sends a mail to your own address with the values in the form, also before you save them. The password is never shown again: leave it empty to keep it, or tick **Remove the stored password**. An [export](#settings--export--import) holds the mail settings, the password included.
+**Send test mail** sends a mail to your own address with the values in the form, also before you save them. The password is never shown again: leave it empty to keep it, or tick **Remove the stored password**. An [export](#settings--export--import) holds the mail settings; the password is only in it with **Include secrets**.
 
 **Passwords**
 
@@ -210,13 +210,31 @@ With the switch on, the CPM login and the login of every access rule with **CPM 
 
 Administrators can move the whole CPM configuration to another installation, or keep a copy of it.
 
-- **Download export** saves one JSON file with the settings, header sets, snippets, plugins, hosts, access rules, users, groups, certificates and the generated Caddyfile.
-- The file contains secrets: password hashes, private keys of certificates and API tokens. Store it in a safe place.
+- **Download export** saves one JSON file with the settings, header sets, snippets, plugins, hosts, access rules, users, groups and certificates.
+- Secrets are left out by default: password hashes, private keys of certificates, API tokens and the other passwords and keys of plugins, Turnstile and mail.
+- Tick **Include secrets** to add them, together with the generated Caddyfile (which contains the tokens of plugins). The file name then starts with `cpm-export-secrets-`. Store this file in a safe place.
+- Free text is always exported as it is: header sets, snippets, extra configuration of hosts, global options and HTML pages. CPM cannot recognize passwords or tokens in there, so check it before you share a file.
 - **Import configuration** loads such a file (up to 20 MB). **Merge** updates or adds the items from the file and keeps the rest. **Replace** also deletes everything that is not in the file.
 - The connection to Caddy (Caddy Admin URL and storage) is never changed by an import, and your own account always stays, with its password and administrator role.
 - An import is refused when no administrator would be left. Items that refer to something unknown, such as a plugin this CPM does not have, are skipped and listed after the import.
 
-The database in `/data` remains the full backup of CPM; the export is meant for moving or restoring the configuration through the web UI.
+**Importing a file without secrets**
+
+Secrets that already exist in this installation stay as they are, with **Merge** and with **Replace**. **Replace** still deletes items that are not in the file, including their secrets. What is missing is listed after the import:
+
+| Item | What happens without its secret |
+|---|---|
+| Plugin | Switched off when it cannot work without the secret. **A security plugin such as CrowdSec does not protect your hosts until you fill in the key and switch it on again** |
+| Certificate | An existing certificate with the same name stays unchanged. A new one is not imported; hosts that use it get an automatic certificate |
+| User | A new user has no password and cannot log in until you set one or, for users who are not administrators, send an invitation |
+| Access rule with a password | Nobody can log in with a new rule until you set its password |
+| Turnstile, mail server | Do not work until you fill in the secret key or the password |
+
+If the file comes from another installation, also check the secrets that were kept: they may belong to a different account than the user name or address in the file.
+
+An export without secrets is not a full backup. To restore CPM on a new server, use an export with secrets or a copy of the database in `/data`.
+
+Files of version 3 cannot be imported into an older CPM. Older files still work.
 
 ## Settings > Caddyfile
 
