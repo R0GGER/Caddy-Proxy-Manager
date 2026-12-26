@@ -346,6 +346,37 @@ func (s *Server) userDelete(w http.ResponseWriter, r *http.Request) {
 // errLastAdmin undoes a change that would leave CPM without administrator.
 var errLastAdmin = errors.New("users: last administrator")
 
+// userRevokeSessions ends all sessions of a user, in CPM and on protected
+// hosts. The user can log in again with the same password.
+func (s *Server) userRevokeSessions(w http.ResponseWriter, r *http.Request) {
+	id, ok := idParam(r)
+	if !ok || id == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	u, err := s.store.GetUser(id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if err := s.store.RevokeUserSessions(id); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	setFlash(w, "success", s.T(r, "flash.user_sessions_revoked", u.Email))
+	http.Redirect(w, r, "/users", http.StatusSeeOther)
+}
+
+// profileRevokeSessions logs the current user out everywhere, also here.
+func (s *Server) profileRevokeSessions(w http.ResponseWriter, r *http.Request) {
+	if err := s.store.RevokeUserSessions(currentUserID(r)); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.auth.ClearSession(w)
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
+}
+
 // profileLanguage stores the UI language of the logged in user.
 func (s *Server) profileLanguage(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.SetUserLanguage(currentUserID(r), formLanguage(r)); err != nil {

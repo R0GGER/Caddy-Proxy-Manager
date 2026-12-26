@@ -104,6 +104,7 @@ func (s *Server) routes(staticFS fs.FS) *router {
 	admin("POST /profile/theme", s.profileTheme)
 	admin("GET /profile/password", s.profilePasswordForm)
 	admin("POST /profile/password", s.profilePassword)
+	admin("POST /profile/revoke-sessions", s.profileRevokeSessions)
 
 	public("GET /password/forgot", s.forgotForm)
 	public("POST /password/forgot", s.forgot)
@@ -214,6 +215,7 @@ func (s *Server) routes(staticFS fs.FS) *router {
 	admin("POST /users/{id}/delete", s.userDelete)
 	admin("GET /users/{id}/invite", s.userInviteForm)
 	admin("POST /users/{id}/invite", s.userInvite)
+	admin("POST /users/{id}/revoke-sessions", s.userRevokeSessions)
 
 	admin("GET /groups", s.groupsList)
 	admin("GET /groups/{id}/form", s.groupForm)

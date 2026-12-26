@@ -46,7 +46,8 @@ func ParseHostRef(ref string) (kind string, id int64, ok bool) {
 var Headers = []string{"X-CPM-User", "X-CPM-Email", "X-CPM-Groups"}
 
 // Session is the content of the access cookie. Fingerprint changes with the
-// password and auth mode, so changing either ends existing sessions. The
+// password and auth mode, and when the sessions of the user are revoked, so
+// each of these ends existing sessions. The
 // session length is not stored: Check applies the current settings of the
 // host to Issued.
 type Session struct {
@@ -66,9 +67,10 @@ func (s Session) Lifetime(dur time.Duration, allowRemember bool) time.Duration {
 	return dur
 }
 
-// Fingerprint derives a short value from the auth mode and password hash.
-func Fingerprint(authMode, passwordHash string) string {
-	sum := sha256.Sum256([]byte(authMode + "|" + passwordHash))
+// Fingerprint derives a short value from the auth mode and session key: the
+// hash of the shared password, or models.User.SessionKey.
+func Fingerprint(authMode, key string) string {
+	sum := sha256.Sum256([]byte(authMode + "|" + key))
 	return hex.EncodeToString(sum[:8])
 }
 
@@ -245,14 +247,15 @@ func (m *Manager) Decode(v string) (Session, bool) {
 	return s, true
 }
 
-// NewSession starts a session for the rule, with userID 0 for a shared password.
-func (m *Manager) NewSession(rule models.AccessRule, userID int64, passwordHash string, remember bool) Session {
+// NewSession starts a session for the rule, with userID 0 for a shared
+// password. See Fingerprint for key.
+func (m *Manager) NewSession(rule models.AccessRule, userID int64, key string, remember bool) Session {
 	return Session{
 		RuleID:      rule.ID,
 		UserID:      userID,
 		Issued:      m.now().Unix(),
 		Remember:    remember,
-		Fingerprint: Fingerprint(rule.AuthMode, passwordHash),
+		Fingerprint: Fingerprint(rule.AuthMode, key),
 	}
 }
 
@@ -269,7 +272,7 @@ type Identity struct {
 
 // Check verifies the session of the request against the current rule and the
 // session length dur of the host; allowRemember tells whether the host offers
-// "remember me". The user must still exist, have the same password and be
+// "remember me". The user must still exist, have the same session key and be
 // allowed by the rule.
 func (m *Manager) Check(r *http.Request, store *models.Store, rule models.AccessRule, dur time.Duration, allowRemember bool) (Identity, bool) {
 	c, err := r.Cookie(CookieName)
@@ -285,7 +288,7 @@ func (m *Manager) Check(r *http.Request, store *models.Store, rule models.Access
 		return Identity{}, s.UserID == 0 && s.Fingerprint == Fingerprint(rule.AuthMode, rule.PasswordHash)
 	case models.AuthUser:
 		u, err := store.GetUser(s.UserID)
-		if err != nil || s.Fingerprint != Fingerprint(rule.AuthMode, u.PasswordHash) {
+		if err != nil || s.Fingerprint != Fingerprint(rule.AuthMode, u.SessionKey()) {
 			return Identity{}, false
 		}
 		groupIDs, err := store.GetUserGroupIDs(u.ID)

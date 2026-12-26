@@ -87,6 +87,10 @@
               <input type="hidden" name="csrf_token" value="{{.CSRF}}">
               <button class="dropdown-item" type="submit"><i class="ti ti-logout icon"></i><span class="ms-2">{{t "nav.logout"}}</span></button>
             </form>
+            <form method="post" action="/profile/revoke-sessions">
+              <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+              <button class="dropdown-item" type="submit" data-confirm="{{t "nav.confirm_logout_everywhere"}}"><i class="ti ti-devices-x icon"></i><span class="ms-2">{{t "nav.logout_everywhere"}}</span></button>
+            </form>
           </div>
         </div>
       </div>

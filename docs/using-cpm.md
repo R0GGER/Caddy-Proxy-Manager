@@ -218,7 +218,7 @@ How it works:
 - The login page is served by CPM on the protected domain itself, below `/.cpm-access/`. Caddy asks CPM through `forward_auth` whether a request may pass, so CPM needs the **Access address** on **Settings > General Settings**. The all-in-one image fills it in itself; with separate containers use for example `cpm:8080`.
 - After a login, the upstream receives the headers `X-CPM-User`, `X-CPM-Email` and `X-CPM-Groups`. Caddy removes these headers from visitor requests, so they cannot be faked.
 - A host can use several rules. All deny lists and allow lists apply, but at most one rule per host can have a login.
-- Changing the shared password, the login type, or the password of a user ends the existing sessions. So does removing a user from the rule or its group.
+- Changing the shared password, the login type, or the password of a user ends the existing sessions. So does removing a user from the rule or its group, or [revoking the sessions](#users) of a user.
 - A rule cannot be deleted while a host uses it, because that would silently open the host.
 - Visitors log out at `/.cpm-access/logout` on the protected domain. Other sites can link to it, but not load it unseen.
 - Users change their password at `/.cpm-access/password` on the protected domain, unless **Settings > Mail** forbids it. The file server pages (gallery and wiki) show an account menu at the top right with this link and **Log out**. Their session continues with the new password.
@@ -332,6 +332,7 @@ Checks run every 30 seconds by default. On **Settings > Interface** you can chan
 
 - Add users with name, email, password and language. Tick the administrator role to let them log in to CPM and manage everything.
 - Users without the administrator role cannot log in to CPM. They show up as **Sites only** in the list and can only log in to sites with an [access rule](#access-rules) that allows them. Choose their **Groups** in the same form.
+- **Revoke sessions** in the menu of a user ends all logins of that user, in CPM and on every protected site, on all devices. For your own account, use **Log out everywhere** in the user menu at the top right; plain **Log out** only ends the login in the current browser. See [Security](security.md#good-to-know).
 - You cannot delete yourself or remove the last administrator.
 
 Every administrator can choose their own **Language** (9 languages) and **Theme** (light, dark or automatic) in the top bar.

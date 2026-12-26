@@ -214,12 +214,12 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 
 	password := r.PostFormValue("password")
 	var userID int64
-	var hash string
+	var key string // session key; empty after a failed login
 	reason := "wrong password"
 	switch rule.AuthMode {
 	case models.AuthPassword:
 		if auth.CheckPassword(rule.PasswordHash, password) {
-			hash = rule.PasswordHash
+			key = rule.PasswordHash
 		}
 	case models.AuthUser:
 		// Checked for unknown accounts too: the response time must not tell.
@@ -236,11 +236,11 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 			} else if !rule.AllowsUser(u, groups) {
 				reason = fmt.Sprintf("%q not allowed by the rule", d.Username)
 			} else {
-				userID, hash = u.ID, u.PasswordHash
+				userID, key = u.ID, u.SessionKey()
 			}
 		}
 	}
-	if hash == "" {
+	if key == "" {
 		log.Printf("access: failed login for rule %q on %s from %s: %s", rule.Name, r.Host, ip, reason)
 		time.Sleep(loginFailDelay)
 		d.Error = s.T(r, "access.login.err.invalid")
@@ -251,7 +251,7 @@ func (s *Server) accessLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.access.Succeed(attempt)
-	s.setAccessSession(w, r, s.access.NewSession(rule, userID, hash, r.PostFormValue("remember") == "on"))
+	s.setAccessSession(w, r, s.access.NewSession(rule, userID, key, r.PostFormValue("remember") == "on"))
 	http.Redirect(w, r, d.Back, http.StatusSeeOther)
 }
 

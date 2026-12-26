@@ -171,10 +171,10 @@ func sessionLifetime(dur time.Duration, allowRemember, remember bool) time.Durat
 	return dur
 }
 
-// passwordFingerprint ties a session to the password hash of the user, so a
-// new password ends the sessions issued before it.
-func (m *Manager) passwordFingerprint(hash string) string {
-	return m.sign("password|" + hash)[:16]
+// sessionFingerprint ties a session to the session key of the user, so a new
+// password or revoking the sessions ends the sessions issued before it.
+func (m *Manager) sessionFingerprint(u models.User) string {
+	return m.sign("password|" + u.SessionKey())[:16]
 }
 
 // SetSession issues a signed session cookie:
@@ -188,7 +188,7 @@ func (m *Manager) SetSession(w http.ResponseWriter, r *http.Request, u models.Us
 	if remember {
 		flag = 1
 	}
-	payload := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%d|%d|%d|%s", u.ID, now.Unix(), flag, m.passwordFingerprint(u.PasswordHash))))
+	payload := base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%d|%d|%d|%s", u.ID, now.Unix(), flag, m.sessionFingerprint(u))))
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
 		Value:    payload + "." + m.sign(payload),
@@ -309,7 +309,7 @@ func (m *Manager) RequireAdmin(next http.Handler) http.Handler {
 		if ok {
 			user, err = m.store.GetUser(sess.userID)
 			ok = err == nil && user.IsAdmin &&
-				hmac.Equal([]byte(sess.fingerprint), []byte(m.passwordFingerprint(user.PasswordHash)))
+				hmac.Equal([]byte(sess.fingerprint), []byte(m.sessionFingerprint(user)))
 		}
 		if !ok {
 			m.ClearSession(w)

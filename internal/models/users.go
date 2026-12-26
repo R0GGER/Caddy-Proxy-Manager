@@ -1,5 +1,7 @@
 package models
 
+import "strconv"
+
 type User struct {
 	ID           int64
 	Email        string
@@ -16,6 +18,9 @@ type User struct {
 	// HostSort is the sort mode per host list as JSON, e.g. {"proxy":"domain"};
 	// SaveUser leaves it alone, SetUserHostSort writes it.
 	HostSort string
+	// SessionEpoch counts how often the sessions of the user were revoked;
+	// SaveUser leaves it alone, RevokeUserSessions raises it.
+	SessionEpoch int64
 	// GroupIDs are the groups the user is a member of; only filled by
 	// ListUsers and GetUserGroupIDs.
 	GroupIDs []int64
@@ -29,12 +34,22 @@ func (u User) DisplayName() string {
 	return u.Email
 }
 
+// SessionKey is what the sessions of the user are tied to: a new password or
+// revoking the sessions changes it. Without revocations it is the password
+// hash alone, so sessions from before SessionEpoch existed stay valid.
+func (u User) SessionKey() string {
+	if u.SessionEpoch == 0 {
+		return u.PasswordHash
+	}
+	return u.PasswordHash + "|" + strconv.FormatInt(u.SessionEpoch, 10)
+}
+
 // The column can_login is no longer used.
-const userCols = `id, email, name, password_hash, is_admin, created_at, language, theme, host_sort`
+const userCols = `id, email, name, password_hash, is_admin, created_at, language, theme, host_sort, session_epoch`
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.PasswordHash, &u.IsAdmin, &u.CreatedAt, &u.Language, &u.Theme, &u.HostSort)
+	err := row.Scan(&u.ID, &u.Email, &u.Name, &u.PasswordHash, &u.IsAdmin, &u.CreatedAt, &u.Language, &u.Theme, &u.HostSort, &u.SessionEpoch)
 	return u, err
 }
 
@@ -116,6 +131,13 @@ func (s *Store) SetUserPassword(id int64, hash string) error {
 		return err
 	}
 	return s.DeleteUserTokens(id)
+}
+
+// RevokeUserSessions ends all sessions of the user, in CPM and on protected
+// hosts.
+func (s *Store) RevokeUserSessions(id int64) error {
+	_, err := s.q.Exec(`UPDATE users SET session_epoch = session_epoch + 1 WHERE id = ?`, id)
+	return err
 }
 
 func (s *Store) SetUserLanguage(id int64, lang string) error {

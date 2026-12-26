@@ -480,7 +480,9 @@ func (s *Server) accessPassword(w http.ResponseWriter, r *http.Request) {
 			remember = old.Remember
 		}
 	}
-	s.setAccessSession(w, r, s.access.NewSession(rule, u.ID, hash, remember))
+	renewed := *u
+	renewed.PasswordHash = hash
+	s.setAccessSession(w, r, s.access.NewSession(rule, u.ID, renewed.SessionKey(), remember))
 	d.Mode = pwModeChanged
 	f.render(w, r, http.StatusOK, d)
 }
