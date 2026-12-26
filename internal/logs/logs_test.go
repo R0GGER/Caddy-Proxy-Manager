@@ -178,7 +178,8 @@ func TestCollector(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	c, err := Listen("127.0.0.1:0", nil, s)
+	_, loopback, _ := net.ParseCIDR("127.0.0.0/8")
+	c, err := Listen("127.0.0.1:0", []*net.IPNet{loopback}, s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,5 +233,14 @@ func TestCollector(t *testing.T) {
 	defer c2.Close()
 	if c2.allowed(&net.TCPAddr{IP: net.ParseIP("127.0.0.1")}) {
 		t.Error("sender outside CPM_LOG_ALLOW accepted")
+	}
+
+	c3, err := Listen("127.0.0.1:0", nil, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c3.Close()
+	if c3.allowed(&net.TCPAddr{IP: net.ParseIP("127.0.0.1")}) {
+		t.Error("empty allow list accepts a sender")
 	}
 }

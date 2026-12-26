@@ -11,7 +11,7 @@ Most settings live in the web UI under **Settings**. Environment variables are o
 | `CPM_CADDY_ADMIN_URL` | none | First Caddy Admin URL (change it later in the UI) |
 | `CPM_SECRET` | generated | Key for login cookies. Saved in `secret.key` when generated |
 | `CPM_LOG_LISTEN` | `:9514` | Address where CPM receives logs from Caddy |
-| `CPM_LOG_ALLOW` | anyone | IPs or networks allowed to send logs, comma-separated (for example `192.168.1.10,10.0.0.0/8`) |
+| `CPM_LOG_ALLOW` | `private_ranges` | IPs or networks allowed to send logs, comma-separated (for example `192.168.1.10,10.0.0.0/8`). `private_ranges` stands for loopback and all private networks, and can be combined: `private_ranges,203.0.113.5`. Your own list replaces the default |
 | `CPM_CONFIG_MODE` | `file` in the all-in-one image, otherwise `memory` | First storage mode: `memory` or `file` (**File + load**) |
 | `CPM_CONFIG_DIR` | none | Folder where CPM writes the Caddyfile |
 | `CPM_CADDY_CONFIG_DIR` | same as above | The same folder as Caddy sees it (only when paths differ) |

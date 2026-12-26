@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -90,7 +91,11 @@ func run() int {
 	if err != nil {
 		log.Printf("logs: collector not started on %s: %v", cfg.LogListen, err)
 	} else {
-		log.Printf("Log collector listening on %s", cfg.LogListen)
+		nets, open := describeAllow(cfg.LogAllow)
+		log.Printf("Log collector listening on %s, accepting %s", cfg.LogListen, nets)
+		if open {
+			log.Printf("WARNING: CPM_LOG_ALLOW lets any address send logs; limit it to the IP of Caddy")
+		}
 		go collector.Serve()
 		defer collector.Close()
 	}
@@ -180,6 +185,19 @@ func run() int {
 		}
 	}
 	return exitCode
+}
+
+// describeAllow lists the networks for the startup log and reports whether one
+// of them covers every address.
+func describeAllow(allow []*net.IPNet) (list string, open bool) {
+	names := make([]string, 0, len(allow))
+	for _, n := range allow {
+		names = append(names, n.String())
+		if ones, _ := n.Mask.Size(); ones == 0 {
+			open = true
+		}
+	}
+	return strings.Join(names, ", "), open
 }
 
 // migrateLegacyDB renames the database of the former SCPM name, together with

@@ -8,7 +8,7 @@ services:
     restart: unless-stopped
     ports:
       - "8080:8080"
-      - "9514:9514"
+      - "127.0.0.1:9514:9514"   # logs from Caddy on this host; log address: 127.0.0.1:9514
     environment:
       CPM_CADDY_ADMIN_URL: "http://192.168.1.10:2019"   # IP of the host itself
       CPM_LOG_LISTEN: ":9514"

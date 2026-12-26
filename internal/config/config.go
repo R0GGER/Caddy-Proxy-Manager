@@ -22,7 +22,8 @@ type Config struct {
 	CaddyConfigDir string
 	// LogListen is where the log collector accepts Caddy's `output net` stream.
 	LogListen string
-	// LogAllow limits which senders may deliver logs; empty accepts everyone.
+	// LogAllow holds the networks that may deliver logs: loopback and private
+	// networks unless CPM_LOG_ALLOW is set.
 	LogAllow []*net.IPNet
 	// Initial values for the Admin listen and log address fields (Global page).
 	AdminListen string
@@ -115,13 +116,35 @@ func env(key, def string) string {
 	return def
 }
 
+// privateRangesKey stands for privateRanges in CPM_LOG_ALLOW.
+const privateRangesKey = "private_ranges"
+
+// privateRanges are the networks that may send logs by default. CGNAT
+// (100.64.0.0/10) is left out on purpose: providers use it for customers too.
+var privateRanges = []string{
+	"127.0.0.0/8", "::1/128",
+	"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7",
+}
+
+// parseAllow reads the comma-separated CPM_LOG_ALLOW. Without any entry it
+// returns privateRanges.
 func parseAllow(raw string) ([]*net.IPNet, error) {
-	var out []*net.IPNet
+	var parts []string
 	for _, part := range strings.Split(raw, ",") {
 		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
+		switch {
+		case part == "":
+		case strings.EqualFold(part, privateRangesKey):
+			parts = append(parts, privateRanges...)
+		default:
+			parts = append(parts, part)
 		}
+	}
+	if len(parts) == 0 {
+		parts = privateRanges
+	}
+	var out []*net.IPNet
+	for _, part := range parts {
 		if !strings.Contains(part, "/") {
 			ip := net.ParseIP(part)
 			if ip == nil {

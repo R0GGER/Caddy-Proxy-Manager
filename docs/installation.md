@@ -81,7 +81,7 @@ Everything is preset: the Admin URL is `http://localhost:2019`, storage is **Fil
        restart: unless-stopped
        ports:
          - "8080:8080"
-         - "9514:9514"
+         - "127.0.0.1:9514:9514"   # logs from Caddy on this host; log address: 127.0.0.1:9514
        environment:
          CPM_CADDY_ADMIN_URL: "http://192.168.1.10:2019"   # IP of the host itself
          CPM_LOG_LISTEN: ":9514"
@@ -139,6 +139,10 @@ Get the new version and recreate the container. Your data stays as long as you k
 docker compose pull && docker compose up -d     # when you use image: ghcr.io/r0gger/...
 docker compose up -d --build                    # when you build from source (default docker-compose.yml)
 ```
+
+**Updating from a version that accepted logs from anyone**: without `CPM_LOG_ALLOW`, CPM now only accepts logs from loopback and private networks. Does Caddy send its logs from a public or Tailscale address (`100.64.0.0/10`)? Then set `CPM_LOG_ALLOW` to that address, otherwise the **Logs** page stays empty. Your sites keep working either way.
+
+If you also change the port in your compose file to `127.0.0.1:9514:9514`, set **Logs to Caddy Proxy Manager** on **Settings > General Settings** to `127.0.0.1:9514`. This only works when Caddy runs on the host itself.
 
 ---
 

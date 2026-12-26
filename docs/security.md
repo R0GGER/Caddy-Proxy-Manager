@@ -26,7 +26,7 @@ The CPM login stays in place, so visitors need both the SSO login and an adminis
 ## Checklist
 
 - [ ] Ports `8080`, `2019` and `9514` are not reachable from the internet. CPM is only reachable from outside through a VPN or SSO.
-- [ ] `CPM_LOG_ALLOW` is set to the IP of Caddy when port `9514` is reachable from other machines (for example `CPM_LOG_ALLOW=192.168.1.10`).
+- [ ] Port `9514` is only published on the host itself (`127.0.0.1:9514:9514`) when Caddy runs there. If other machines can reach it, `CPM_LOG_ALLOW` is set to the IP of Caddy (for example `CPM_LOG_ALLOW=192.168.1.10`).
 - [ ] Every user has a strong password. Only give the administrator role to people who need to manage CPM: administrators can change everything.
 - [ ] Accounts that only need to open protected sites are not administrators.
 - [ ] The `/data` volume is backed up and only readable by you. It contains the database, the login secret and API tokens of plugins.
@@ -44,6 +44,7 @@ The CPM login stays in place, so visitors need both the SSO login and an adminis
 - Other fields, such as plugin settings and redirect targets, are written as plain values: they cannot add directives to the Caddyfile. CPM refuses a plugin setting with a line break.
 - When Caddy refuses a config while loading it, CPM puts the previous files back, so Caddy still starts after a restart. Your change stays saved with a warning: correct it, or it is tried again with the next change.
 - The log port accepts at most 32 connections per address and only access logs of hosts that exist. That limits abuse, but does not replace `CPM_LOG_ALLOW`.
+- Without `CPM_LOG_ALLOW`, the log port only accepts loopback and private networks. Docker can hide the real sender: with Docker Desktop, for example, outside traffic can arrive from a private gateway address and pass this check. So do not rely on it alone, and keep the port closed to the internet.
 - Site icons are downloaded by CPM. An icon URL on your own network works, but a site on the internet cannot redirect CPM to an internal address, and link-local addresses such as `169.254.169.254` are always refused.
 - **Extra config** of a host and snippets are raw Caddy config, so an administrator can make Caddy serve any folder it can read, such as `/data`. Only give the administrator role to people you trust with that.
 - If you put CPM itself behind a reverse proxy with HTTPS, make sure it sends `X-Forwarded-Proto: https`, so CPM marks its cookies as secure.

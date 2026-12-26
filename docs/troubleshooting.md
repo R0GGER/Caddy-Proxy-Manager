@@ -39,7 +39,8 @@ CPM cannot reach the service. With `cpm-app`, `localhost` points to the CPM cont
 ## The Logs page is empty
 
 - Set **Logs to Caddy Proxy Manager** on **Settings > General Settings**, for example `192.168.1.20:9514` (or `cpm:9514` in the same Docker network).
-- Port `9514` must be reachable from Caddy. If `CPM_LOG_ALLOW` is set, it must include the IP of Caddy.
+- Port `9514` must be reachable from Caddy. When it is published as `127.0.0.1:9514:9514`, Caddy must run on the host itself and the log address must be `127.0.0.1:9514`.
+- Look for `refused` in the log of CPM (`docker logs cpm`). It shows the address CPM refused. If that is your Caddy, add it to `CPM_LOG_ALLOW`. By default only loopback and private networks may send logs, so a public or Tailscale address must be added.
 
 ## The Files button says CPM cannot reach the folder
 

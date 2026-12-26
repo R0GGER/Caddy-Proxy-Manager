@@ -31,7 +31,8 @@ type Collector struct {
 	wg     sync.WaitGroup
 }
 
-// Listen opens the TCP listener. An empty allow list accepts every sender.
+// Listen opens the TCP listener. Only senders in allow are accepted, so an
+// empty list accepts nobody.
 func Listen(addr string, allow []*net.IPNet, store *Store) (*Collector, error) {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -56,7 +57,7 @@ func (c *Collector) Serve() {
 			continue
 		}
 		if !c.allowed(conn.RemoteAddr()) {
-			log.Printf("logs: connection from %s refused (CPM_LOG_ALLOW)", conn.RemoteAddr())
+			log.Printf("logs: connection from %s refused; add the address to CPM_LOG_ALLOW if this is your Caddy", conn.RemoteAddr())
 			conn.Close()
 			continue
 		}
@@ -89,9 +90,6 @@ func remoteIP(conn net.Conn) string {
 }
 
 func (c *Collector) allowed(addr net.Addr) bool {
-	if len(c.allow) == 0 {
-		return true
-	}
 	tcp, ok := addr.(*net.TCPAddr)
 	if !ok {
 		return false
