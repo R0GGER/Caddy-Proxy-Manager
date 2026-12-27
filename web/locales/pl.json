@@ -433,7 +433,7 @@
     "plugin.umami.field.website_uuid.label":  "Domyślne ID witryny",
     "plugin.umami.field.website_uuid.help":  "Używane dla hostów, których nie ma na liście Witryny według domeny.",
     "plugin.umami.field.websites.label":  "Witryny według domeny",
-    "plugin.umami.field.websites.help":  "Domena, a po niej ID witryny; kilka wpisów oddziel średnikiem.",
+    "plugin.umami.field.websites.help":  "Domena, a po niej ID witryny; jeden wpis w wierszu.",
     "plugin.umami.field.trusted_ip_header.label":  "Nagłówek z IP odwiedzającego",
     "plugin.umami.field.trusted_ip_header.help":  "Opcjonalnie: nagłówek z prawdziwym IP odwiedzającego, gdy przed Caddy jest inne proxy, na przykład CF-Connecting-IP dla Cloudflare.",
     "plugin.err.cloudflare_token":  "na stronie Ustawienia nie ustawiono tokenu API Cloudflare",

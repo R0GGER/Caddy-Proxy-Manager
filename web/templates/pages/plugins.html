@@ -205,6 +205,8 @@
             </span>
             <input type="text" class="form-control" id="{{$plugin}}-{{.Key}}" value="{{.Default}}" readonly>
           </div>
+          {{else if eq .Type "textarea"}}
+          <textarea class="form-control font-monospace" id="{{$plugin}}-{{.Key}}" name="{{.Key}}" rows="4" placeholder="{{or .Placeholder .Default}}" spellcheck="false">{{or .Value .Default}}</textarea>
           {{else}}
           <input type="{{if eq .Type "number"}}number{{else}}text{{end}}" class="form-control" id="{{$plugin}}-{{.Key}}" name="{{.Key}}" value="{{or .Value .Default}}" placeholder="{{or .Placeholder .Default}}">
           {{end}}

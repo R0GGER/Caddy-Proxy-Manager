@@ -19,8 +19,8 @@ type pluginField struct {
 	On      bool
 	// Path fields: Source is folder or custom, FolderPath the path in folder
 	// mode, File the picked file and Files the uploaded files to pick from.
-	Source     string
-	FolderPath string
+	Source      string
+	FolderPath  string
 	File        string
 	Files       []fileEntry
 	FileMissing bool
@@ -128,6 +128,9 @@ func (s *Server) pluginsPage(w http.ResponseWriter, r *http.Request) {
 			}
 			if f.Type != "password" {
 				pf.Value = p.Settings[f.Key]
+				if f.Type == "textarea" {
+					pf.Value = caddy.ListLines(pf.Value)
+				}
 			}
 			if f.Path != "" {
 				pf.Source = caddy.PathSource(p, f.Key)
@@ -210,6 +213,9 @@ func (s *Server) pluginSave(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		v := strings.TrimSpace(r.PostFormValue(f.Key))
+		if f.Type == "textarea" {
+			v = caddy.JoinList(v)
+		}
 		if f.Path != "" {
 			src := r.PostFormValue(f.Key + "_source")
 			if src != caddy.SourceCustom {

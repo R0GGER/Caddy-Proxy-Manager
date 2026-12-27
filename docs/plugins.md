@@ -126,7 +126,7 @@ Add the website in Umami, copy its website ID, enable the plugin and switch it o
 |---|---|---|
 | Umami URL | required | Address of your Umami; `/api/send` is added automatically |
 | Default website ID | | Used for hosts not listed under **Websites per domain** |
-| Websites per domain | *optional* | `example.com <id>; shop.example.com <id>` |
+| Websites per domain | *optional* | One mapping per line: `example.com <id>` |
 | Visitor IP header | *optional* | For example `CF-Connecting-IP` behind Cloudflare |
 
 Every host that uses Umami needs a website ID, either from the list or the default.

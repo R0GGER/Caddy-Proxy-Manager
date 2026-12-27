@@ -433,7 +433,7 @@
     "plugin.umami.field.website_uuid.label":  "ID de site par défaut",
     "plugin.umami.field.website_uuid.help":  "Utilisé pour les hôtes qui ne figurent pas dans Sites par domaine.",
     "plugin.umami.field.websites.label":  "Sites par domaine",
-    "plugin.umami.field.websites.help":  "Domaine suivi de l\u0027ID de site, séparez-en plusieurs par un point-virgule.",
+    "plugin.umami.field.websites.help":  "Domaine suivi de l\u0027ID de site, un par ligne.",
     "plugin.umami.field.trusted_ip_header.label":  "Header avec l\u0027IP du visiteur",
     "plugin.umami.field.trusted_ip_header.help":  "Facultatif : header contenant la véritable IP du visiteur lorsqu\u0027un autre proxy se trouve devant Caddy, par exemple CF-Connecting-IP pour Cloudflare.",
     "plugin.err.cloudflare_token":  "aucun jeton API Cloudflare n\u0027est défini sur la page Paramètres",

@@ -433,7 +433,7 @@
     "plugin.umami.field.website_uuid.label":  "ID de sitio web predeterminado",
     "plugin.umami.field.website_uuid.help":  "Se usa para los hosts que no figuran en Sitios web por dominio.",
     "plugin.umami.field.websites.label":  "Sitios web por dominio",
-    "plugin.umami.field.websites.help":  "Dominio seguido del ID de sitio web; separa varios con punto y coma.",
+    "plugin.umami.field.websites.help":  "Dominio seguido del ID de sitio web, uno por línea.",
     "plugin.umami.field.trusted_ip_header.label":  "Header con la IP del visitante",
     "plugin.umami.field.trusted_ip_header.help":  "Opcional: header con la IP real del visitante cuando hay otro proxy delante de Caddy, por ejemplo CF-Connecting-IP para Cloudflare.",
     "plugin.err.cloudflare_token":  "no se ha configurado ningún token de API de Cloudflare en la página Ajustes",

@@ -16,8 +16,8 @@ import (
 
 	"cpm/internal/auth"
 	"cpm/internal/caddy"
-	"cpm/internal/health"
 	"cpm/internal/db"
+	"cpm/internal/health"
 	"cpm/internal/logs"
 	"cpm/internal/models"
 )
@@ -231,6 +231,19 @@ func TestEndToEnd(t *testing.T) {
 	}
 	if body := c.get("/options/plugins", http.StatusOK); strings.Contains(body, `name="apply_all_crowdsec"`) || !strings.Contains(body, `action="/options/plugins/crowdsec"`) {
 		t.Fatalf("hosts tab should not list disabled crowdsec, manage tab should: %s", body)
+	}
+	if body := c.get("/options/plugins?tab=manage&open=umami", http.StatusOK); !strings.Contains(body, `<textarea class="form-control font-monospace" id="umami-websites"`) {
+		t.Fatalf("umami websites field should be a multiline box: %s", body)
+	}
+	c.post("/options/plugins/umami", url.Values{
+		"event_endpoint": {"https://umami.example.com"}, "website_uuid": {"default-id"},
+		"websites": {"b.example.com b-id\nwww.example.org www-id"},
+	}, http.StatusSeeOther)
+	if plugins, _ := store.ListPlugins(); plugins["umami"].Settings["websites"] != "b.example.com b-id; www.example.org www-id" {
+		t.Fatalf("umami websites not stored as one line: %q", plugins["umami"].Settings["websites"])
+	}
+	if body := c.get("/options/plugins?tab=manage&open=umami", http.StatusOK); !strings.Contains(body, "b.example.com b-id\nwww.example.org www-id</textarea>") {
+		t.Fatalf("umami websites should show one entry per line: %s", body)
 	}
 	c.post("/options/plugins/crowdsec", url.Values{"enabled": {"on"}, "api_key": {"secret"}}, http.StatusSeeOther)
 	if body := c.get("/options/plugins?tab=manage&open=crowdsec", http.StatusOK); !strings.Contains(body, `name="apply_all_crowdsec"`) || !strings.Contains(body, `id="plugin-crowdsec" class="accordion-collapse collapse show"`) {

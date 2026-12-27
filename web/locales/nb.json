@@ -433,7 +433,7 @@
     "plugin.umami.field.website_uuid.label":  "Standard nettsteds-ID",
     "plugin.umami.field.website_uuid.help":  "Brukes for hosts som ikke står under Nettsteder per domene.",
     "plugin.umami.field.websites.label":  "Nettsteder per domene",
-    "plugin.umami.field.websites.help":  "Domene etterfulgt av nettsteds-ID, skill flere med semikolon.",
+    "plugin.umami.field.websites.help":  "Domene etterfulgt av nettsteds-ID, én per linje.",
     "plugin.umami.field.trusted_ip_header.label":  "Header med besøkendes IP",
     "plugin.umami.field.trusted_ip_header.help":  "Valgfritt: header med den besøkendes faktiske IP når det står en annen proxy foran Caddy, for eksempel CF-Connecting-IP for Cloudflare.",
     "plugin.err.cloudflare_token":  "det er ikke angitt noe Cloudflare API-token på siden Innstillinger",

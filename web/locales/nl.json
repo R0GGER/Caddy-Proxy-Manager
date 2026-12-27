@@ -433,7 +433,7 @@
     "plugin.umami.field.website_uuid.label":  "Standaard website-ID",
     "plugin.umami.field.website_uuid.help":  "Gebruikt voor hosts die niet onder Websites per domein staan.",
     "plugin.umami.field.websites.label":  "Websites per domein",
-    "plugin.umami.field.websites.help":  "Domein gevolgd door website-ID, meerdere scheiden met een puntkomma.",
+    "plugin.umami.field.websites.help":  "Domein gevolgd door website-ID, één per regel.",
     "plugin.umami.field.trusted_ip_header.label":  "Header met bezoekers-IP",
     "plugin.umami.field.trusted_ip_header.help":  "Optioneel: header met het echte IP van de bezoeker als er nog een proxy vóór Caddy staat, bijvoorbeeld CF-Connecting-IP voor Cloudflare.",
     "plugin.err.cloudflare_token":  "er is geen Cloudflare API-token ingesteld op de Instellingen-pagina",

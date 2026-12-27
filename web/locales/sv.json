@@ -433,7 +433,7 @@
     "plugin.umami.field.website_uuid.label":  "Standardwebbplats-ID",
     "plugin.umami.field.website_uuid.help":  "Används för hosts som inte finns under Webbplatser per domän.",
     "plugin.umami.field.websites.label":  "Webbplatser per domän",
-    "plugin.umami.field.websites.help":  "Domän följd av webbplats-ID, separera flera med semikolon.",
+    "plugin.umami.field.websites.help":  "Domän följd av webbplats-ID, en per rad.",
     "plugin.umami.field.trusted_ip_header.label":  "Header med besökarens IP",
     "plugin.umami.field.trusted_ip_header.help":  "Valfritt: header med besökarens verkliga IP när det finns en annan proxy framför Caddy, till exempel CF-Connecting-IP för Cloudflare.",
     "plugin.err.cloudflare_token":  "ingen Cloudflare API-token har angetts på sidan Inställningar",

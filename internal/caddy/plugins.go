@@ -12,7 +12,7 @@ import (
 
 type PluginField struct {
 	Key         string
-	Type        string // text, password, number, select
+	Type        string // text, textarea, password, number, select
 	Options     []string
 	Default     string
 	Placeholder string
@@ -268,7 +268,7 @@ var Plugins = []PluginDef{
 		Fields: []PluginField{
 			{Key: "event_endpoint", Type: "text", Placeholder: "https://umami.example.com/api/send"},
 			{Key: "website_uuid", Type: "text"},
-			{Key: "websites", Type: "text", Placeholder: "example.com <uuid>; shop.example.com <uuid>"},
+			{Key: "websites", Type: "textarea", Placeholder: "example.com <uuid>\nshop.example.com <uuid>"},
 			{Key: "trusted_ip_header", Type: "text", Placeholder: "CF-Connecting-IP"},
 		},
 		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
@@ -777,10 +777,34 @@ func bareDomain(d string) string {
 	return strings.ToLower(host)
 }
 
+// listEntries splits a plugin list on newlines and semicolons.
+func listEntries(s string) []string {
+	raw := strings.ReplaceAll(s, "\r", "")
+	var out []string
+	for _, entry := range strings.FieldsFunc(raw, func(r rune) bool { return r == ';' || r == '\n' }) {
+		if e := strings.TrimSpace(entry); e != "" {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// JoinList stores a list as one line, with entries separated by "; ".
+// Plugin settings cannot keep line breaks, so a multiline box uses this form.
+func JoinList(s string) string {
+	return strings.Join(listEntries(s), "; ")
+}
+
+// ListLines shows a list with one entry per line.
+func ListLines(s string) string {
+	return strings.Join(listEntries(s), "\n")
+}
+
 // umamiWebsite picks the website UUID for a host: the first entry in the
 // websites list matching one of its domains, otherwise the default UUID.
+// Entries are separated by a newline or a semicolon.
 func umamiWebsite(def PluginDef, p models.Plugin, domains []string) string {
-	for _, entry := range strings.Split(def.Value(p, "websites"), ";") {
+	for _, entry := range listEntries(def.Value(p, "websites")) {
 		f := words(entry)
 		if len(f) != 2 {
 			continue

@@ -439,10 +439,10 @@ func TestResolvePluginPaths(t *testing.T) {
 	st := models.Settings{FileServerRoot: filepath.ToSlash(root)}
 	dir := st.PluginDir("coraza")
 	plugins := map[string]models.Plugin{
-		"geoip":  {Key: "geoip", Enabled: true, Settings: map[string]string{"db_path": "GeoLite2-Country.mmdb", "db_path_source": "folder"}},
+		"geoip":   {Key: "geoip", Enabled: true, Settings: map[string]string{"db_path": "GeoLite2-Country.mmdb", "db_path_source": "folder"}},
 		"transip": {Key: "transip", Enabled: true, Settings: map[string]string{"private_key": "/etc/caddy/transip.key"}},
-		"webdav": {Key: "webdav", Enabled: true},
-		"coraza": {Key: "coraza", Enabled: true},
+		"webdav":  {Key: "webdav", Enabled: true},
+		"coraza":  {Key: "coraza", Enabled: true},
 	}
 	got, err := resolvePluginPaths(plugins, st)
 	if err != nil {
@@ -516,6 +516,25 @@ func TestGenerateAnalyticsPlugins(t *testing.T) {
 	in.Plugins["umami"].Settings["website_uuid"] = ""
 	if _, err := Generate(in); err == nil || !strings.Contains(err.Error(), "a.example.com:8443") {
 		t.Errorf("expected missing website ID error, got %v", err)
+	}
+
+	in.Plugins["umami"].Settings["website_uuid"] = "default-id"
+	in.Plugins["umami"].Settings["websites"] = JoinList("b.example.com b-id\r\nwww.example.org www-id")
+	in.ProxyHosts = append(in.ProxyHosts, models.ProxyHost{
+		ID: 3, Domains: "www.example.org", Scheme: "auto", UpstreamScheme: "http", Destination: "app:80", Enabled: true,
+		HostLinks: models.HostLinks{Plugins: []string{"umami"}},
+	})
+	got, err = Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"website_uuid b-id", "website_uuid www-id"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in websites list:\n%s", want, got)
+		}
+	}
+	if got := ListLines("b.example.com b-id; www.example.org www-id"); got != "b.example.com b-id\nwww.example.org www-id" {
+		t.Errorf("ListLines = %q", got)
 	}
 }
 
