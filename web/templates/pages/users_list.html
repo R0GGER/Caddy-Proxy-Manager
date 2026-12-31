@@ -8,9 +8,9 @@
   <div class="col-lg-9 col-xl-10">
 <div class="card">
   <div class="table-responsive">
-    <table class="table table-vcenter card-table">
+    <table class="table table-vcenter card-table table-stack">
       <thead>
-        <tr><th data-sort>{{t "users.name"}}</th><th data-sort>{{t "users.email"}}</th><th data-sort>{{t "users.role"}}</th><th>{{t "users.groups"}}</th><th data-sort>{{t "users.language"}}</th><th data-sort="num">{{t "users.created"}}</th><th class="w-1"></th></tr>
+        <tr><th data-sort>{{t "users.name"}}</th><th data-sort>{{t "users.email"}}</th><th data-sort>{{t "users.role"}}</th><th>{{t "users.groups"}}</th><th class="d-none d-md-table-cell" data-sort>{{t "users.language"}}</th><th class="d-none d-md-table-cell" data-sort="num">{{t "users.created"}}</th><th class="w-1"></th></tr>
       </thead>
       <tbody>
       {{$names := .D.GroupNames}}
@@ -25,9 +25,9 @@
           </td>
           <td>{{.Email}}</td>
           <td>{{if .IsAdmin}}<span class="tag tag-header">{{t "role.admin"}}</span>{{else}}<span class="tag tag-meta" title="{{t "users.site_only_hint"}}"><i class="ti ti-lock icon me-1"></i>{{t "users.site_only"}}</span>{{end}}</td>
-          <td>{{range .GroupIDs}}{{with index $names .}}<span class="tag tag-meta">{{.}}</span>{{end}}{{else}}<span class="text-secondary">-</span>{{end}}</td>
-          <td class="text-secondary text-nowrap">{{$code := .Language}}{{range languages}}{{if eq .Code $code}}{{.Name}}{{end}}{{end}}{{if eq $code ""}}{{t "lang.auto"}}{{end}}</td>
-          <td class="text-secondary text-nowrap" data-sort-value="{{.CreatedAt}}">{{fmtTime .CreatedAt}}</td>
+          <td{{if .GroupIDs}} data-label="{{t "users.groups"}}"{{else}} class="d-none d-md-table-cell"{{end}}>{{range .GroupIDs}}{{with index $names .}}<span class="tag tag-meta">{{.}}</span>{{end}}{{else}}<span class="text-secondary">-</span>{{end}}</td>
+          <td class="text-secondary text-nowrap d-none d-md-table-cell">{{$code := .Language}}{{range languages}}{{if eq .Code $code}}{{.Name}}{{end}}{{end}}{{if eq $code ""}}{{t "lang.auto"}}{{end}}</td>
+          <td class="text-secondary text-nowrap d-none d-md-table-cell" data-sort-value="{{.CreatedAt}}">{{fmtTime .CreatedAt}}</td>
           <td>
             <div class="dropdown">
               <button type="button" class="btn btn-icon btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{t "common.actions"}}"><i class="ti ti-dots-vertical icon"></i></button>

@@ -65,14 +65,14 @@
   </form>
   {{end}}
   <div class="table-responsive">
-    <table class="table table-vcenter card-table cert-table">
+    <table class="table table-vcenter card-table table-stack cert-table">
       <thead>
         <tr>
           {{template "bulk-check-all"}}
           <th data-sort>{{t "certs.col_domains"}}</th>
           <th data-sort="num">{{t "certs.col_expires"}}</th>
           <th>{{t "certs.col_hosts"}}</th>
-          <th class="w-1" data-sort>{{t "hosts.status"}}</th>
+          <th class="w-1 d-none d-md-table-cell" data-sort>{{t "hosts.status"}}</th>
           <th class="w-1"></th>
         </tr>
       </thead>
@@ -95,14 +95,14 @@
             <div class="cert-life" title="{{fmtMinute .NotBefore}} &ndash; {{fmtMinute .NotAfter}}"><div class="cert-life-bar cert-life-{{.State}}" style="width: {{.Percent}}%"></div></div>
             <div class="cert-date">{{fmtMinute .NotAfter}}</div>
           </td>
-          <td data-filter-text>
+          <td data-filter-text{{if not .Hosts}} class="d-none d-md-table-cell"{{end}}>
             {{if .Hosts}}
             <div class="cert-hosts">
               {{range .Hosts}}<a class="cert-host" {{if .URL}}href="{{.URL}}" target="_blank" rel="noopener noreferrer"{{else if eq .Type "default"}}href="/error-pages"{{else}}href="/hosts/{{.Type}}"{{end}} title="{{tk "certs.host_type." .Type}}: {{.Domains}}"><i class="ti {{template "cert-host-icon" .Type}} icon"></i><span>{{.Domain}}</span></a>{{end}}
             </div>
             {{else}}<span class="text-secondary">&ndash;</span>{{end}}
           </td>
-          <td data-sort-value="{{.Status}}">
+          <td class="d-none d-md-table-cell" data-sort-value="{{.Status}}">
             <span class="status cert-status cert-status-{{.Status}}" data-tag="status">{{tk "certs.status." .Status}}</span>
           </td>
           <td>

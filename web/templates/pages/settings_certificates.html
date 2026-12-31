@@ -50,7 +50,7 @@
   </div>
   {{if .Certificates}}
   <div class="table-responsive">
-    <table class="table table-vcenter card-table">
+    <table class="table table-vcenter card-table table-stack">
       <thead>
         <tr><th>{{t "certs.name"}}</th><th>{{t "certs.col_domains"}}</th><th>{{t "certs.col_expires"}}</th><th class="w-1"></th></tr>
       </thead>
@@ -59,7 +59,7 @@
         <tr>
           <td>{{.Name}}</td>
           <td class="text-secondary">{{range $i, $d := .DomainList}}{{if $i}}, {{end}}<code>{{$d}}</code>{{end}}</td>
-          <td class="text-secondary text-nowrap">{{fmtTime .NotAfter}}</td>
+          <td class="text-secondary text-nowrap" data-label="{{t "certs.col_expires"}}">{{fmtTime .NotAfter}}</td>
           <td><a href="#" class="btn btn-sm" data-modal-url="/certificates/{{.ID}}/form?back=/global/certificates"><i class="ti ti-pencil icon"></i><span class="ms-1">{{t "certs.edit_replace"}}</span></a></td>
         </tr>
         {{end}}

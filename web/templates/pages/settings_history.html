@@ -2,10 +2,10 @@
 
 {{define "content"}}
 {{with .D}}
-<p class="text-secondary">{{t "history.intro"}}</p>
-<p class="text-secondary">{{t "history.intro_hidden"}}</p>
+<p class="text-secondary d-none d-md-block">{{t "history.intro"}}</p>
+<p class="text-secondary d-none d-md-block">{{t "history.intro_hidden"}}</p>
 <div class="card">
-  <div class="list-group list-group-flush">
+  <div class="list-group list-group-flush history-list">
     {{range .History}}
     <div class="list-group-item">
       <div class="row align-items-center">
@@ -19,7 +19,7 @@
           </div>
         </div>
         <div class="col-auto d-flex align-items-center gap-1">
-          <a href="/global/history/{{.ID}}" class="btn btn-sm btn-ghost-secondary">{{t "history.details"}}</a>
+          <a href="/global/history/{{.ID}}" class="btn btn-sm btn-ghost-secondary d-none d-md-inline-flex">{{t "history.details"}}</a>
           <form method="post" action="/global/history/{{.ID}}/rollback">
             <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
             <button type="submit" class="btn btn-sm btn-ghost-secondary" title="{{t "history.load_title"}}" data-confirm="{{t "history.confirm_load" .ID}}"><i class="ti ti-arrow-back-up icon"></i></button>

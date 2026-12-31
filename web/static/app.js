@@ -1598,6 +1598,20 @@
     sw.addEventListener('change', () => fields.forEach((field) => { field.disabled = !sw.checked; }));
   });
 
+  // On small screens the settings menu is a scrolling row: show the active page.
+  document.querySelectorAll('.settings-nav').forEach((nav) => {
+    const item = nav.querySelector('.active');
+    if (!item || nav.scrollWidth <= nav.clientWidth) return;
+    const box = nav.getBoundingClientRect(), rect = item.getBoundingClientRect();
+    nav.scrollLeft += rect.left - box.left - (box.width - rect.width) / 2;
+  });
+
+  // A [data-desktop-tab] is hidden on phones; when the URL opens it there, the
+  // first tab is shown instead.
+  document.querySelectorAll('[data-desktop-tab].active').forEach((tab) => {
+    if (!tab.offsetParent) tab.closest('.nav').querySelector('[data-bs-toggle="tab"]').click();
+  });
+
   initEditors(document);
   initColorPickers(document);
   initCopyButtons(document);

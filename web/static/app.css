@@ -1012,3 +1012,132 @@ tr:has(> .bulk-col input:checked) > td { background: var(--tblr-primary-lt); }
   opacity: 0; cursor: pointer;
 }
 .color-swatch-per-page { background: conic-gradient(var(--npm-green), var(--npm-orange), var(--npm-pink), var(--npm-blue), var(--npm-purple), var(--npm-indigo), var(--npm-teal), var(--npm-red), var(--npm-green)); }
+
+/* Below lg the Settings and Permissions menu sits above the page: one
+   scrolling row instead of a list that fills the screen. */
+@media (max-width: 991.98px) {
+  .settings-nav.list-group { flex-flow: row nowrap; overflow-x: auto; scrollbar-width: none; }
+  .settings-nav::-webkit-scrollbar { display: none; }
+  .settings-nav .list-group-item { flex: 0 0 auto; width: auto; border: 0; padding: .5rem .75rem; white-space: nowrap; }
+  .settings-nav .list-group-item.active { box-shadow: inset 0 -2px 0 var(--accent); }
+}
+
+/* Phones: the width at which the main menu collapses (Tabler md). */
+@media (max-width: 767.98px) {
+  /* Header on one line */
+  .navbar > .container-xl:has(> .navbar-toggler) { flex-wrap: nowrap; gap: .5rem; }
+  .navbar > .container-xl > .navbar-brand { flex: 1 1 auto; min-width: 0; margin: 0; justify-content: flex-start; font-size: 1rem; }
+  .navbar-brand > span { overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
+  .navbar > .container-xl > .navbar-nav { flex: 0 0 auto; margin: 0; }
+  .navbar > .container-xl > .navbar-nav > .nav-item { margin: 0 !important; }
+
+  /* Secondary page buttons show their icon only; the label stays readable for
+     screen readers. */
+  .page-header .btn-list { flex-wrap: nowrap; }
+  /* The buttons move below a title that does not fit next to them. */
+  .page-header .row > .col { min-width: min-content; }
+  .page-header .btn-list > .btn-outline-secondary > span,
+  .page-header .btn-list .btn-outline-primary > span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+
+  /* .table-stack: a row becomes a block with its cells below each other, the
+     checkbox on the left and the actions on the right. Hide less important
+     cells with d-none d-md-table-cell; data-label names a cell. */
+  .table-stack, .table-stack > tbody { display: block; }
+  .table-stack > thead { display: block; }
+  .table-stack:not(:has(th[data-sort])) > thead { display: none; }
+  .table-stack > thead > tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.25rem; padding: .5rem 1rem; background: var(--npm-surface-muted); border-bottom: 1px solid var(--npm-line); }
+  .table-stack > thead > tr > th { width: auto; padding: 0 !important; border: 0; background: none; }
+  .table-stack > thead > tr > th:not([data-sort], .bulk-col) { display: none; }
+  .table-stack > tbody > tr {
+    position: relative;
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+    padding: .625rem .5rem .625rem 1rem;
+    border-bottom: 1px solid var(--npm-line);
+  }
+  .table-stack > tbody > tr:last-child { border-bottom: 0; }
+  /* !important: Tabler pads the outer cells of a .card-table more specifically. */
+  .table-stack > tbody > tr > td { grid-column: 2; min-width: 0; width: auto; padding: .125rem 0 !important; border: 0; overflow-wrap: anywhere; }
+  .table-stack > thead > tr > th.bulk-col { min-width: 1.25rem; margin-right: -.5rem; }
+  .table-stack > tbody > tr > td.bulk-col { grid-column: 1; grid-row: 1 / span 6; min-width: 2rem; }
+  /* A row that starts with an icon: the cells below line up with the text next
+     to it. --lead is the width of the icon plus its gap. */
+  .table-stack > tbody > tr:has(.cert-source, .avatar) { --lead: 2.5rem; }
+  .table-stack > tbody > tr:has(.lead-icon) { --lead: 1.75rem; }
+  .table-stack > tbody > tr:has(.domain-list .favicon) { --lead: 1.5rem; }
+  .table-stack > tbody > tr:has(.domain-list .health-dot) { --lead: 1rem; }
+  .table-stack > tbody > tr:has(.domain-list .health-dot):has(.domain-list .favicon) { --lead: 2.5rem; }
+  .table-stack > tbody > tr > td:not(.bulk-col) ~ td:not(:last-child),
+  .table-stack > tbody > tr > td:has(.lead-icon) { padding-left: var(--lead, 0) !important; }
+  .table-stack td:has(.lead-icon) { position: relative; }
+  .table-stack .lead-icon { position: absolute; left: 0; }
+  .table-stack > tbody > tr > td:last-child { grid-column: 3; grid-row: 1 / span 6; padding-left: .5rem !important; }
+  .table-stack > tbody > tr > td[colspan]:first-child { grid-column: 1 / -1; grid-row: auto; padding: 1rem 0 !important; }
+  .table-stack > tbody > tr:has(> .bulk-col input:checked) { background: var(--tblr-primary-lt); }
+  .table-stack > tbody > tr:has(> .bulk-col input:checked) > td { background: none; }
+  .table-stack td[data-label]::before { content: attr(data-label) ": "; color: var(--npm-muted); font-size: .75rem; }
+  .table-stack td[data-label] > div { display: inline; }
+  .table-stack td[data-label] .tag { white-space: normal; }
+
+  /* Host lists: source above destination */
+  /* As high as a "+N" tag, so the icon sits at the same height in every row. */
+  .host-table .domain-links { min-height: 1.5rem; }
+  .host-table .domain-links a { font-weight: 600; }
+  .host-table .domain-links .tag { padding-top: 0; padding-bottom: 0; }
+  .host-table .domain-list > .d-flex { align-items: flex-start !important; }
+  .host-table .domain-list .favicon { margin-top: .3125rem; }
+  .host-table .domain-list .health-dot { margin-top: .5625rem; }
+  .host-table td:has(> .health-bar) { position: static; }
+  .host-table .dest-line { font-size: .8125rem; }
+  .host-table .dest-line > .health-dot { margin-left: calc(-1 * var(--lead, 0rem)); margin-right: calc(var(--lead, 1rem) - .75rem); }
+  .host-table .dest-link { color: var(--tblr-secondary); }
+  .host-table .dest-line > .tag { display: none; }
+  .host-table .drag-handle { display: none; }
+  .host-table > tbody > tr.list-sep { padding-top: .25rem; padding-bottom: .25rem; background: color-mix(in srgb, var(--sep) 16%, var(--tblr-bg-surface, #fff)); box-shadow: inset 3px 0 0 var(--sep); }
+  .host-table > tbody > tr.list-sep > td { padding-top: 0 !important; padding-bottom: 0 !important; background: none; box-shadow: none; }
+  .host-table.list-sorted > tbody > tr.list-sep { display: none; }
+
+  /* One side margin for card headers, bodies, footers, lists and stacked rows */
+  .page-body .card { --tblr-card-spacer-x: 1rem; --tblr-card-cap-padding-x: 1rem; }
+  .page-body .card > .list-group { --tblr-list-group-item-padding-x: 1rem; }
+
+  /* List toolbars */
+  .host-search, .host-toolbar .host-search { flex: 1 1 12rem; width: auto; min-width: 0; }
+  .host-toolbar-tools > .host-filter-select,
+  .card-header > .host-filter-select { flex: 1 1 40%; width: auto; min-width: 0; }
+  .host-toolbar-tools > form:has(.host-sort) { flex: 1 1 100%; }
+  .host-sort { width: 100%; }
+
+  .card-footer:has(> .pagination) { flex-wrap: wrap; gap: .5rem; }
+  .card-footer.text-end > .btn { width: 100%; }
+  .card-header:has(> .card-actions) { flex-wrap: wrap; gap: .5rem; }
+
+  /* Host form: more room for the destination than for its scheme */
+  .modal .input-group > .form-select:has(~ .form-control) { flex: 0 1 34%; max-width: 34% !important; }
+
+  /* Certificates */
+  .cert-table > tbody > tr { align-items: start; }
+  .cert-table td:has(> .cert-life) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; }
+  .cert-table .cert-life { order: 1; width: 100%; margin-bottom: 0; }
+  .cert-hosts { max-width: none; }
+
+  /* Audit logs */
+  .history-list .badge,
+  .card-body > .d-flex > .badge { max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+  .history-diff-no { width: 2rem; }
+  .history-diff-sep { padding-left: 4.5rem; }
+
+  /* Logs: the filters in pairs, the console as high as the screen allows */
+  .logs-card > .card-header > .card-title { width: 100%; }
+  .logs-source, .logs-search { flex: 1 1 100%; width: auto; }
+  .logs-level, .logs-limit { flex: 1 1 40%; width: auto; }
+  .logs-search { order: 1; }
+  .logs-card > .card-header > .btn-list { order: 2; flex: 1 1 100%; flex-wrap: wrap; }
+  .logs-card > .card-header > .btn-list > .btn { flex: 1 1 auto; padding-left: .5rem; padding-right: .5rem; }
+  .logs-console { height: 70vh; height: 70dvh; padding: .5rem .75rem; font-size: .6875rem; }
+
+  /* Plugins: name and state on one line */
+  .plugin-accordion .plugin-head { grid-template-columns: 1.5rem minmax(0, 1fr) auto auto; margin-right: 0; }
+  .plugin-accordion .plugin-name { white-space: normal; }
+}

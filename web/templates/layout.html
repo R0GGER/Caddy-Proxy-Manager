@@ -118,7 +118,7 @@
                 <a class="dropdown-item {{if eq .Active "headers"}}active{{end}}" href="/headers"><i class="ti ti-list-details icon"></i><span class="ms-2">{{t "nav.headers"}}</span></a>
                 <a class="dropdown-item {{if eq .Active "snippets"}}active{{end}}" href="/snippets"><i class="ti ti-code icon"></i><span class="ms-2">{{t "nav.snippets"}}</span></a>
                 <a class="dropdown-item {{if eq .Active "option-plugins"}}active{{end}}" href="/options/plugins"><i class="ti ti-plug icon"></i><span class="ms-2">{{t "nav.plugins"}}</span></a>
-                <a class="dropdown-item {{if eq .Active "error-pages"}}active{{end}}" href="/error-pages"><i class="ti ti-alert-triangle icon"></i><span class="ms-2">{{t "nav.error_pages"}}</span></a>
+                <a class="dropdown-item d-none d-md-flex {{if eq .Active "error-pages"}}active{{end}}" href="/error-pages"><i class="ti ti-alert-triangle icon"></i><span class="ms-2">{{t "nav.error_pages"}}</span></a>
               </div>
             </li>
             <li class="nav-item {{if eq .Active "certificates"}}active{{end}}">
@@ -451,7 +451,7 @@
 
 {{define "host-filter"}}
 <div class="card-header flex-column align-items-stretch gap-2 host-toolbar" data-view-tools>
-  <script>try{if(localStorage.getItem('view-tools:'+location.pathname)==='off')document.currentScript.parentElement.classList.add('tools-off')}catch(_){}</script>
+  <script>try{var v=localStorage.getItem('view-tools:'+location.pathname);if(v==='off'||(!v&&matchMedia('(max-width: 767.98px)').matches))document.currentScript.parentElement.classList.add('tools-off')}catch(_){}</script>
   <div class="d-flex align-items-center gap-2">
     <div class="input-icon host-search">
       <span class="input-icon-addon"><i class="ti ti-search icon"></i></span>

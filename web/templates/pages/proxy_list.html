@@ -13,14 +13,14 @@
 <div class="card bulk-off" data-host-filter>
   {{if .D.ProxyHosts}}{{template "host-filter" $}}{{template "host-bulk-bar" $}}{{end}}
   <div class="table-responsive">
-    <table class="table table-vcenter card-table"{{if $manual}} data-host-order="/hosts/proxy/order"{{end}}>
+    <table class="table table-vcenter card-table table-stack host-table"{{if $manual}} data-host-order="/hosts/proxy/order"{{end}}>
       <thead>
         <tr>
           {{template "bulk-check-all"}}
           <th class="col-source" data-sort>{{t "hosts.source"}}</th>
           <th class="col-dest" data-sort>{{t "hosts.destination"}}</th>
-          <th class="col-links" data-sort>{{t "hosts.col_links"}}</th>
-          <th class="w-1 text-center" data-sort="num">{{t "hosts.status"}}</th>
+          <th class="col-links d-none d-md-table-cell" data-sort>{{t "hosts.col_links"}}</th>
+          <th class="w-1 text-center d-none d-md-table-cell" data-sort="num">{{t "hosts.status"}}</th>
           <th class="w-1"></th>
         </tr>
       </thead>
@@ -48,13 +48,13 @@
               <a href="{{.DestinationURL}}" target="_blank" rel="noopener noreferrer" class="dest-link" title="{{.DestinationURL}}">{{.DestinationURL}}</a>
             </div>
           </td>
-          <td>
+          <td class="d-none d-md-table-cell">
             <div class="fit-line" data-fit>
               {{template "host-tags" ($.D.Tags .HostLinks)}}
               {{if .ExtraConfig}}<span class="tag tag-meta">{{t "hosts.tag_advanced"}}</span>{{end}}
             </div>
           </td>
-          <td class="text-center" data-sort-value="{{if .Enabled}}1{{else}}0{{end}}">{{template "status-badge" .Enabled}}</td>
+          <td class="text-center d-none d-md-table-cell" data-sort-value="{{if .Enabled}}1{{else}}0{{end}}">{{template "status-badge" .Enabled}}</td>
           <td>
             <div class="dropdown">
               <button type="button" class="btn btn-icon btn-ghost-secondary" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="{{t "common.actions"}}"><i class="ti ti-dots-vertical icon"></i></button>

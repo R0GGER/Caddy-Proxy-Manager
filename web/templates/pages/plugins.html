@@ -8,7 +8,7 @@
   <ul class="nav nav-tabs card-header-tabs" role="tablist">
     <li class="nav-item" role="presentation"><a href="#tab-plugin-hosts" class="nav-link{{if not (or .Manage .Upload)}} active{{end}}" data-bs-toggle="tab" role="tab"><i class="ti ti-server icon me-2"></i>{{t "plugin_options.tab_hosts"}}</a></li>
     <li class="nav-item" role="presentation"><a href="#tab-plugin-manage" class="nav-link{{if .Manage}} active{{end}}" data-bs-toggle="tab" role="tab"><i class="ti ti-settings icon me-2"></i>{{t "plugin_options.manage"}}</a></li>
-    <li class="nav-item" role="presentation"><a href="#tab-plugin-upload" class="nav-link{{if .Upload}} active{{end}}" data-bs-toggle="tab" role="tab"><i class="ti ti-upload icon me-2"></i>{{t "plugin_options.tab_upload"}}</a></li>
+    <li class="nav-item d-none d-md-block" role="presentation"><a href="#tab-plugin-upload" class="nav-link{{if .Upload}} active{{end}}" data-desktop-tab data-bs-toggle="tab" role="tab"><i class="ti ti-upload icon me-2"></i>{{t "plugin_options.tab_upload"}}</a></li>
   </ul>
 </div>
 <div class="card-body tab-content">
@@ -214,8 +214,8 @@
         </div>
         {{end}}
 
-        <div class="d-flex justify-content-between align-items-center">
-          <span>{{t "plugins.developer" ""}}<a href="{{.DevURL}}" target="_blank" rel="noopener">{{.DevURL}}</a></span>
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+          <span class="text-break">{{t "plugins.developer" ""}}<a href="{{.DevURL}}" target="_blank" rel="noopener">{{.DevURL}}</a></span>
           <div class="btn-list">
             {{if eq $plugin "geoip"}}
             <button type="submit" name="geoip_download" value="on" class="btn"><i class="ti ti-cloud-download icon"></i><span class="ms-1">{{t "plugins.geoip_download"}}</span></button>
