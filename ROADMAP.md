@@ -28,7 +28,9 @@ More ready-to-use snippets in the built-in catalog, which you can enable with a 
 In the host lists, the **Headers / Snippets / Plugins** column now shows a few badges followed by a counter such as `+4`.
 A popover on that column will list every header set, snippet and plugin of a host, grouped by type, for a clearer overview without opening the host.
 
-## Mobile view
+# Done!
+
+## Mobile view 
 
 A layout of the CPM backend that stays usable on phones and small tablets.
 Navigation, host lists, forms and tables should fit a narrow screen, so you can check hosts, certificates and logs without a desktop browser.

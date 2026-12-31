@@ -48,7 +48,7 @@
           </td>
           <td class="d-none d-md-table-cell"><span class="tag {{if and (ge .StatusCode 300) (lt .StatusCode 400)}}tag-snippet{{else}}tag-warn{{end}}">{{.StatusCode}}</span></td>
           <td class="d-none d-md-table-cell">
-            <div class="fit-line" data-fit>
+            <div class="fit-line" data-fit data-tags-popover>
               {{template "host-tags" ($.D.Tags .HostLinks)}}
             </div>
           </td>

@@ -49,9 +49,9 @@
             </div>
           </td>
           <td class="d-none d-md-table-cell">
-            <div class="fit-line" data-fit>
+            <div class="fit-line" data-fit data-tags-popover>
               {{template "host-tags" ($.D.Tags .HostLinks)}}
-              {{if .ExtraConfig}}<span class="tag tag-meta">{{t "hosts.tag_advanced"}}</span>{{end}}
+              {{if .ExtraConfig}}<span class="tag tag-meta" data-group="{{t "proxy.tab_advanced"}}" data-item="{{t "proxy.extra_config"}}">{{t "hosts.tag_advanced"}}</span>{{end}}
             </div>
           </td>
           <td class="text-center d-none d-md-table-cell" data-sort-value="{{if .Enabled}}1{{else}}0{{end}}">{{template "status-badge" .Enabled}}</td>

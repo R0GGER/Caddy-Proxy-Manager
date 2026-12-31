@@ -447,7 +447,7 @@
   <span class="source-link"><span class="source-text">example.com</span><span class="{{$b.BadgeClass}}"{{with $b.BadgeDotHex}} style="{{if $b.IsIcon}}color: {{.}}{{else if $b.IsDot}}--tblr-status-color: {{.}}{{else}}--badge: {{.}}; --badge-fg: {{$b.BadgeHexFG}}{{end}}"{{end}} data-badge-preview {{if not $b.HasBadge}}hidden{{end}}>{{if and (not $b.IsDot) (not $b.IsIcon)}}{{$b.BadgeText}}{{end}}</span></span>
 </div>
 {{end}}
-{{define "host-tags"}}{{range .}}<span class="tag tag-{{.Kind}}" data-tag="{{.Kind}}"{{if .Always}} title="{{t "hosttabs.always_active"}}"{{end}}>{{if eq .Kind "access"}}<i class="ti ti-lock-access me-1" aria-hidden="true"></i>{{end}}{{.Name}}</span>{{end}}{{end}}
+{{define "host-tags"}}{{range .}}<span class="tag tag-{{.Kind}}" data-group="{{if eq .Kind "header"}}{{t "nav.headers"}}{{else if eq .Kind "snippet"}}{{t "nav.snippets"}}{{else if eq .Kind "plugin"}}{{t "nav.plugins"}}{{else}}{{t "nav.access_rules"}}{{end}}" data-tag="{{.Kind}}"{{if .Always}} title="{{t "hosttabs.always_active"}}"{{end}}>{{if eq .Kind "access"}}<i class="ti ti-lock-access me-1" aria-hidden="true"></i>{{end}}{{.Name}}</span>{{end}}{{end}}
 
 {{define "host-filter"}}
 <div class="card-header flex-column align-items-stretch gap-2 host-toolbar" data-view-tools>

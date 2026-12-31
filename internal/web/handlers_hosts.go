@@ -103,8 +103,11 @@ type hostTag struct {
 	Always     bool
 }
 
-// Tags lists the apply-to-all tags the host does not exclude, followed by
-// those enabled on the host.
+// tagKinds is the order of the tag kinds on a row.
+var tagKinds = []string{"header", "snippet", "plugin", "access"}
+
+// Tags lists the tags active on the host in the order of tagKinds. Within a
+// kind, the apply-to-all tags the host does not exclude come first.
 func (d hostListData) Tags(l models.HostLinks) []hostTag {
 	excluded := map[hostTag]bool{}
 	for _, id := range l.ExcludedHeaderSetIDs {
@@ -146,6 +149,9 @@ func (d hostListData) Tags(l models.HostLinks) []hostTag {
 	for _, id := range l.AccessRuleIDs {
 		add("access", d.AccessNames[id])
 	}
+	slices.SortStableFunc(out, func(a, b hostTag) int {
+		return slices.Index(tagKinds, a.Kind) - slices.Index(tagKinds, b.Kind)
+	})
 	return out
 }
 

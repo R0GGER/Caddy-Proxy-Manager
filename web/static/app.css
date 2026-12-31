@@ -476,9 +476,10 @@ code {
 .favicon.is-missing img { display: none; }
 /* One line of items; app.js hides what does not fit and adds a "+N" tag.
    width: 0 keeps the content from widening the table column. */
-.col-source { width: 28%; }
-.col-dest { width: 30%; }
-.col-links { width: 24%; }
+.col-source { width: 34%; }
+/* As wide as the longest destination (up to the max-width of .dest-line);
+   .col-links has no width, so it gets the space that is left. */
+.col-dest { width: 1%; }
 .fit-cell { flex: 1 1 auto; min-width: 0; }
 .fit-line {
   display: flex;
@@ -498,6 +499,20 @@ code {
   text-overflow: ellipsis;
 }
 .fit-more { cursor: default; }
+/* Popover on "+N" with the hidden headers, snippets and plugins, grouped by type */
+.fit-more[tabindex] { cursor: pointer; }
+.fit-more[tabindex]:focus { outline: none; }
+.fit-more[tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tags-popover { --tblr-popover-max-width: 24rem; }
+.tags-popover .popover-body { min-width: 9rem; padding: .75rem 1rem; color: var(--npm-ink); }
+.tags-popover-group + .tags-popover-group { margin-top: .625rem; padding-top: .625rem; border-top: 1px solid var(--npm-line); }
+.tags-popover-title {
+  margin-bottom: .25rem;
+  color: var(--tblr-secondary); font-size: .6875rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+}
+.tags-popover-item { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .75rem; padding: .1rem 0; font-size: .8125rem; }
+.tags-popover-name { font-weight: 500; overflow-wrap: anywhere; }
+.tags-popover-note { color: var(--tblr-secondary); font-size: .75rem; }
 .dest-link { color: var(--npm-ink); text-decoration: none; }
 .dest-link:hover { color: var(--npm-ink); text-decoration: underline; }
 /* Destination on one line: the link truncates, trailing tags stay visible. */
@@ -508,6 +523,10 @@ code {
   width: 0;
   min-width: 100%;
   white-space: nowrap;
+}
+@media (min-width: 768px) {
+  .host-table .col-source, .host-table .domain-list { padding-right: 2rem; }
+  .host-table .dest-line { width: max-content; min-width: 0; max-width: min(22rem, 24vw); }
 }
 .dest-line > * { flex: 0 0 auto; margin: 0; }
 .dest-line > .dest-link {

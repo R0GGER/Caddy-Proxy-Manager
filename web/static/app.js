@@ -463,7 +463,9 @@
   // hidden and a "+N" tag lists them in its tooltip.
   function fitLine(el) {
     el.classList.remove('is-fitted');
-    el.querySelector(':scope > .fit-more')?.remove();
+    const old = el.querySelector(':scope > .fit-more');
+    if (old) popoverClass()?.getInstance(old)?.dispose();
+    old?.remove();
     const items = Array.from(el.children);
     items.forEach((i) => { i.hidden = false; });
     if (el.scrollWidth <= el.clientWidth) return;
@@ -476,10 +478,57 @@
       hidden.unshift(items[i].textContent.trim());
       more.textContent = '+' + hidden.length;
     }
-    if (hidden.length) more.title = hidden.join(', ');
-    else more.remove();
+    if (!hidden.length) more.remove();
+    else if (!el.hasAttribute('data-tags-popover') || !popoverClass()) more.title = hidden.join(', ');
+    else initTagsPopover(more, items.filter((i) => i.hidden));
     el.classList.add('is-fitted');
   }
+
+  function popoverClass() {
+    return window.tabler?.Popover || window.tabler?.bootstrap?.Popover || window.bootstrap?.Popover;
+  }
+
+  // The "+N" tag of a [data-tags-popover] line lists the hidden tags in a
+  // popover, grouped by their data-group. data-item replaces the text of a tag
+  // and its title becomes a note. Hover or focus opens it, a click keeps it open.
+  function initTagsPopover(more, tags) {
+    const node = (tag, cls, text = '') => {
+      const n = document.createElement(tag);
+      n.className = cls;
+      n.textContent = text;
+      return n;
+    };
+    const groups = new Map();
+    tags.forEach((tag) => {
+      const item = node('li', 'tags-popover-item');
+      item.append(node('span', 'tags-popover-name', tag.dataset.item || tag.textContent.trim()));
+      if (tag.title) item.append(node('span', 'tags-popover-note', tag.title));
+      const name = tag.dataset.group || '';
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(item);
+    });
+    const content = node('div', 'tags-popover-groups');
+    groups.forEach((items, name) => {
+      const group = node('div', 'tags-popover-group');
+      const list = node('ul', 'list-unstyled m-0');
+      list.append(...items);
+      group.append(node('div', 'tags-popover-title', name), list);
+      content.append(group);
+    });
+    more.tabIndex = 0;
+    const popover = new (popoverClass())(more, {
+      content,
+      html: true,
+      container: 'body',
+      customClass: 'tags-popover',
+      placement: 'bottom',
+      fallbackPlacements: ['top', 'left'],
+      trigger: 'hover focus',
+      delay: { show: 150, hide: 100 },
+    });
+    more.addEventListener('keydown', (e) => { if (e.key === 'Escape') popover.hide(); });
+  }
+
   if (window.ResizeObserver) {
     const fitObserver = new ResizeObserver((entries) => entries.forEach((e) => fitLine(e.target)));
     document.querySelectorAll('[data-fit]').forEach((el) => fitObserver.observe(el));
