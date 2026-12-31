@@ -266,7 +266,7 @@ var Plugins = []PluginDef{
 		Module:   "github.com/jonaharagon/caddy-umami",
 		PerHost:  true,
 		Fields: []PluginField{
-			{Key: "event_endpoint", Type: "text", Placeholder: "https://umami.example.com/api/send"},
+			{Key: "event_endpoint", Type: "text", Placeholder: "http://172.17.0.1:3000"},
 			{Key: "website_uuid", Type: "text"},
 			{Key: "websites", Type: "textarea", Placeholder: "example.com <uuid>\nshop.example.com <uuid>"},
 			{Key: "trusted_ip_header", Type: "text", Placeholder: "CF-Connecting-IP"},

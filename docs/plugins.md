@@ -115,7 +115,7 @@ Add the site in Plausible, enable the plugin and switch it on per host. Static f
 
 | Field | Default | Notes |
 |---|---|---|
-| Plausible URL | `https://plausible.io` | Change it when you host Plausible yourself |
+| Plausible URL | `https://plausible.io` | Keep the default for Plausible's cloud service. If you host Plausible yourself, enter its internal address with port, the same as the destination of its proxy host, for example `http://172.17.0.1:8000`. With the public domain all visitors can get the IP and country of your server. The plugin rejects names without a dot, such as `http://plausible:8000`. `/api/event` is added automatically |
 | Site domain | *optional* | Empty: each host reports as its first domain. Filled in: all hosts report to this site |
 
 ### Umami Analytics
@@ -124,7 +124,7 @@ Add the website in Umami, copy its website ID, enable the plugin and switch it o
 
 | Field | Default | Notes |
 |---|---|---|
-| Umami URL | required | Address of your Umami; `/api/send` is added automatically |
+| Umami URL | required | If you host Umami yourself, enter its internal address with port, the same as the destination of its proxy host, for example `http://172.17.0.1:3000`. With the public domain all visitors can get the IP and country of your server. `/api/send` is added automatically |
 | Default website ID | | Used for hosts not listed under **Websites per domain** |
 | Websites per domain | *optional* | One mapping per line: `example.com <id>` |
 | Visitor IP header | *optional* | For example `CF-Connecting-IP` behind Cloudflare |
