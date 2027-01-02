@@ -234,10 +234,13 @@ func TestEndToEnd(t *testing.T) {
 	}
 	if body := c.get("/options/plugins?tab=manage&open=umami", http.StatusOK); !strings.Contains(body, `<textarea class="form-control font-monospace" id="umami-websites"`) {
 		t.Fatalf("umami websites field should be a multiline box: %s", body)
+	} else if !strings.Contains(body, `name="device_detection" checked`) || !strings.Contains(body, `id="umami-client_ip_header"`) {
+		t.Fatalf("umami extra options missing: %s", body)
 	}
 	c.post("/options/plugins/umami", url.Values{
 		"event_endpoint": {"https://umami.example.com"}, "website_uuid": {"default-id"},
-		"websites": {"b.example.com b-id\nwww.example.org www-id"},
+		"websites": {"b.example.com b-id\nwww.example.org www-id"}, "client_ip_header": {"X-Real-IP"},
+		"device_detection": {"on"},
 	}, http.StatusSeeOther)
 	if plugins, _ := store.ListPlugins(); plugins["umami"].Settings["websites"] != "b.example.com b-id; www.example.org www-id" {
 		t.Fatalf("umami websites not stored as one line: %q", plugins["umami"].Settings["websites"])

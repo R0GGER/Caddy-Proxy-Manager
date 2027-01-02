@@ -23,10 +23,8 @@ This still needs some research into which templates are feasible and actually us
 
 More ready-to-use snippets in the built-in catalog, which you can enable with a single click.
 
-## Popovers for headers, snippets and plugins
 
-In the host lists, the **Headers / Snippets / Plugins** column now shows a few badges followed by a counter such as `+4`.
-A popover on that column will list every header set, snippet and plugin of a host, grouped by type, for a clearer overview without opening the host.
+---
 
 # Done!
 
@@ -34,3 +32,8 @@ A popover on that column will list every header set, snippet and plugin of a hos
 
 A layout of the CPM backend that stays usable on phones and small tablets.
 Navigation, host lists, forms and tables should fit a narrow screen, so you can check hosts, certificates and logs without a desktop browser.
+
+## Popovers for headers, snippets and plugins
+
+In the host lists, the **Headers / Snippets / Plugins** column now shows a few badges followed by a counter such as `+4`.
+A popover on that column will list every header set, snippet and plugin of a host, grouped by type, for a clearer overview without opening the host.

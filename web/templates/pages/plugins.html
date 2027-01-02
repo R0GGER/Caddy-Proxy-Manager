@@ -160,7 +160,7 @@
 
         {{range .Fields}}
         <div class="mb-3">
-          <label class="form-label" for="{{$plugin}}-{{.Key}}">{{tk "plugin." $plugin ".field." .Key ".label"}}</label>
+          {{if ne .Type "checkbox"}}<label class="form-label" for="{{$plugin}}-{{.Key}}">{{tk "plugin." $plugin ".field." .Key ".label"}}</label>{{end}}
           {{if .Path}}
           {{$key := .Key}}
           <select class="form-select mb-2" name="{{.Key}}_source" aria-label="{{tk "plugin." $plugin ".field." .Key ".label"}}">
@@ -205,6 +205,11 @@
             </span>
             <input type="text" class="form-control" id="{{$plugin}}-{{.Key}}" value="{{.Default}}" readonly>
           </div>
+          {{else if eq .Type "checkbox"}}
+          <label class="form-check mb-0">
+            <input class="form-check-input" type="checkbox" id="{{$plugin}}-{{.Key}}" name="{{.Key}}" {{if .On}}checked{{end}}>
+            <span class="form-check-label">{{tk "plugin." $plugin ".field." .Key ".label"}}</span>
+          </label>
           {{else if eq .Type "textarea"}}
           <textarea class="form-control font-monospace" id="{{$plugin}}-{{.Key}}" name="{{.Key}}" rows="4" placeholder="{{or .Placeholder .Default}}" spellcheck="false">{{or .Value .Default}}</textarea>
           {{else}}

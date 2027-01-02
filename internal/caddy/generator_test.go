@@ -489,7 +489,8 @@ func TestGenerateAnalyticsPlugins(t *testing.T) {
 		"plausible": {Key: "plausible", Enabled: true},
 		"umami": {Key: "umami", Enabled: true, Settings: map[string]string{
 			"event_endpoint": "https://umami.example.net/", "website_uuid": "default-id",
-			"websites": "b.example.com b-id", "trusted_ip_header": "CF-Connecting-IP"}},
+			"websites": "b.example.com b-id", "trusted_ip_header": "CF-Connecting-IP",
+			"client_ip_header": "X-Real-IP"}},
 	}
 	in.ProxyHosts = []models.ProxyHost{
 		{ID: 1, Domains: "a.example.com:8443", Scheme: "auto", UpstreamScheme: "http", Destination: "app:80", Enabled: true,
@@ -505,7 +506,8 @@ func TestGenerateAnalyticsPlugins(t *testing.T) {
 		"order plausible before reverse_proxy",
 		"order umami before reverse_proxy",
 		"plausible {\n\t\tdomain_name a.example.com\n\t\tbase_url https://plausible.io\n\t}",
-		"umami {\n\t\tevent_endpoint https://umami.example.net/api/send\n\t\twebsite_uuid default-id\n\t\ttrusted_ip_header CF-Connecting-IP\n\t}",
+		"@cpm_umami {\n\t\tmethod GET\n\t\theader Accept *text/html*\n\t}",
+		"umami @cpm_umami {\n\t\tevent_endpoint https://umami.example.net/api/send\n\t\twebsite_uuid default-id\n\t\ttrusted_ip_header CF-Connecting-IP\n\t\tclient_ip_header X-Real-IP\n\t\tdevice_detection\n\t}",
 		"website_uuid b-id",
 	} {
 		if !strings.Contains(got, want) {
@@ -535,6 +537,15 @@ func TestGenerateAnalyticsPlugins(t *testing.T) {
 	}
 	if got := ListLines("b.example.com b-id; www.example.org www-id"); got != "b.example.com b-id\nwww.example.org www-id" {
 		t.Errorf("ListLines = %q", got)
+	}
+
+	in.Plugins["umami"].Settings["device_detection"] = "off"
+	got, err = Generate(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "device_detection") {
+		t.Errorf("device_detection should be omitted when switched off:\n%s", got)
 	}
 }
 

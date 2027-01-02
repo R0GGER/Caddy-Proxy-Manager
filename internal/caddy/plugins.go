@@ -12,7 +12,7 @@ import (
 
 type PluginField struct {
 	Key         string
-	Type        string // text, textarea, password, number, select
+	Type        string // text, textarea, password, number, select, checkbox
 	Options     []string
 	Default     string
 	Placeholder string
@@ -202,6 +202,19 @@ func FieldOn(p models.Plugin, key string) bool {
 	return p.Settings[key+"_enabled"] != "off"
 }
 
+// CheckboxOn reports whether a checkbox field is ticked. A missing value
+// follows Default: "on" means the box starts ticked.
+func CheckboxOn(p models.Plugin, f PluginField) bool {
+	switch p.Settings[f.Key] {
+	case "on":
+		return true
+	case "off":
+		return false
+	default:
+		return f.Default == "on"
+	}
+}
+
 // dnsPlugins indexes the DNS plugins; filled in init to avoid an initialization cycle.
 var dnsPlugins = map[string]PluginDef{}
 
@@ -270,6 +283,8 @@ var Plugins = []PluginDef{
 			{Key: "website_uuid", Type: "text"},
 			{Key: "websites", Type: "textarea", Placeholder: "example.com <uuid>\nshop.example.com <uuid>"},
 			{Key: "trusted_ip_header", Type: "text", Placeholder: "CF-Connecting-IP"},
+			{Key: "client_ip_header", Type: "text", Placeholder: "X-Real-IP"},
+			{Key: "device_detection", Type: "checkbox", Default: "on"},
 		},
 		Global: func(def PluginDef, p models.Plugin, in Input) ([]string, error) {
 			if def.Value(p, "event_endpoint") == "" {
@@ -307,7 +322,21 @@ var Plugins = []PluginDef{
 			if v := def.Value(p, "trusted_ip_header"); v != "" {
 				lines = append(lines, "\ttrusted_ip_header "+quote(v))
 			}
-			return []string{"umami {\n" + strings.Join(lines, "\n") + "\n}"}
+			if v := def.Value(p, "client_ip_header"); v != "" {
+				lines = append(lines, "\tclient_ip_header "+quote(v))
+			}
+			for _, f := range def.Fields {
+				if f.Key == "device_detection" && CheckboxOn(p, f) {
+					lines = append(lines, "\tdevice_detection")
+				}
+			}
+			// The plugin counts every path without a file extension, so API
+			// polls and health checks would become page views. Only browser
+			// navigations ask for HTML.
+			return []string{
+				"@cpm_umami {\n\tmethod GET\n\theader Accept *text/html*\n}",
+				"umami @cpm_umami {\n" + strings.Join(lines, "\n") + "\n}",
+			}
 		},
 	},
 

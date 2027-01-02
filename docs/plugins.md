@@ -120,14 +120,16 @@ Add the site in Plausible, enable the plugin and switch it on per host. Static f
 
 ### Umami Analytics
 
-Add the website in Umami, copy its website ID, enable the plugin and switch it on per host. Only pages are counted: URLs without extension, `.htm`, `.html` or `.php`.
+Add the website in Umami, copy its website ID, enable the plugin and switch it on per host. Only page loads are counted: GET requests whose `Accept` header includes `text/html`. API polling, health checks and static files are skipped. Of those page loads, only URLs without extension, `.htm`, `.html` or `.php` are sent.
 
 | Field | Default | Notes |
 |---|---|---|
 | Umami URL | required | If you host Umami yourself, enter its internal address with port, the same as the destination of its proxy host, for example `http://172.17.0.1:3000`. With the public domain all visitors can get the IP and country of your server. `/api/send` is added automatically |
 | Default website ID | | Used for hosts not listed under **Websites per domain** |
 | Websites per domain | *optional* | One mapping per line: `example.com <id>` |
-| Visitor IP header | *optional* | For example `CF-Connecting-IP` behind Cloudflare |
+| Visitor IP header | *optional* | Incoming header with the real visitor IP when another proxy sits in front of Caddy, for example `CF-Connecting-IP` behind Cloudflare |
+| Client IP header | *optional* | Extra header sent to Umami with the visitor IP, alongside `X-Forwarded-For`. Use `X-Real-IP` when Umami has `CLIENT_IP_HEADER` set to that name |
+| Device detection | on | Estimates mobile, tablet or desktop from browser headers. Server-side tracking has no screen size otherwise |
 
 Every host that uses Umami needs a website ID, either from the list or the default.
 

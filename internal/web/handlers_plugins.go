@@ -123,6 +123,9 @@ func (s *Server) pluginsPage(w http.ResponseWriter, r *http.Request) {
 		for _, f := range def.Fields {
 			pf := pluginField{PluginField: f, HasSet: p.Settings[f.Key] != "", On: caddy.FieldOn(p, f.Key),
 				HasHelp: i18n.Has("plugin." + def.Key + ".field." + f.Key + ".help")}
+			if f.Type == "checkbox" {
+				pf.On = caddy.CheckboxOn(p, f)
+			}
 			if f.Setting != "" {
 				pf.HasSet = globals[f.Setting] != ""
 			}
@@ -210,6 +213,10 @@ func (s *Server) pluginSave(w http.ResponseWriter, r *http.Request) {
 	for _, f := range def.Fields {
 		if f.Toggle {
 			p.Settings[f.Key+"_enabled"] = map[bool]string{true: "on", false: "off"}[r.PostFormValue(f.Key+"_enabled") == "on"]
+			continue
+		}
+		if f.Type == "checkbox" {
+			p.Settings[f.Key] = map[bool]string{true: "on", false: "off"}[r.PostFormValue(f.Key) == "on"]
 			continue
 		}
 		v := strings.TrimSpace(r.PostFormValue(f.Key))
