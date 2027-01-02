@@ -55,7 +55,6 @@ You can enable several DNS plugins, but only **one** of them can apply to all ho
 | Plugin | What it does | Applies to |
 |---|---|---|
 | **Cloudflare trusted proxies** | Shows the real visitor IP instead of Cloudflare's | All hosts |
-| **WebDAV** | Serves a folder over WebDAV under a path such as `/webdav` | Per host |
 | **Cache** | Keeps responses in memory for faster pages | Per host |
 
 ## How to enable a plugin
@@ -69,12 +68,12 @@ You can enable several DNS plugins, but only **one** of them can apply to all ho
 
 ## Plugin files
 
-Some plugins need files: the GeoIP database, a TransIP or Google Cloud key, Coraza rule files, the WebDAV folder or the fail2ban ban file. Every enabled plugin that uses files gets its own folder in `.cpm-plugins` below the File Server root, for example `/file_server/.cpm-plugins/geoip`. It is part of the `file_server` volume, so the files survive a container update. Caddy never serves this folder to visitors, and no file host can use it.
+Some plugins need files: the GeoIP database, a TransIP or Google Cloud key, Coraza rule files or the fail2ban ban file. Every enabled plugin that uses files gets its own folder in `.cpm-plugins` below the File Server root, for example `/file_server/.cpm-plugins/geoip`. It is part of the `file_server` volume, so the files survive a container update. Caddy never serves this folder to visitors, and no file host can use it.
 
 1. Upload the files on the **Upload** tab of **Options > Plugins**. That tab lists enabled plugins, and disabled plugins that already have files. To enable a plugin that needs a file (such as TransIP), do everything in the plugin's own settings: switch it on, choose the file and save once. If enabling fails, CPM shows why and keeps your settings and file. If you delete a file that an enabled plugin uses, its settings show a warning until you choose another file.
 2. On the **Activate & configure** tab, every path field offers a choice:
-   - **Plugin folder**: pick an uploaded file. While the folder is still empty, the field only shows an upload button. For WebDAV, Coraza and Fail2ban CPM uses a fixed location in the folder: the folder itself, all `*.conf` files, and `banned-ips`.
-   - **Custom path**: enter any path as Caddy sees it, for example a folder on a NAS for WebDAV. CPM does not create or check that path; in Docker it has to be mounted into the container.
+   - **Plugin folder**: pick an uploaded file. While the folder is still empty, the field only shows an upload button. For Coraza and Fail2ban CPM uses a fixed location in the folder: all `*.conf` files and `banned-ips`.
+   - **Custom path**: enter any path as Caddy sees it, for example `/etc/caddy/coraza/*.conf` for Coraza. CPM does not create or check that path; in Docker it has to be mounted into the container.
 
 Fields that already had a path before the plugin folder existed stay on **Custom path**. An enabled plugin whose file field is set to **Plugin folder** without a file is refused with a message, so Caddy never gets a broken config.
 
@@ -235,15 +234,6 @@ Only needed when your domains go through Cloudflare (orange cloud). The Cloudfla
 | Field | Default | Notes |
 |---|---|---|
 | Refresh list every | `12h` | |
-
-### WebDAV
-
-WebDAV has no login of its own: protect the host with an access list.
-
-| Field | Default | Notes |
-|---|---|---|
-| Folder | plugin folder | All hosts share `.cpm-plugins/webdav`. With a custom path, `{host}` becomes the domain, so every host gets its own folder |
-| Path | `/webdav` | WebDAV is served under this path of the host |
 
 ### Cache
 

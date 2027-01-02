@@ -389,11 +389,10 @@ func TestGenerateNewPlugins(t *testing.T) {
 		"dynamic_dns": {Key: "dynamic_dns", Enabled: true, Settings: map[string]string{"provider": "ovh", "domains": "example.com"}},
 		"coraza":      {Key: "coraza", Enabled: true, Settings: map[string]string{"rule_engine": "DetectionOnly"}},
 		"fail2ban":    {Key: "fail2ban", Enabled: true},
-		"webdav":      {Key: "webdav", Enabled: true, Settings: map[string]string{"root": "/srv/dav/{host}", "prefix": "/dav/"}},
 	}
 	in.ProxyHosts = []models.ProxyHost{
 		{ID: 1, Domains: "a.example.com", Scheme: "auto", UpstreamScheme: "http", Destination: "app:80", Enabled: true,
-			HostLinks: models.HostLinks{Plugins: []string{"coraza", "fail2ban", "webdav"}}},
+			HostLinks: models.HostLinks{Plugins: []string{"coraza", "fail2ban"}}},
 	}
 	got, err := Generate(in)
 	if err != nil {
@@ -406,7 +405,6 @@ func TestGenerateNewPlugins(t *testing.T) {
 		"coraza_waf {\n\t\tload_owasp_crs\n\t\tdirectives `\n\t\t\tInclude @coraza.conf-recommended\n\t\t\tInclude @crs-setup.conf.example\n\t\t\tInclude @owasp_crs/*.conf\n\t\t\tSecRuleEngine DetectionOnly\n\t\t`\n\t}",
 		"@cpm_fail2ban {\n\t\tfail2ban /file_server/.cpm-plugins/fail2ban/banned-ips\n\t}",
 		"abort @cpm_fail2ban",
-		"route /dav/* {\n\t\twebdav {\n\t\t\troot \"/srv/dav/{host}\"\n\t\t\tprefix /dav\n\t\t}\n\t}",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
@@ -439,10 +437,10 @@ func TestResolvePluginPaths(t *testing.T) {
 	st := models.Settings{FileServerRoot: filepath.ToSlash(root)}
 	dir := st.PluginDir("coraza")
 	plugins := map[string]models.Plugin{
-		"geoip":   {Key: "geoip", Enabled: true, Settings: map[string]string{"db_path": "GeoLite2-Country.mmdb", "db_path_source": "folder"}},
-		"transip": {Key: "transip", Enabled: true, Settings: map[string]string{"private_key": "/etc/caddy/transip.key"}},
-		"webdav":  {Key: "webdav", Enabled: true},
-		"coraza":  {Key: "coraza", Enabled: true},
+		"geoip":    {Key: "geoip", Enabled: true, Settings: map[string]string{"db_path": "GeoLite2-Country.mmdb", "db_path_source": "folder"}},
+		"transip":  {Key: "transip", Enabled: true, Settings: map[string]string{"private_key": "/etc/caddy/transip.key"}},
+		"fail2ban": {Key: "fail2ban", Enabled: true},
+		"coraza":   {Key: "coraza", Enabled: true},
 	}
 	got, err := resolvePluginPaths(plugins, st)
 	if err != nil {
@@ -454,13 +452,13 @@ func TestResolvePluginPaths(t *testing.T) {
 	if v := got["transip"].Settings["private_key"]; v != "/etc/caddy/transip.key" {
 		t.Errorf("stored value without source must stay custom: %q", v)
 	}
-	if v := got["webdav"].Settings["root"]; v != st.PluginDir("webdav") {
-		t.Errorf("webdav root: %q", v)
+	if v := got["fail2ban"].Settings["banfile"]; v != st.PluginDir("fail2ban")+"/banned-ips" {
+		t.Errorf("fail2ban banfile: %q", v)
 	}
 	if v := got["coraza"].Settings["include"]; v != "" {
 		t.Errorf("empty coraza folder must not be included: %q", v)
 	}
-	if plugins["geoip"].Settings["db_path"] != "GeoLite2-Country.mmdb" || plugins["webdav"].Settings != nil {
+	if plugins["geoip"].Settings["db_path"] != "GeoLite2-Country.mmdb" || plugins["fail2ban"].Settings != nil {
 		t.Error("input plugins were modified")
 	}
 

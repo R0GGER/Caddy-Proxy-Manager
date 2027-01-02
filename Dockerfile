@@ -37,7 +37,6 @@ ARG CADDY_PLUGINS="\
     pkg.jsn.cam/caddy-defender \
     github.com/aaronfrancis635/caddy-spamhaus \
     github.com/WeidiDeng/caddy-cloudflare-ip \
-    github.com/mholt/caddy-webdav \
     github.com/caddyserver/cache-handler \
     github.com/darkweak/storages/otter/caddy"
 RUN mkdir -p /out && if [ -n "$CADDY_PLUGINS" ]; then \

@@ -52,7 +52,7 @@ func seedSecrets(t *testing.T, s *models.Store) {
 		"cloudflare":  {},
 		"crowdsec":    {"api_url": "http://crowdsec:8080", "api_key": secret + "crowdsec"},
 		"dynamic_dns": {"provider": "duckdns", "domains": "example.com"},
-		"webdav":      {"root": "/srv/webdav"},
+		"rate_limit":  {"events": "50"},
 	} {
 		must(t, s.SavePlugin(models.Plugin{Key: key, Enabled: true, ApplyAll: key == "cloudflare", Settings: settings}))
 	}
@@ -173,7 +173,7 @@ func TestImportWithoutSecretsIntoEmptyInstallation(t *testing.T) {
 		t.Errorf("reports: %q, warnings: %v", got, stats.Warnings)
 	}
 	plugins, _ := dst.ListPlugins()
-	if plugins["cloudflare"].Enabled || plugins["crowdsec"].Enabled || plugins["dynamic_dns"].Enabled || !plugins["webdav"].Enabled {
+	if plugins["cloudflare"].Enabled || plugins["crowdsec"].Enabled || plugins["dynamic_dns"].Enabled || !plugins["rate_limit"].Enabled {
 		t.Errorf("plugins: %+v", plugins)
 	}
 	if plugins["crowdsec"].Settings["api_url"] != "http://crowdsec:8080" {

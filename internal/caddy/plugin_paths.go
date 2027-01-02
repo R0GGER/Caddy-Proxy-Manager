@@ -46,14 +46,11 @@ func PathSource(p models.Plugin, key string) string {
 // FolderPath returns the path a field resolves to in folder mode; file is the
 // picked file name for PathFile fields.
 func FolderPath(f PluginField, dir, file string) string {
-	switch f.Path {
-	case PathFile:
+	if f.Path == PathFile {
 		if file == "" {
 			return ""
 		}
 		return dir + "/" + file
-	case ".":
-		return dir
 	}
 	return dir + "/" + f.Path
 }

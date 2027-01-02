@@ -759,29 +759,6 @@ var Plugins = []PluginDef{
 		},
 	},
 	{
-		Key:      "webdav",
-		Name:     "WebDAV",
-		Category: CategoryUtilities,
-		Module:   "github.com/mholt/caddy-webdav",
-		PerHost:  true,
-		Fields: []PluginField{
-			{Key: "root", Type: "text", Default: "/srv/webdav", Path: "."},
-			{Key: "prefix", Type: "text", Default: "/webdav"},
-		},
-		// route keeps webdav ahead of reverse_proxy and file_server without a global order.
-		Site: func(def PluginDef, p models.Plugin, siteKey string, domains []string) []string {
-			prefix := strings.TrimRight(def.Value(p, "prefix"), "/")
-			if prefix == "" {
-				return []string{fmt.Sprintf("route {\n\twebdav {\n\t\troot %s\n\t}\n}", quote(def.Value(p, "root")))}
-			}
-			if !strings.HasPrefix(prefix, "/") {
-				prefix = "/" + prefix
-			}
-			return []string{fmt.Sprintf("route %s {\n\twebdav {\n\t\troot %s\n\t\tprefix %s\n\t}\n}",
-				quote(prefix+"/*"), quote(def.Value(p, "root")), quote(prefix))}
-		},
-	},
-	{
 		Key:          "cache",
 		Name:         "Cache",
 		Category:     CategoryUtilities,
